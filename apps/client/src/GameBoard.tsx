@@ -2,7 +2,8 @@ import { isValidPlay, requiredCardsForTurn } from '@upndown/engine';
 import type { Card, GameState, ReactionState, ReactionType } from '@upndown/shared-types';
 import { deckProgress, isBackwardTen, PLAYER_COLOR_HEX, specialFlashLabel, turnProgress } from './board-helpers.js';
 import { Modal } from './Modal.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useWildLanding } from './useWildLanding.js';
 import { ConnectionNotices, hasConnectionNotices } from './ConnectionNotices.js';
 import { EndGameSplash } from './EndGame.js';
 import { buildInviteLink } from './game-url.js';
@@ -51,6 +52,8 @@ interface GameBoardProps {
   onKickPlayer?: ((targetPlayerId: string) => void) | undefined;
   onTakeOverHost?: ((hostId: string) => void) | undefined;
   isHost?: boolean | undefined;
+  // The guided first game's coach panel, shown above the hand.
+  coach?: ReactNode | undefined;
 }
 
 const REACTION_EMOJI: Record<ReactionType, string> = {
@@ -126,6 +129,7 @@ export function GameBoard(props: GameBoardProps): JSX.Element {
   const [dismissedPhaseSplash, setDismissedPhaseSplash] = useState(false);
   const [gameIdCopied, setGameIdCopied] = useState(false);
   const [kickConfirmPlayerId, setKickConfirmPlayerId] = useState<string | null>(null);
+  const wildLanding = useWildLanding(gameState.foundationPiles);
   const kickConfirmPlayer = kickConfirmPlayerId ? gameState.players.find((p) => p.id === kickConfirmPlayerId) : null;
 
   useEffect(() => {
@@ -168,8 +172,10 @@ export function GameBoard(props: GameBoardProps): JSX.Element {
             const highlighted = canPlayOnPile(selectedCard, pile.topCard, pile.type);
             const backwardTen = !!selectedCard && highlighted && isBackwardTen(selectedCard, pile.type, pile.topCard.value);
 
-            const leftPlayers = mode === 'multiplayer' ? gameState.players.slice(0, 3) : [];
-            const rightPlayers = mode === 'multiplayer' ? gameState.players.slice(3, 6) : [];
+            // A silent table has no marks, so no mark slots.
+            const marking = mode === 'multiplayer' && !gameState.settings.silentTable;
+            const leftPlayers = marking ? gameState.players.slice(0, 3) : [];
+            const rightPlayers = marking ? gameState.players.slice(3, 6) : [];
             const isMyTurn = gameState.players[gameState.currentPlayerIndex]?.id === playerId;
             const canReact = mode === 'multiplayer'
               && gameState.gamePhase === 'playing'
@@ -232,11 +238,15 @@ export function GameBoard(props: GameBoardProps): JSX.Element {
                   onClick={() => onPlayPile(pile.id)}
                   data-testid={`pile-${pile.id}`}
                   disabled={inputsDisabled}
-                  aria-label={`Foundation ${pile.type} with top card ${pile.topCard.value}${backwardTen ? ', a backward ten play' : ''}`}
+                  aria-label={`Foundation ${pile.type} with top card ${pile.topCard.value}${pile.topCard.wild ? ' (a wild card)' : ''}${backwardTen ? ', a backward ten play' : ''}`}
                 >
                   {backwardTen ? <span className="special-badge" aria-hidden="true">{pile.type === 'ascending' ? '\u221210' : '+10'}</span> : null}
                   {showArrows ? pileArrow : null}
-                  <span className="top-card" data-testid={`pile-top-${pile.id}`}>{pile.topCard.value}</span>
+                  <span className={`top-card${pile.topCard.wild ? ' wild-top' : ''}`} data-testid={`pile-top-${pile.id}`}>
+                    {pile.topCard.value}
+                    {pile.topCard.wild ? <span className="wild-badge" aria-hidden="true" title="Played as a wild card">★</span> : null}
+                    {wildLanding.includes(pile.id) ? <span className="wild-face" aria-hidden="true" data-testid={`wild-landing-${pile.id}`}>★</span> : null}
+                  </span>
                   {showArrows ? pileArrow : null}
                 </button>
                 {hasReactionRows && (
@@ -375,6 +385,7 @@ export function GameBoard(props: GameBoardProps): JSX.Element {
             Your turn: play at least {requiredPlaysThisTurn} {requiredPlaysThisTurn === 1 ? 'card' : 'cards'}
           </div>
         ) : null}
+        {props.coach ?? null}
         <div className="hand-header">
           <div className="hand-title">
             <h2>Your Hand</h2>
@@ -427,16 +438,16 @@ export function GameBoard(props: GameBoardProps): JSX.Element {
             <button
               key={card.id}
               type="button"
-              className={`card ${selectedCardId === card.id ? 'selected' : ''} ${unplayableIds.has(card.id) ? 'card-unplayable' : ''}${hintCardId === card.id ? ' hinted' : ''}`}
+              className={`card${card.wild ? ' wild' : ''} ${selectedCardId === card.id ? 'selected' : ''} ${unplayableIds.has(card.id) ? 'card-unplayable' : ''}${hintCardId === card.id ? ' hinted' : ''}`}
               onClick={() => {
                 if (inputsDisabled) return;
                 setSelectedCardId(card.id);
               }}
               data-testid={`hand-card-${card.id}`}
-              aria-label={`Card ${card.value}`}
+              aria-label={card.wild ? 'Wild card: a backward 10 on any pile' : `Card ${card.value}`}
               disabled={inputsDisabled}
             >
-              {card.value}
+              {card.wild ? <span className="wild-star" aria-hidden="true">★</span> : card.value}
             </button>
           ))}
         </div>

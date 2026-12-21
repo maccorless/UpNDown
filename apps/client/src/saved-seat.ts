@@ -4,10 +4,9 @@
 // Nothing here is sent anywhere except in the rejoin request itself.
 const PREFIX = 'upndown.seat.';
 const KEY_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
-// The server drops a game nobody is connected to after 30 minutes (a week when everyone at the table is signed in), so a record
-// older than these cannot be good. A guest's seat lives only in this browser; a signed-in seat is also held by the account.
-const MAX_AGE_MS = 2 * 60 * 60 * 1000;
-const SIGNED_IN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+// The server drops a game nobody is connected to after a week, so a record older than that cannot be good. A guest's seat lives
+// only in this browser; a signed-in seat is also held by the account.
+const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const SAVED_SEAT_PREFIX = PREFIX;
 
@@ -31,7 +30,7 @@ function parse(seatKey: string, raw: string, nowMs: number): SavedSeat | null {
     const { gameId, playerId, rejoinToken, savedAtMs, signedIn } = parsed as Record<string, unknown>;
     if (!text(gameId) || !text(playerId) || !text(rejoinToken) || typeof savedAtMs !== 'number') return null;
     const kept = signedIn === true;
-    if (nowMs - savedAtMs > (kept ? SIGNED_IN_MAX_AGE_MS : MAX_AGE_MS) || savedAtMs > nowMs + 60_000) return null;
+    if (nowMs - savedAtMs > MAX_AGE_MS || savedAtMs > nowMs + 60_000) return null;
     return { seatKey, gameId, playerId, rejoinToken, savedAtMs, signedIn: kept };
   } catch {
     return null;

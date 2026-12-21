@@ -2,7 +2,7 @@
 
 ## Joining a game in progress
 
-By invitation only, and the host decides. The host makes a single-use invitation (`game:createInvite`; a link with the game code and a random token, good for 30 minutes, at most 10 waiting). Whoever opens it asks to join (`game:requestJoin`, with their name); every bad, used or expired invitation, and any game that does not exist or is not being played, is answered the same way. Only one request can wait on an invitation, and it lapses after 2 minutes. The host is asked (`game:joinRequest`) and answers (`game:resolveJoin`). Asking takes nothing from the game. On a yes the server re-checks everything (the game, the host, the table size and deck limit, the account, the invitation, the cards), deals the newcomer a full hand (or what is left) from the BOTTOM of the draw pile so what the active player draws next is undisturbed, adds them last in the seating order, issues a rejoin token, records their account, and uses the invitation up. Every other hand, every pile, whose turn it is and how far into it stay as they were. An admission that would end the game is refused. It is allowed at any time while the game is being played, clears the undo history, keeps what an account used before it was removed (a single-use cheat stays spent), and one account still holds only one seat in a game.
+By invitation only, and the host decides. The host's Invite button shows only while the table has a free seat (fewer players than `maxPlayersFor` the settings allow). The host makes a single-use invitation (`game:createInvite`; a link with the game code and a random token, good for 30 minutes, at most 10 waiting). Whoever opens it asks to join (`game:requestJoin`, with their name); every bad, used or expired invitation, and any game that does not exist or is not being played, is answered the same way. Only one request can wait on an invitation, and it lapses after 2 minutes. The host is asked (`game:joinRequest`) and answers (`game:resolveJoin`). Asking takes nothing from the game. On a yes the server re-checks everything (the game, the host, the table size and deck limit, the account, the invitation, the cards), deals the newcomer a full hand (or what is left) from the BOTTOM of the draw pile so what the active player draws next is undisturbed, adds them last in the seating order, issues a rejoin token, records their account, and uses the invitation up. Every other hand, every pile, whose turn it is and how far into it stay as they were. An admission that would end the game is refused. It is allowed at any time while the game is being played, clears the undo history, keeps what an account used before it was removed (a single-use cheat stays spent), and one account still holds only one seat in a game.
 
 ## Robots
 
@@ -10,7 +10,7 @@ The host can fill seats with robots in the lobby (`game:addRobot`, `game:removeR
 
 Next to each robot the table shows the cards it played on its last turn, in the order played: "skipped" after a skip, and nothing before its first turn. These cards are public. They stay up until the robot's next turn, because robots play too fast to follow.
 
-Robots also **show reactions**: after every play, each robot that is not on turn marks every pile by how good its best card for that pile is (really love: a backward 10 only; love: a card within 3% of the deck of the top, 2 steps with the default deck; like: within 10.5%, 10 steps; nothing otherwise), and a robot on turn shows none, as for a person. People's marks are read by the robots. A robot waits a pause after each thing it does (every card it plays and its end of turn, not once per turn), so a pause in which the others can react before it plays (0.8 to 1.6 seconds at a table with a person unless the host chose another in the table settings, `robotPauseMs`: 0.1, 0.4, 0.8, 1.5 or 3 seconds, each plus up to as much again at random; 150 ms at a table of robots only, whatever the host chose; the server defaults are `ROBOT_PAUSE_MS`, `ROBOT_PAUSE_JITTER_MS` and `ROBOT_PAUSE_ROBOTS_ONLY_MS`), and it reads the marks on the table at the moment it plays. The turn is planned and names the exact moment it was planned for, so a step planned for a moment that has passed does nothing. Robots only act while a person is connected; with every person away they wait, and after the kick time (90 seconds) a game with robots and nobody left is over, recorded as abandoned for each signed-in person (if a card was played in it). They cannot be kicked, are skipped when the host seat is lost (only a person can take over), and no result is recorded for them (the player count still includes them).
+Robots also **show reactions**: after every play, each robot that is not on turn marks every pile by how good its best card for that pile is (really love: a backward 10 only; love: a card within 3% of the deck of the top, 2 steps with the default deck; like: within 10.5%, 10 steps; nothing otherwise), and a robot on turn shows none (a person's own marks, by contrast, stay up through their turn; see Pile Reactions). Robots' marks are never announced. People's marks are read by the robots. A robot waits a pause after each thing it does (every card it plays and its end of turn, not once per turn), so a pause in which the others can react before it plays (0.8 to 1.6 seconds at a table with a person unless the host chose another in the table settings, `robotPauseMs`: 0.1, 0.4, 0.8, 1.5 or 3 seconds, each plus up to as much again at random; 150 ms at a table of robots only, whatever the host chose; the server defaults are `ROBOT_PAUSE_MS`, `ROBOT_PAUSE_JITTER_MS` and `ROBOT_PAUSE_ROBOTS_ONLY_MS`), and it reads the marks on the table at the moment it plays. The turn is planned and names the exact moment it was planned for, so a step planned for a moment that has passed does nothing. Robots only act while a person is connected; with every person away they wait, and after the kick time (90 seconds) a game with robots and nobody left is over, recorded as abandoned for each signed-in person (if a card was played in it). They cannot be kicked, are skipped when the host seat is lost (only a person can take over), and no result is recorded for them (the player count still includes them).
 
 ## Cheats
 
@@ -23,9 +23,9 @@ Each cheat is off, once (one use per player per game) or unlimited, set per game
 - **Skip (`skip`)**: on your turn, before playing a card, pass without the minimum. Not offered in solitaire. No refill. A full round of skips with no card played by anyone ends the game as a loss. Ctrl/Cmd-S, with a confirmation.
 - **Trade (`trade`)**: swap a hand card for the next draw card; the card you give goes back into the draw pile at a random position. Active player only. Ctrl/Cmd-Shift-X.
 - **Hint (`hint`)**: suggests the best play (or to end the turn, skip or trade) from what the asker can see: their own hand, the pile tops, the size of the draw pile and of the other hands, never the cards in the draw pile or other hands. Only the asker sees it, nobody is notified, it is counted in the statistics. Hotkey Ctrl/Cmd-Shift-H. Worked out by the server in multiplayer (`game:hint`) and in the browser in solitaire. With the screen-only network (`packages/engine/models/hint.json`, which has no access to the played-card record) the answer comes with a headline and one to three reasons a player can check: the size of the move, a backward 10, which of your cards it leaves able to follow, cards it would strand, what a teammate has marked, or, when none of those explains the move, a plain statement that the trained model weighs the whole hand. In solitaire the network file is fetched once, the first time a hint is asked for (it carries no data); with no connection, or on any error, the written strategy gives the hint without reasons, as before. Skip and trade suggestions always come from the written strategy. `HINT_BRAIN=heuristic` switches the network off.
-- **Auto-mark piles** is a player setting, not a cheat: it has no limit and nothing is counted. Tables only (never in solitaire, where nobody can react to the player). A person chooses any of three levels, each with its own box: **Like**, **Love** or **Really love**. For each pile, the server marks it at the level the person's best card for it gives (`senderLevel`, the rule the robots use), but only if that level is ticked; a level not ticked is not marked, even if it is the best card (so ticking only Like does not mark a pile whose best card is a backward 10). Marks are made after every play; a person on turn shows no marks, and un-ticking a level takes down the marks at that level. The server changes only the marks it placed itself: a mark a person sets or clears by hand stands until their turn comes round, whatever their ticked levels, and it is the mark that earns the Called It credit. The choice is stored on the player as `autoMarks` (kept in the fixed order Like, Love, Really love; a player with none has no key) and survives a rejoin. It is kept on the device (`upndown.autoMarks.v1`; a device with the old single switch `upndown.autoMark.v1` on gets all three) and, when signed in, with the account. The client tells the server through `game:setAutoMark` (payload `{ gameId, levels }`, only while a game is being played).
+- **Auto-mark piles** is a player setting, not a cheat: it has no limit and nothing is counted. Tables only (never in solitaire, where nobody can react to the player). A person chooses any of three levels, each with its own box: **Like**, **Love** or **Really love**. For each pile, the server marks it at the level the person's best card for it gives (`senderLevel`, the rule the robots use), but only if that level is ticked; a level not ticked is not marked, even if it is the best card (so ticking only Like does not mark a pile whose best card is a backward 10). Marks are brought up to date after every play while the person is off turn; on their own turn their marks are left as they are (a reminder to them) and brought up to date when the turn is over. Un-ticking a level takes down the marks at that level (at once while off turn, at the end of the turn when on it). The server changes only the marks it placed itself: a mark a person sets or clears by hand stands, whatever their ticked levels, until their own turn is over (hand marks clear then), and it is the mark that earns the Called It credit. The choice is stored on the player as `autoMarks` (kept in the fixed order Like, Love, Really love; a player with none has no key) and survives a rejoin. It is kept on the device (`upndown.autoMarks.v1`; a device with the old single switch `upndown.autoMark.v1` on gets all three) and, when signed in, with the account. The client tells the server through `game:setAutoMark` (payload `{ gameId, levels }`, only while a game is being played).
 - **Really-love notices.** When a person sets a really love, by hand or by auto-mark, the server sends `game:reactionNotice` (`{ playerId, playerName, pileId }`) to the whole table, and every client shows "`name` really loves pile N" (N is the pile's number, from 1). Only really loves are announced, and only for people: robots' marks are never announced, and neither are likes or loves.
-- Skip and trade clear the undo history. A lookup or hint is not refunded by undo, and an undo does not change the auto-mark switch.
+- Skip and trade clear the undo history. A lookup or hint is not refunded by undo, and an undo does not change the auto-mark choice.
 - The panel opens by double tapping the logo or from the Cheats button; the keys are accelerators only. On a phone there are no keys: the Cheats button shows on the board while the game has a cheat that can still be used, and Settings says so under Cheats.
 
 ## Game Overview
@@ -73,19 +73,22 @@ This special move is crucial for strategic play and recovery from difficult situ
 - To create opportunities for other players
 - As a last resort to avoid game loss
 
+**Wild cards** (setting *Wild cards*, 0 to 4, default 0, in Fine-tune the deal): this many extra cards, with no number, are shuffled into the deck. A wild card goes on any pile and counts as a backward 10 there: on an up pile it lands as the top minus 10 (never below 1), on a down pile as the top plus 10 (never above 100). On a pile still at its start (1 or 100) it lands as that start and changes nothing. In the hand it shows a star; on the pile its star face turns away to show the number it became, with a small star in the corner (no animation with reduced motion). It counts as a special play, flashes "-10!", and is counted as `wildsPlayed`. It never says anything about which pile a player wants (auto-marks and robot marks ignore it), and The Full Monty shows the real card of that number where it really is. With wild cards in the deck, robots and hints use the written strategy, because the trained network has never seen one. The deck size (and so the players a deck can deal to) includes them. A deck with wild cards is not the standard deck, so the Speedrunner badge does not count it.
+
 **Statistics tracking**: Backward-10 moves are counted as "special plays" in game statistics. A backward 10 played when no card in the hand, the card played included, had a normal play on either pile is also a **lifeline** (the Lifeline badge, and "Lifeline!" on the flash).
 
 ### Card Distribution
 
 **Configurable parameters** (set by host in game settings):
-- Card range: Default 2–99 (configurable)
+- Card range: Default 2–99 (configurable: lowest card 2–80, highest card up to 99, at least 18 cards in the deck)
 - Hand size: Default 7 cards (configurable, UI range 5–11). The deck is checked against it: a table never holds more players than the deck can deal a full hand to (cards in deck divided by hand size), settings that cannot deal the minimum table are refused, and the game refuses to start rather than deal uneven hands
 - Min cards per turn: Default 2 (configurable, range 1–3)
-- Draw pile: Contains all remaining cards after initial deal
+- Draw pile: Contains all remaining cards after initial deal. Everyone is told (a toast) when it reaches 10 cards left and when it is empty, once each per game
 
 **Default configurations**:
 - Multiplayer (2–6 players): 7 cards per player, no auto-refill
-- Solitaire: 8 cards in hand, one card a turn at least, cards 2 to 59, auto-refill always on (the Easy preset). Normal (7 cards, two a turn, 2 to 99) and Hard (6 cards, three a turn, 2 to 99) are one choice away in Settings
+- Solitaire: 8 cards in hand, cards 2 to 59, auto-refill always on (the Easy preset). Trivial (9 cards, 2 to 29), Normal (7 cards, 2 to 99) and Hard (6 cards, 2 to 99) are one choice away in Settings. Solitaire has no turns, so the presets' cards-per-turn and auto-refill values do not apply there and Settings does not show them
+- Presets (Settings, Game rules): Trivial 2–29, hand 9, 1 a turn, auto-refill on; Easy 2–59, hand 8, 1 a turn, auto-refill on; Normal 2–99, hand 7, 2 a turn; Hard 2–99, hand 6, 3 a turn. Anything else shows as Custom
 
 ---
 
@@ -111,7 +114,7 @@ This special move is crucial for strategic play and recovery from difficult situ
 4. At turn end (if `autoRefillHand` is disabled) player draws replacement cards up to hand size
 5. Turn advances to next player
 
-**Undo functionality** (requires `allowUndo: true`):
+**Undo functionality** (at a table requires `allowUndo: true`, and the Undo button shows only then; Settings has no switch for it, so it is off unless the settings were made elsewhere. Solitaire always offers undo, whatever `allowUndo` says):
 - Players can undo plays back to the beginning of their current turn, one at a time
 - Cannot undo after clicking "End Turn" (stack clears on end-turn)
 - Undo is server-authoritative in multiplayer (snapshots are recorded only for plays the engine accepts, capped at 100); client-side in solitaire
@@ -137,7 +140,10 @@ This special move is crucial for strategic play and recovery from difficult situ
 
 Game automatically checks for valid moves and declares win/loss after every card play and turn transition.
 
-**Closing the browser mid-game.** This browser keeps the player's seat for up to two hours. A player with a seat in a game still being played sees **Rejoin game CODE** on the front page and at the top of the Multiplayer screen. Clicking it takes the seat back if the server still holds the game. The server holds a game for 30 minutes after its last move when nobody is connected. If every person at the table is signed in, it holds the game for a week instead, so a group can play across several days, and robots do not end such a table. A table with a guest in it keeps the 30 minutes, and a guest table with robots ends 90 seconds after its last person goes. A seat is kept only in the browser that held it, for two hours (a week when signed in). The front page offers a saved seat only when the server still holds it (`POST /api/seat-check`), so a seat whose game is gone, or that the host removed, is not offered. Another browser or device needs a signed-in account to take the seat back.
+**Closing the browser mid-game.** This browser keeps the player's seat for up to a week, as long as the server keeps a game nobody is connected to. A player with a seat in a game still being played sees **Rejoin game CODE** on the front page and at the top of the Multiplayer screen. Clicking it takes the seat back if the server still holds the game. The server holds a game for 30 minutes after its last move when nobody is connected. If every person at the table is signed in, it holds the game for a week instead, so a group can play across several days, and robots do not end such a table. A table with a guest in it keeps the 30 minutes, and a guest table with robots ends 90 seconds after its last person goes. A seat is kept only in the browser that held it, for two hours (a week when signed in). The front page offers a saved seat only when the server still holds it (`POST /api/seat-check`), so a seat whose game is gone, or that the host removed, is not offered. Another browser or device needs a signed-in account to take the seat back.
+
+- Undo (setting *Undo*: Off, Once or Unlimited): Off by default at a table, Unlimited by default in solitaire. Once allows one undo for the whole game. The Undo button shows only when the game allows undo, and is greyed out once the one undo is used
+- Silent table (setting, tables only, default off): nobody can mark the piles, by hand, by auto-mark or as a robot; the mark slots are not shown
 
 ---
 
@@ -154,6 +160,18 @@ Choosing Solitaire opens a setup step, not a game: it shows the settings the nex
 - No pile reactions (not needed in solo play)
 - Undo stack is client-side only
 
+### Daily Deal
+
+One solitaire deal a day, the same for everyone, offered on the landing screen ("Daily Deal · 21 Dec"). Days are UTC dates; the deck is shuffled with the day's number (days count from 1 January 2026) as the seed, so any day's deal can be dealt again. It is played at Normal settings (2 to 99, hand 7) with undo and every cheat off, and only once: leaving before the end counts as finishing, with the cards still left. A game left part-way and saved on the device is picked up from the Daily Deal card, and cannot be thrown away to play the day again. Once played, the card shows the score, how many days in a row the player has played, the share of signed-in players the score beat, and **Copy result** ("UpNDown Daily 21 Dec: 87/100"). Signed in, the score is sent to the server (`POST /api/me/daily`, today or yesterday only; the first score for a day is kept). `GET /api/daily/<date>` gives how the day's scores spread, as counts in 11 bins (0–9 … 90–99, and 100), with no names; guests compare against it but are not counted. The game also counts as an ordinary solitaire game in the statistics.
+
+### Guided first game
+
+Offered once on the landing screen ("New here? Play a guided game"; starting it or **No thanks** ends the offer). It is a solitaire game on a short deck (2 to 41, hand 6) with one fixed shuffle, whose first hand holds a backward 10. A coach panel above the hand explains the moment (the four piles, the backward 10 when one is in hand, how turns work at a table, the empty draw pile, the win) and suggests the next move. The suggestion comes from the written strategy, which wins this deal, so following the coach always wins. Any other legal move is allowed; the coach remarks on it. The game counts for nothing in the statistics or badges, except the **Graduate** badge for winning it.
+
+### Game score (0 to 100)
+
+Every finished game has a score. A win scores 100. A loss scores `floor(99 × (cards played ÷ cards in the deck)³)`, so the last cards count most: with 98 cards, 49 left scores 12, 10 left 71, 3 left 90 and 1 left 96. Cards left in hands and in the draw pile count the same. An abandoned game has no score. The end screens show it, and the profile shows the best score, the average of the last 10 and a line of the last 20.
+
 ---
 
 ### Pile Reactions (Multiplayer Only)
@@ -163,7 +181,7 @@ During other players' turns, non-active players can mark their preferences for e
 **How it works**:
 1. Click your reaction slot above or below any pile (only available when it is NOT your turn)
 2. Cycles: **None** → **Like** (👍) → **Love** (❤️) → **Really Love** (🔥) → **None**
-3. Your reactions clear automatically when YOUR turn starts
+3. Your own marks (hand reactions and auto-marks) stay up through YOUR turn, as a reminder to you. When your turn is over, your hand reactions clear; your auto-marks are brought up to date: a pile you played on is re-marked from your new cards.
 4. All players see everyone's reactions in real time
 5. Robots mark piles themselves after every play (see Robots); a mark means "I hold a great card for this pile", and a mark is only worth acting on while it is current
 6. A mark placed by hand is credited (the Called It badge) for each play a teammate makes on that pile while the mark is up. Auto-mark and robot marks earn no credit, and an undo takes the credit back. A robot counts as a teammate, so a robot that plays on a pile a person marked by hand gives that person the credit, because the robots read the marks
@@ -172,13 +190,13 @@ During other players' turns, non-active players can mark their preferences for e
 - Top row, above each card: Players 1–3 (by join order)
 - Bottom row, below each card: Players 4–6 (by join order)
 
-### Pile Arrows (per game, default on)
+### Pile Arrows (per player, default on)
 
 When the player's own *Pile arrows* setting is on (default; kept on the device as `upndown.arrows.v1`, so each player chooses for themselves), each foundation pile shows one arrow on each side of its card: up for an ascending pile, down for a descending pile. The direction is carried by the arrow shape, not by color. The arrows stay visible; they do not fade.
 
 - The pile's text tag ("Ascending"/"Descending") and its rule hint (for example "<100 or 110") are no longer shown on screen. The pile's name is still announced to screen readers.
 - The backward-ten rule is not shown on screen. Players learn it from play.
-- Turning the setting off hides the arrows for everyone in that game.
+- Turning the setting off hides the arrows for that player only (it is on the **My settings** tab).
 
 ---
 
@@ -188,7 +206,7 @@ When the player's own *Pile arrows* setting is on (default; kept on the device a
 - **Frontend**: React with TypeScript, Vite
 - **Backend**: Node.js with Express
 - **Real-time**: Socket.IO for multiplayer synchronisation
-- **State storage**: In-memory (`Map<string, GameRoom>`) with TTL-based orphan reaping
+- **State storage**: In-memory (`Map<string, GameRoom>`) with TTL-based orphan reaping; where a database is configured, games being played are also saved to it (`apps/server/src/live/`) so they survive a restart, kept up to a week
 - **Styling**: CSS with dark theme
 
 ### Monorepo Layout
@@ -216,9 +234,12 @@ interface GameState {
   gamePhase: 'lobby' | 'playing' | 'won' | 'lost';
   cardsPlayedThisTurn: number;
   statistics: GameStatistics;
-  nasCheat: NasCheatState;
   settings: GameSettings;
   isSolitaire: boolean;
+  consecutiveSkips?: number;               // skips in a row; a full round ends the game as a loss
+  lastTurnPlays?: Record<string, Card[]>;  // each player's cards on their last turn (public)
+  turnPlays?: Card[];                      // cards played so far this turn
+  reconnection?: ReconnectionView;         // per-viewer, filled in by the server only
 }
 ```
 
@@ -230,6 +251,8 @@ interface Player {
   hand: Card[];
   isHost: boolean;
   color?: PlayerColor;   // 'red' | 'orange' | 'green' | 'cyan' | 'purple' | 'pink'
+  robot?: boolean;       // a seat the server plays
+  autoMarks?: ReactionType[];  // auto-mark levels chosen; absent means none
 }
 ```
 
@@ -255,7 +278,8 @@ interface GameSettings {
   allowUndo: boolean;        // Default: false
   privateGame: boolean;      // Default: false
   allowCardLookup: boolean;  // Default: false. Old switch for the card seeker; read as `unlimited` when cheatLimits is absent
-  cheatLimits?: Record<'lookup' | 'skip' | 'trade' | 'hint', 'off' | 'once' | 'unlimited'>;  // Default: all off
+  cheatLimits?: Record<'lookup' | 'skip' | 'trade' | 'hint', 'off' | 'once' | 'unlimited'> & { nas?: …; monty?: … };  // Default: all off
+  robotPauseMs?: number;     // Default: 800 (choices 100, 400, 800, 1500, 3000); the pause before each robot step
 }
 ```
 
@@ -284,7 +308,7 @@ Client  ──emit event──►  Server
                       game:updated  ──► all clients in room (each gets its own view)
 ```
 
-**Hidden information:** every `game:updated` and every ack carries a per-recipient view. A player receives their own hand in full. Other players' hands and the draw pile are sent as same-length placeholder cards (`value: 0`), so counts are visible but cards are not. The secret card lookup (Shift) is answered by the server in the asker's ack only.
+**Hidden information:** every `game:updated` and every ack carries a per-recipient view. A player receives their own hand in full. Other players' hands and the draw pile are sent as same-length placeholder cards (`value: 0`), so counts are visible but cards are not. The card seeker, the Nas check and The Full Monty are answered by the server in the asker's ack only.
 
 **Rejoin ownership:** `game:create`, `game:join` and `game:rejoin` acks return a per-seat `rejoinToken`. `game:rejoin` requires `{ gameId, previousPlayerId, rejoinToken }`, rotates the token on success, and removes the old socket from the room. The token is never part of broadcast state. A refused rejoin says why in `reason`: `kicked` when the host removed the seat, `gone` for anything else (the game is no longer kept, a wrong token, or the seat already taken back). A failure with no reason may be retried.
 
@@ -301,6 +325,8 @@ All Socket.IO events are rate-limited per socket ID using a sliding-window count
 | `game:create`        | 5     | 60 s    |
 | `game:join`          | 10    | 10 s    |
 | `game:rejoin`        | 5     | 30 s    |
+| `game:rejoinMine`    | 10    | 30 s    |
+| `game:mySeats`       | 10    | 30 s    |
 | `game:playAgain`     | 10    | 30 s    |
 | `game:lookup`        | 20    | 10 s    |
 | `game:listJoinable`  | 30    | 10 s    |
@@ -323,8 +349,9 @@ All Socket.IO events are rate-limited per socket ID using a sliding-window count
 | `game:kickPlayer`    | 10    | 10 s    |
 | `game:setReaction`   | 20    | 10 s    |
 | `game:cardLookup`    | 10    | 10 s    |
+| `game:fullMonty`     | 10    | 10 s    |
 
-Limits are per socket. `game:lookup` and `game:join` are also limited per client IP (60 and 30 per 10 s), because reconnecting resets a socket's bucket and the game id is the only secret for private games.
+Limits are per socket. Some events are also limited per client IP, because reconnecting resets a socket's bucket and the game id is the only secret for private games: `game:lookup` 60 and `game:join` 30 per 10 s, `game:requestJoin` 20 per 30 s, `game:create` 10 per 10 minutes. `POST /api/seat-check` is limited to 60 a minute per IP.
 
 ### Statistics Tracking
 
@@ -332,7 +359,7 @@ Limits are per socket. `game:lookup` and `game:join` are also limited per client
 - **Cards Played**: Total count
 - **Total Movement**: Net progress of the piles: each play adds how far it moved the pile in its own direction, so a backward 10 subtracts 10. The team total equals the sum of how far each pile ended from its start.
 - **Special Plays**: Count of backward-10 moves
-- **Cheats Used**: skips, trades, card lookups and hints, counted per player and shown on the end screen (the old Nas swap count is read as trades)
+- **Cheats Used**: skips, trades, card lookups and hints, counted per player and shown on the end screen (a Nas check or a Full Monty counts as a card lookup; the old Nas swap count is read as trades)
 - **Lifelines** (`lifelines`): backward 10s played when no card in the hand had a normal play. An undo takes one back, like the other per-play counts. The end screen names who had the most.
 - **Marks followed** (`markFollows`): one for each play by a teammate on a pile this player had marked by hand while the mark was up. An undo takes it back. The end screen names who had the most.
 - **Undos** (`undosUsed`) and **pile marks placed** (`marksPlaced`): counted per player and not refunded by an undo. They feed the profile badges, not the end screen. A mark is counted when it is placed or changed to a reaction, not when it is cleared.
@@ -368,17 +395,18 @@ Limits are per socket. `game:lookup` and `game:join` are also limited per client
 ## User Interface
 
 ### Visual Design
-**Color scheme** (dark theme):
-- Background: `#1a1a2e` (dark blue-black)
-- Accent: `#e94560` (coral red)
-- Ascending piles: light green
-- Descending piles: light red/pink
-- Text: `#ffffff` (white), `#a8a8a8` (gray)
+**Color scheme** (light by default; a dark theme follows the system setting, `prefers-color-scheme`):
+- Background: `#d9ecff` (light blue)
+- Accent: `#1ea8ff` (blue)
+- Ascending piles: teal green (`#84dcc6`)
+- Descending piles: coral (`#f28482`)
+- Text: `#102033` (dark navy), muted `#4e6480`
+- Cards and the top-card face stay light in both themes
 
 ### Interactive Elements
 - **Card selection**: Click to select; highlights valid piles in real time
 - **Valid piles**: Highlighted when a card is selected and a legal play exists
-- **Backward-10 flash**: Golden flash animation + floating "🔥 ±10! 🔥" label, or "🔥 Lifeline! 🔥" for a lifeline. Robots' backward 10s flash for everyone too
+- **Backward-10 flash**: Golden flash animation + floating "🔥 -10! 🔥" (ascending) or "🔥 +10! 🔥" (descending) label, or "🔥 Lifeline! 🔥" for a lifeline. Robots' backward 10s flash for everyone too
 - **Turn indicator**: Dot strip showing turn order and distance ("Your turn in 2")
 - **Draw pile counter**: Live remaining-card count
 
@@ -416,6 +444,6 @@ See also:
 
 ---
 
-**Last Updated**: 2026-11-23
+**Last Updated**: 2026-12-21
 **Version**: Current implementation (post-v1 refactor)
 **Status**: Accurate — update whenever interfaces or defaults change

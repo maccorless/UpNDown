@@ -16,3 +16,4 @@ export * from './netinput.js';
 export * from './network.js';
 export * from './explain.js';
 export * from './monty.js';
+export * from './daily.js';

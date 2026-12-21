@@ -12,6 +12,7 @@ UpNDown is a cooperative card game with:
 - Shared packages:
   - `packages/engine` (rules/transitions)
   - `packages/shared-types` (DTOs/schemas)
+  - `packages/profile` (statistics and achievements from saved game rows)
 - Tests:
   - Vitest (unit/integration)
   - Playwright + axe (e2e smoke/accessibility)
@@ -25,6 +26,7 @@ UpNDown/
     server/
   packages/
     engine/
+    profile/
     shared-types/
   tests/
     e2e/
@@ -77,6 +79,9 @@ Server (`apps/server/.env`):
 - `ALLOWED_ORIGINS` (comma-separated origins, required in production)
 - `DEPLOY_TARGET` (`skiff|railway`, sets the default `TRUSTED_PROXY_HOPS`; see `DEPLOYMENT.md`)
 - `TRUSTED_PROXY_HOPS` (overrides the `DEPLOY_TARGET` default)
+- `CLIENT_DIST_DIR` (optional; serve the built client from the server)
+- `ROBOT_PAUSE_MS`, `ROBOT_PAUSE_JITTER_MS`, `ROBOT_PAUSE_ROBOTS_ONLY_MS` (optional robot timing; defaults 800, 800, 150)
+- `DATABASE_URL`, `PUBLIC_BASE_URL`, `AUTH_STATE_SECRET` (32+ characters), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (optional, all together: Google sign-in, accounts, saved results and saving games in progress to Postgres)
 
 Client (`apps/client/.env`):
 - `VITE_SOCKET_URL` (optional; dev builds default to `http://localhost:3001`, production builds to the page's own origin)
@@ -93,5 +98,5 @@ Deployment and runtime docs:
 
 ## Current Production Model
 
-- Multiplayer state is in-memory (v1). A server restart clears active games.
-- Cross-tab settings persistence is localStorage-based on the client.
+- Multiplayer state is in memory. Where a database is connected (the sign-in variables above), games being played are also saved to Postgres and restored after a restart; without one a restart clears active games.
+- Settings are kept in localStorage on the client; for a signed-in player they also follow the account.

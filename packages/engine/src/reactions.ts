@@ -39,7 +39,8 @@ export function senderLevel(hand: readonly Card[], pile: FoundationPile, setting
   const span = settings.maxCardValue - settings.minCardValue + 1;
   let best = Infinity;
   for (const card of hand) {
-    if (!isValidPlay(card, pile)) continue;
+    // A wild card goes anywhere, so it says nothing about which pile this player wants.
+    if (card.wild || !isValidPlay(card, pile)) continue;
     best = Math.min(best, isBackwardTen(card, pile) ? 0 : Math.abs(card.value - pile.topCard.value));
   }
   if (best === Infinity) return null;

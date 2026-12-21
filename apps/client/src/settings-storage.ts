@@ -1,4 +1,4 @@
-import { deckFitMessage, gameSettingsSchema, type GameSettings } from '@upndown/shared-types';
+import { deckFitMessage, gameSettingsSchema, undoLimitOf, type GameSettings } from '@upndown/shared-types';
 
 // The settings and player name kept on this device between visits.
 export const SETTINGS_STORAGE_KEY = 'upndown.settings.v1';
@@ -16,7 +16,7 @@ export function normalizeSolitaireSettings(settings: GameSettings): GameSettings
     maxPlayers: 1,
     minCardsPerTurn: 2,
     autoRefillHand: true,
-    allowUndo: false,
+    allowUndo: undoLimitOf(settings, true) !== 'off',
     privateGame: false
   };
 }

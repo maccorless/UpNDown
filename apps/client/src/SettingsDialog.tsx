@@ -1,4 +1,4 @@
-import { cheatLimitOf, deckFitMessage, maxPlayersFor, ROBOT_PAUSE_CHOICES_MS, ROBOT_PAUSE_DEFAULT_MS, withCheatLimits, type CheatKind, type CheatLimit, type GameSettings, type ReactionType } from '@upndown/shared-types';
+import { cheatLimitOf, deckFitMessage, maxPlayersFor, ROBOT_PAUSE_CHOICES_MS, ROBOT_PAUSE_DEFAULT_MS, undoLimitOf, withCheatLimits, withUndoLimit, type CheatKind, type CheatLimit, type GameSettings, type ReactionType } from '@upndown/shared-types';
 import { useState, type KeyboardEvent } from 'react';
 import { AutoMarkChoices } from './AutoMarkChoices.js';
 import { Modal } from './Modal.js';
@@ -37,14 +37,14 @@ const PRESET_MIN_CARD = 2;
 const MIN_DECK_SIZE = 18;
 const LOWEST_CARD_MAX = 80;
 
-function detectPreset(settings: GameSettings): PresetName | null {
+// Solitaire has no turns (the hand refills after every card), so there a preset is matched on the deck and the hand only.
+function detectPreset(settings: GameSettings, isSolitaire: boolean): PresetName | null {
   if (settings.minCardValue !== PRESET_MIN_CARD) return null;
   for (const [name, preset] of Object.entries(DIFFICULTY_PRESETS) as [PresetName, DifficultyPreset][]) {
     if (
       settings.maxCardValue === preset.maxCardValue &&
       settings.handSize === preset.handSize &&
-      settings.minCardsPerTurn === preset.minCardsPerTurn &&
-      settings.autoRefillHand === preset.autoRefillHand
+      (isSolitaire || (settings.minCardsPerTurn === preset.minCardsPerTurn && settings.autoRefillHand === preset.autoRefillHand))
     ) {
       return name;
     }
@@ -162,6 +162,9 @@ interface SettingsDialogProps {
   onToggleArrows: (val: boolean) => void;
   autoMarks: ReactionType[];
   onChangeAutoMarks: (levels: ReactionType[]) => void;
+  // Patterns on the piles. The switch shows only when both are given.
+  pilePatterns?: boolean;
+  onTogglePilePatterns?: (val: boolean) => void;
 }
 
 export function SettingsDialog(props: SettingsDialogProps): JSX.Element | null {
@@ -184,7 +187,9 @@ function OpenSettingsDialog({
   showArrows,
   onToggleArrows,
   autoMarks,
-  onChangeAutoMarks
+  onChangeAutoMarks,
+  pilePatterns,
+  onTogglePilePatterns
 }: SettingsDialogProps): JSX.Element {
   const isSolitaire = mode === 'solitaire';
   const [tab, setTab] = useState<SettingsTab>('rules');
@@ -193,7 +198,7 @@ function OpenSettingsDialog({
   const [lowestText, setLowestText] = useState(String(settings.minCardValue));
   const dirty = JSON.stringify(settings) !== JSON.stringify(initial);
   const lowestError = lowestCardError(lowestText);
-  const preset = detectPreset(settings);
+  const preset = detectPreset(settings, isSolitaire);
   const deckSize = settings.maxCardValue - settings.minCardValue + 1;
   const perTurn = isSolitaire ? '' : `, play ${settings.minCardsPerTurn} per turn`;
 
@@ -248,15 +253,18 @@ function OpenSettingsDialog({
                   <div><dt>Difficulty</dt><dd>{preset ? DIFFICULTY_PRESETS[preset].label : 'Custom'}</dd></div>
                   <div><dt>Deck</dt><dd>{deckSize} cards ({settings.minCardValue} to {settings.maxCardValue})</dd></div>
                   <div><dt>Hand size</dt><dd>{settings.handSize}</dd></div>
+                  <div><dt>Wild cards</dt><dd>{settings.wildCards ?? 0}</dd></div>
                   {isSolitaire ? null : (
                     <>
                       <div><dt>Cards per turn</dt><dd>{settings.minCardsPerTurn}</dd></div>
                       <div><dt>Auto refill hand</dt><dd>{yesNo(settings.autoRefillHand)}</dd></div>
                       <div><dt>Maximum players</dt><dd>{settings.maxPlayers}</dd></div>
                       <div><dt>Private game</dt><dd>{yesNo(settings.privateGame)}</dd></div>
+                      <div><dt>Silent table</dt><dd>{yesNo(!!settings.silentTable)}</dd></div>
                       <div><dt>Robot pause</dt><dd>{pauseLabel(settings.robotPauseMs ?? ROBOT_PAUSE_DEFAULT_MS)}</dd></div>
                     </>
                   )}
+                  <div><dt>Undo</dt><dd>{LIMIT_LABELS[undoLimitOf(settings, isSolitaire)]}</dd></div>
                   {cheatRowsFor(isSolitaire).map((row) => (
                     <div key={row.kind}><dt>{row.label}</dt><dd>{LIMIT_LABELS[cheatLimitOf(settings, row.kind)]}</dd></div>
                   ))}
@@ -326,6 +334,18 @@ function OpenSettingsDialog({
                           <span className="settings-hint settings-hint-warning" role="alert">{deckFitMessage(settings)}</span>
                         )}
                       </div>
+                      <div className="settings-row">
+                        <span className="settings-row-label" id="settings-wild-label">Wild cards</span>
+                        <Segmented
+                          name="settings-wild"
+                          labelId="settings-wild-label"
+                          describedBy="settings-wild-hint"
+                          current={String(settings.wildCards ?? 0)}
+                          onPick={(value) => update({ wildCards: Number(value) })}
+                          options={[0, 1, 2, 3, 4].map((n) => ({ value: String(n), label: String(n) }))}
+                        />
+                        <span className="settings-hint" id="settings-wild-hint">A wild card goes on any pile as a backward 10. More is easier. With wild cards, robots and hints use the simpler written strategy.</span>
+                      </div>
                       {isSolitaire ? null : (
                         <>
                           <div className="settings-row">
@@ -378,6 +398,13 @@ function OpenSettingsDialog({
                         checked={settings.privateGame}
                         onChange={(checked) => update({ privateGame: checked })}
                       />
+                      <Switch
+                        id="settings-silent-table"
+                        label="Silent table"
+                        hint="A hard option: nobody can mark the piles, so you cannot say which pile you want. Robots and auto-mark place no marks either."
+                        checked={!!settings.silentTable}
+                        onChange={(checked) => update({ silentTable: checked })}
+                      />
                     </section>
                   )}
 
@@ -403,6 +430,18 @@ function OpenSettingsDialog({
                     <h3 id="settings-cheats-title">Cheats</h3>
                     <p className="settings-why">Help for anyone who wants it. Each use is counted and shown on the end screen. Once means one use per player per game.</p>
                     <p className="settings-why" data-testid="settings-cheats-phone">No keyboard on a phone? While a game has a cheat on, a Cheats button appears on the game board. Tap it to open the panel, or double tap the logo.</p>
+                    <div className="settings-row">
+                      <span className="settings-row-label" id="settings-undo-label">Undo</span>
+                      <Segmented
+                        name="settings-undo"
+                        labelId="settings-undo-label"
+                        describedBy="settings-undo-hint"
+                        current={undoLimitOf(settings, isSolitaire)}
+                        onPick={(value) => update(withUndoLimit(settings, value as CheatLimit))}
+                        options={LIMIT_OPTIONS}
+                      />
+                      <span className="settings-hint" id="settings-undo-hint">{isSolitaire ? 'Take back your plays, one at a time. Once means one undo per game.' : 'Take back the cards you played this turn, one at a time. Once means one undo per player per game.'}</span>
+                    </div>
                     {cheatRowsFor(isSolitaire).map((row) => (
                       <div className="settings-row" key={row.kind}>
                         <span className="settings-row-label" id={`settings-cheat-${row.kind}-label`}>{row.label}</span>
@@ -447,6 +486,15 @@ function OpenSettingsDialog({
                   checked={showArrows}
                   onChange={onToggleArrows}
                 />
+                {pilePatterns !== undefined && onTogglePilePatterns ? (
+                  <Switch
+                    id="settings-pile-patterns"
+                    label="Patterns on piles"
+                    hint="Stripes on the down piles, so up and down piles differ by more than colour."
+                    checked={pilePatterns}
+                    onChange={onTogglePilePatterns}
+                  />
+                ) : null}
               </section>
               {isSolitaire ? null : (
                 <section className="settings-section" aria-labelledby="settings-marking-title">
@@ -463,7 +511,10 @@ function OpenSettingsDialog({
           <span className="settings-dirty" aria-live="polite">
             {editable && dirty ? (tab === 'rules' ? 'Unsaved changes' : 'Game rules have unsaved changes. Closing discards them.') : (tab === 'mine' ? 'Nothing to save on this tab.' : '')}
           </span>
-          <span className="settings-version">v{APP_VERSION}</span>
+          <span className="settings-version">
+            <img className="brand-logo settings-logo" src="/logo.png" alt="" width={28} height={26} />
+            v{APP_VERSION}
+          </span>
           <button type="button" className="secondary" onClick={onClose}>{editable && dirty ? 'Discard' : 'Close'}</button>
           {editable && tab === 'rules' ? (
             <button type="button" className="primary" onClick={onSave} disabled={saveDisabled}>

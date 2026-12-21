@@ -1,3 +1,4 @@
+import { DAILY_BINS, dailyBinOf } from '@upndown/shared-types';
 import { randomUUID } from 'node:crypto';
 import type { GameResultRow, ImportOutcome, ProfileStore, RecordOutcome, ResultCursor, StoredSession } from '../../src/profile/store.js';
 
@@ -61,6 +62,22 @@ export class MemoryProfileStore implements ProfileStore {
 
   async countResults(userId: string, mode: 'solitaire' | 'multiplayer'): Promise<number> {
     return this.results.filter((r) => r.userId === userId && r.mode === mode).length;
+  }
+
+  readonly daily = new Map<string, number>();
+
+  async recordDaily(userId: string, day: string, score: number): Promise<'inserted' | 'duplicate' | 'user_missing'> {
+    if (!this.users.has(userId)) return 'user_missing';
+    const key = `${day}|${userId}`;
+    if (this.daily.has(key)) return 'duplicate';
+    this.daily.set(key, score);
+    return 'inserted';
+  }
+
+  async dailySpread(day: string): Promise<number[]> {
+    const spread = new Array<number>(DAILY_BINS).fill(0);
+    for (const [key, score] of this.daily) if (key.startsWith(`${day}|`)) spread[dailyBinOf(score)]! += 1;
+    return spread;
   }
 
   async recordResults(rows: GameResultRow[]): Promise<Array<{ userId: string; outcome: RecordOutcome; code?: string }>> {

@@ -7,16 +7,21 @@ import { isClaimed } from './claims.js';
 import { readSavedSeat, type SavedSeat } from './saved-seat.js';
 import { useSavedSeat } from './useSavedSeat.js';
 import type { Action } from '@upndown/engine';
-import { assertCheatAvailable, buildDeck, createStartedGameState, fullMontyCells, playCard as playCardEngine, recordCheatUse, shuffle, tradeCard as tradeCardEngine } from '@upndown/engine';
+import { assertCheatAvailable, undoRefusal, fullMontyCells, playCard as playCardEngine, recordCheatUse, tradeCard as tradeCardEngine } from '@upndown/engine';
+import { newDailyGame, newGuidedGame, newSolitaireGame, SOLO_PLAYER_ID } from './solitaire-games.js';
+import { useDailyDeal } from './daily/useDailyDeal.js';
+import { GuidedCoach, isGuidedRun, useGuidedGame } from './guided/index.js';
 import { playCardSound, playCheerSound, playGolfClapSound, playGroanSound, playLoseSound, playTurnStartSound, playWinSound } from './sounds.js';
 import { classifyPlay } from './board-helpers.js';
 import { EndGameStatisticsModal } from './EndGame.js';
 import { SettingsDialog } from './SettingsDialog.js';
 import { useAutoMarkSync, usePlayerPrefs } from './playerPrefs.js';
-import { defaultMultiplayerSettings, defaultSolitaireSettings, inCardRange, randomPresidentName, type CardLookupResult, type GameSettings, type MontyCell, type GameState, type JoinableGameSummary, type JoinLookupSummary, type ReactionState, type ReactionType } from '@upndown/shared-types';
+import { dailyRunId, defaultMultiplayerSettings, defaultSolitaireSettings, inCardRange, maxPlayersFor, randomPresidentName, undoLimitOf, type CardLookupResult, type GameSettings, type MontyCell, type GameState, type JoinableGameSummary, type JoinLookupSummary, type ReactionState, type ReactionType } from '@upndown/shared-types';
 import { useEffect, useRef, useState } from 'react';
 import { GameBoard } from './GameBoard.js';
 import { useGameSocket } from './useGameSocket.js';
+import { timedNotice, useDrawPileNotices } from './useDrawPileNotices.js';
+import { CardLookupToast } from './CardLookupToast.js';
 import { BackToLobbyModal, CardLookupModal, EndGameConfirmModal, HostEndedModal, KickedModal } from './GameModals.js';
 import { FullMontyModal } from './FullMonty.js';
 import { JoinPanel, WaitingRoom } from './MultiplayerLobby.js';
@@ -45,7 +50,6 @@ import { useSolitaireSave } from './useSolitaireSave.js';
 import { useAuth } from './auth/useAuth.js';
 import './App.css';
 
-const SOLO_PLAYER_ID = 'solo-player';
 
 type Mode = 'solitaire' | 'multiplayer';
 type ConnectionState = 'disconnected' | 'connecting' | 'connected';
@@ -72,18 +76,6 @@ const ACK_TIMEOUT_MS = import.meta.env.MODE === 'test' ? 80 : 5000;
 const ACK_TIMEOUT_ERROR = 'Request timed out. Please check your connection and try again.';
 const SOCKET_DISCONNECTED_ERROR = 'Not connected to server. Please wait for reconnect and retry.';
 const SOCKET_REQUEST_ERROR = 'Unable to reach server. Please retry.';
-function newSolitaireGame(settings: GameSettings): GameState {
-  const deck = shuffle(buildDeck(settings));
-  return createStartedGameState({
-    gameId: 'SOLITAIRE',
-    hostId: SOLO_PLAYER_ID,
-    players: [{ id: SOLO_PLAYER_ID, name: 'You', color: 'cyan' as const }],
-    settings,
-    isSolitaire: true,
-    deck
-  });
-}
-
 export function App(): JSX.Element {
   const persisted = readPersistedSettings();
   const [mode, setMode] = useState<Mode | null>(null);
@@ -127,6 +119,7 @@ export function App(): JSX.Element {
   // The current hint: lights up a card and a pile and says it in words. Gone as soon as the game moves on.
   const [hint, setHint] = useState<HintView | null>(null);
   const cheatNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useDrawPileNotices(mode === 'solitaire' ? (solitaireActive ? solitaireState : null) : multiplayerState, timedNotice(setCheatNotice, cheatNoticeTimerRef));
   const [hostEndedModalGameId, setHostEndedModalGameId] = useState<string | null>(null);
   const [kickedFromGameId, setKickedFromGameId] = useState<string | null>(null);
   const [kickedWhileAway, setKickedWhileAway] = useState(false);
@@ -158,7 +151,7 @@ export function App(): JSX.Element {
   };
   // This person's own settings (arrows, auto-mark): kept on this device, and with the account when signed in.
   const prefs = usePlayerPrefs();
-  useAccountSync(auth, { playerName, setPlayerName, solitaire: solitaireConfig, setSolitaire: setSolitaireConfig, multiplayer: multiplayerCreateSettings, setMultiplayer: setMultiplayerCreateSettings, enableSounds, setEnableSounds: changeSounds, showArrows: prefs.showArrows, setShowArrows: prefs.changeShowArrows, autoMarks: prefs.autoMarks, setAutoMarks: prefs.changeAutoMarks, seenBadges: seenBadges.seen });
+  useAccountSync(auth, { playerName, setPlayerName, solitaire: solitaireConfig, setSolitaire: setSolitaireConfig, multiplayer: multiplayerCreateSettings, setMultiplayer: setMultiplayerCreateSettings, enableSounds, setEnableSounds: changeSounds, showArrows: prefs.showArrows, setShowArrows: prefs.changeShowArrows, autoMarks: prefs.autoMarks, setAutoMarks: prefs.changeAutoMarks, pilePatterns: prefs.pilePatterns, setPilePatterns: prefs.changePilePatterns, seenBadges: seenBadges.seen });
   const [cardLookupOpen, setCardLookupOpen] = useState(false);
   const [cardLookupValue, setCardLookupValue] = useState('');
   // Which cheat the open check is made under: the card seeker, or the Nas check.
@@ -545,6 +538,15 @@ export function App(): JSX.Element {
   };
 
   const handleSolitaireNewGame = (): void => beginSolitaire(newSolitaireGame(solitaireConfig), [], newRunId());
+  const daily = useDailyDeal({ signedIn: auth.status === 'signedIn', state: solitaireActive ? solitaireState : null, runId: solitaireRunId });
+  // Today's Daily Deal, picked up where it was left if it was saved part-way.
+  const handleDaily = (): void => {
+    if (solitaireSave.saves.some((save) => save.runId === dailyRunId(daily.date))) { void handleSolitaireResume(dailyRunId(daily.date)); return; }
+    setMode('solitaire');
+    beginSolitaire(newDailyGame(daily.date), [], dailyRunId(daily.date));
+  };
+  const guided = useGuidedGame();
+  const handleGuided = (): void => { setMode('solitaire'); beginSolitaire(newGuidedGame(), [], guided.start()); };
 
   // Picks up a game saved on this device (and not open in another tab). The clock stopped while it was away.
   const handleSolitaireResume = async (runId: string): Promise<void> => {
@@ -557,6 +559,7 @@ export function App(): JSX.Element {
   };
 
   const handleSolitaireEndGame = (): void => {
+    daily.finishLeft();
     solitaireSave.discard();
     setSolitaireActive(false);
     setSolitaireSelectedCardId(null);
@@ -1185,7 +1188,7 @@ export function App(): JSX.Element {
         maxPlayers: 1,
         minCardsPerTurn: 2,
         autoRefillHand: true,
-        allowUndo: false,
+        allowUndo: undoLimitOf(settingsDraft, true) !== 'off',
         privateGame: false
       }
       : settingsDraft;
@@ -1266,7 +1269,7 @@ export function App(): JSX.Element {
       maxPlayers: 1,
       minCardsPerTurn: 2,
       autoRefillHand: true,
-      allowUndo: false,
+      allowUndo: undoLimitOf(settingsDraft, true) !== 'off',
       privateGame: false
     }
     : settingsDraft);
@@ -1413,6 +1416,9 @@ export function App(): JSX.Element {
           onRejoin={(seatKey) => { void handleRejoinSavedSeat(seatKey); }}
           onResumeSolitaire={(runId) => { void handleSolitaireResume(runId); }}
           onDiscardSolitaire={(runId) => solitaireSave.discard(runId)}
+          daily={daily}
+          onDaily={handleDaily}
+          {...(guided.offered ? { onGuided: handleGuided, onDismissGuided: guided.dismiss } : {})}
           onMultiplayer={() => {
             setMode('multiplayer');
             setMultiplayerFlow('choose');
@@ -1462,11 +1468,12 @@ export function App(): JSX.Element {
           onPlayPile={handleSolitairePlayCard}
           specialPlayPileId={solitaireSpecialPlayPileId}
           specialPlayLifeline={solitaireSpecialPlayLifeline}
-          onUndo={solitaireUndoStack.length > 0 ? handleSolitaireUndo : undefined}
-          canUndo={solitaireUndoStack.length > 0}
+          onUndo={undoLimitOf(solitaireState.settings, true) !== 'off' && solitaireUndoStack.length > 0 ? handleSolitaireUndo : undefined}
+          canUndo={solitaireUndoStack.length > 0 && !undoRefusal(solitaireState, SOLO_PLAYER_ID)}
           {...(cheatStatusList.length > 0 ? { onOpenCheats: () => setCheatsOpen('panel') } : {})}
           hintCardId={hint?.cardId}
           hintPileId={hint?.pileId}
+          {...(isGuidedRun(solitaireRunId) ? { coach: <GuidedCoach state={solitaireState} playerId={SOLO_PLAYER_ID} /> } : {})}
         />
         ) : (
           <SolitaireSetup settings={solitaireConfig} enableSounds={enableSounds} showArrows={prefs.showArrows} onStart={handleSolitaireNewGame} onChangeSettings={handleOpenSettings} />
@@ -1538,15 +1545,15 @@ export function App(): JSX.Element {
                 gameReactions={gameReactions}
                 specialPlayPileId={specialPlayPileId}
                 specialPlayLifeline={specialPlayLifeline}
-                onUndo={multiplayerState?.cardsPlayedThisTurn && multiplayerState.cardsPlayedThisTurn > 0
+                onUndo={multiplayerState && undoLimitOf(multiplayerState.settings, false) !== 'off' && (multiplayerState.cardsPlayedThisTurn ?? 0) > 0
                   ? () => { void handleMultiplayerUndo(); }
                   : undefined}
-                canUndo={(multiplayerState?.cardsPlayedThisTurn ?? 0) > 0}
+                canUndo={!!multiplayerState && (multiplayerState.cardsPlayedThisTurn ?? 0) > 0 && !undoRefusal(multiplayerState, playerId ?? '')}
                 onKickPlayer={isHost ? (targetId: string) => { void handleKickPlayer(targetId); } : undefined}
                 onTakeOverHost={(hostId: string) => { void handleKickPlayer(hostId); }}
                 isHost={!!isHost}
                 {...(cheatStatusList.length > 0 ? { onOpenCheats: () => setCheatsOpen('panel') } : {})}
-                {...(isHost && multiplayerState?.gamePhase === 'playing' ? { onInvite: () => { void handleCreateInvite(); } } : {})}
+                {...(isHost && multiplayerState?.gamePhase === 'playing' && multiplayerState.players.length < maxPlayersFor(multiplayerState.settings) ? { onInvite: () => { void handleCreateInvite(); } } : {})}
                 hintCardId={hint?.cardId}
                 hintPileId={hint?.pileId}
               />
@@ -1610,6 +1617,8 @@ export function App(): JSX.Element {
           onToggleArrows={prefs.changeShowArrows}
           autoMarks={prefs.autoMarks}
           onChangeAutoMarks={prefs.changeAutoMarks}
+          pilePatterns={prefs.pilePatterns}
+          onTogglePilePatterns={prefs.changePilePatterns}
         />
       ) : null}
 
@@ -1665,16 +1674,7 @@ export function App(): JSX.Element {
       <div className="cheat-notice" aria-live="polite">{cheatNotice}</div>
       <div className="hint-banner" aria-live="polite" data-testid="hint-banner">{hint?.text ?? ''}</div>
 
-      {cardLookupToast ? (
-        <div className="card-lookup-toast" role="status" aria-live="polite">
-          {cardLookupToast.playerName ? `${cardLookupToast.playerName} checked — ` : ''}
-          <strong>{cardLookupToast.cardValue}</strong>:{' '}
-          {cardLookupToast.status === 'in-draw' && '📦 In Draw Pile'}
-          {cardLookupToast.status === 'in-hand' && `🤚 In Hand (${cardLookupToast.holderName ?? '?'})`}
-          {cardLookupToast.status === 'played' && '✓ Played'}
-          {cardLookupToast.status === 'out-of-range' && `Not one of this game's cards (${(mode === 'multiplayer' ? multiplayerState?.settings : solitaireState.settings)?.minCardValue ?? '?'} to ${(mode === 'multiplayer' ? multiplayerState?.settings : solitaireState.settings)?.maxCardValue ?? '?'})`}
-        </div>
-      ) : null}
+      <CardLookupToast toast={cardLookupToast} settings={mode === 'multiplayer' ? multiplayerState?.settings : solitaireState.settings} />
 
       {kickedFromGameId ? (
         <KickedModal gameId={kickedFromGameId} whileAway={kickedWhileAway} onBackHome={() => { setKickedFromGameId(null); setKickedWhileAway(false); resetToLanding(); }} />

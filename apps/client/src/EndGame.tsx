@@ -2,6 +2,7 @@ import { emptyPlayerStats } from '@upndown/engine';
 import { CHEAT_KINDS, cheatLimitOf, type GameState } from '@upndown/shared-types';
 import { cheatCount, describeCheats } from './cheats.js';
 import type { CSSProperties, JSX } from 'react';
+import { gameScore } from '@upndown/profile';
 import { deckProgress, lossLine, PLAYER_COLOR_HEX, statsHighlights } from './board-helpers.js';
 import { Modal } from './Modal.js';
 import type { ResultSaveStatus } from './useSolitaireResult.js';
@@ -48,6 +49,7 @@ export function EndGameSplash({ phase, state }: { phase: 'won' | 'lost'; state: 
             ? `All ${progress.total} cards played.`
             : `No legal moves remain. ${progress.left} of ${progress.total} cards left.`}
         </div>
+        <div className="phase-splash-score" data-testid="splash-score">Score {gameScore({ outcome: phase, cardsTotal: progress.total, cardsLeft: progress.left })} / 100</div>
       </section>
     </>
   );
@@ -104,6 +106,9 @@ export function EndGameStatisticsModal({
             ? `Every one of the ${progress.total} cards is down.`
             : lossLine(progress.left, progress.total)}
         </p>
+        <div className="stats-hero-score" data-testid="stats-score">
+          Score <strong>{gameScore({ outcome: won ? 'won' : 'lost', cardsTotal: progress.total, cardsLeft: progress.left })}</strong> / 100
+        </div>
         <div className="pill">
           {mode === 'multiplayer' ? `${gameState.players.length} players` : 'Solitaire'} • {playsLabel} • {formatDurationLabel(durationMs)}
         </div>

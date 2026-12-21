@@ -90,7 +90,7 @@ describe('profile routes', () => {
     it('count signing in as a badge for an account', async () => {
       const { cookie } = await account('g-badge');
       const { badges } = await (await get('/api/me/achievements?tz=UTC', cookie)).json() as { badges: Array<{ id: string; tier: number }> };
-      expect(badges).toHaveLength(36);
+      expect(badges).toHaveLength(37);
       expect(badges.find((b) => b.id === 'made-official')!.tier).toBe(1);
     });
 

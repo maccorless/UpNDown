@@ -9,3 +9,7 @@ export function ordered(rows: readonly ResultRow[]): ResultRow[] {
 }
 
 export const finished = (r: ResultRow): boolean => r.outcome !== 'abandoned';
+
+// The guided first game is a lesson: it counts for nothing in the statistics or the badges, except the Graduate badge.
+export const GUIDED_RUN_PREFIX = 'guided-';
+export const isGuidedRow = (r: Pick<ResultRow, 'gameId'>): boolean => r.gameId.startsWith(GUIDED_RUN_PREFIX);

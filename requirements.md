@@ -17,7 +17,7 @@ A cooperative multiplayer card game where players work together to play all thei
   - Two descending piles (starting at 100, or `maxCardValue + 1`)
 - **Starting Hands**: Default 7 cards per player (configurable)
 - **Draw Pile**: Remaining cards after initial deal
-- **Configurable Settings**: Card range, hand size, player limits, min cards per turn, auto-refill, undo, privacy, card-lookup cheat
+- **Configurable Settings**: Card range, hand size, player limits, min cards per turn, auto-refill, undo, privacy, cheats (each off, once or unlimited), robot pause
 
 **Status**: ✅ **Implemented**
 
@@ -69,7 +69,7 @@ A cooperative multiplayer card game where players work together to play all thei
 - "End Turn" clears the undo stack — no cross-turn undo
 - Multiplayer undo is server-authoritative (snapshot stack in `GameRoom`, recorded only for accepted plays, capped at 100)
 - Solitaire undo is client-side
-- Requires `allowUndo: true` in settings (disabled by default)
+- The Undo setting (`cheatLimits.undo`) is Off, Once or Unlimited. Absent, it follows `allowUndo` (Unlimited when on) at a table and is Unlimited in solitaire. Once allows one undo for the whole game, refused after that (`undoRefusal`). `allowUndo` is kept in step (on unless Off). The Undo button is shown only when undo is allowed and a card has been played this turn, and is greyed out once the one undo is used
 - **Status**: ✅ **Implemented**
 
 #### Player Kick (Lobby & Active Game)
@@ -103,8 +103,11 @@ A cooperative multiplayer card game where players work together to play all thei
 - Purely communicative — no mechanical effect
 - Click your indicator slot to cycle: off → like → love → really love → off
 - Each player has a fixed slot per pile (players 1–3 in the top row, 4–6 in the bottom row, above and below the card)
-- Reactions reset when the player's turn starts
+- A player's own reactions stay up through their turn and clear when it is over: hand reactions clear; auto-marks are brought up to date
 - Cannot set reactions during your own turn
+- **Auto-mark piles** (My settings, tables only): three boxes, Like, Love and Really love; the server marks the player's piles at the ticked levels by the robots' rule below (none ticked switches it off)
+- When a person newly marks a pile really love (by hand or by auto-mark), the whole table gets a notice naming them and the pile (`game:reactionNotice`); never for robots, likes or loves
+- A silent table (setting) has no marks: the slots are hidden and setting a mark is refused
 - Robots mark piles automatically after every play, by how close their best card for the pile is (really love: a backward 10 only; love: within 3% of the deck; like: within 10.5%), and read everyone's marks
 - **Status**: ✅ **Implemented**
 
@@ -136,6 +139,7 @@ A cooperative multiplayer card game where players work together to play all thei
 ```
 packages/shared-types   TypeScript interfaces + Zod validation schemas
 packages/engine         Pure game-logic functions (no I/O)
+packages/profile        Pure statistics and achievements over saved game rows
 apps/client             React + Vite frontend
 apps/server             Express + Socket.IO backend
 tests/e2e               Playwright smoke tests
@@ -149,11 +153,11 @@ tests/e2e               Playwright smoke tests
 - **Name collisions (multiplayer)**: names are compared as shown, ignoring case. The first player to take a name keeps it; the next gets `-1`, then `-2`, and so on (`Abe`, `Abe-1`, `abe-2`; `Donald W`, `Donald W-1`). A name is freed when its owner is kicked
 - **Cheat limits and counters**: every cheat (card seeker `lookup`, The Full Monty `monty` (a grid of 1 to 100 by where each card is), `skip`, `trade`, `hint`) has a per-game limit setting `cheatLimits` of off, once (one use per player per game) or unlimited; absent means off, except that the old `allowCardLookup` switch still means the card seeker is unlimited when no `cheatLimits` is given, and the server writes both forms. The Nas check (`nas`) has no setting: it is for a player named Nas only, silent to the others, and unlimited whenever the game has another cheat on. Each player's statistics count `skipsUsed`, `tradesUsed`, `lookupsUsed` and `hintsUsed` (the old `nasCheatsUsed` is read as trades in saved games). Stored result rows carry `my_skips`, `my_trades`, `my_lookups`, `my_hints` (migration 003); `my_nas_cheats` keeps older counts and a trade count is `my_trades + my_nas_cheats`
 - **Multiplayer results (signed in)**: when a multiplayer game is won or lost, each signed-in player gets a private history row with the team result and their own counters (cards played, net movement, backward 10s, Nas cheats), plus game length, turns, player count and the settings used. Co-players are not stored, only how many there were. Guests get nothing. If the host ends a game that is still being played, only the host gets an "abandoned" row, and only once a card has been played in that game (a game nobody has played leaves no row for anyone); other players are unaffected, and ending a finished game records nothing. Every start of a room is its own game, and a result is never written twice. Recording is best effort: a database problem never slows or breaks play
-- **Settings sync (signed in)**: solitaire and multiplayer settings, sounds and the player name follow the account across devices. The first sign-in on a device takes the account's settings when it has any, otherwise uploads the device's; after that changes are saved automatically (last write wins). Guests keep everything in the browser as before
+- **Settings sync (signed in)**: solitaire and multiplayer settings, sounds, pile arrows, auto-mark levels and the player name follow the account across devices. The first sign-in on a device takes the account's settings when it has any, otherwise uploads the device's; after that changes are saved automatically (last write wins). Guests keep everything in the browser as before
 - **Landing screen**: a large wordmark (Up in the ascending-pile teal, Down in the descending-pile coral), a one-line tagline, two mode cards (Solitaire, and Multiplayer as the single primary) and, under them, either the optional Google sign-in with its reason or a welcome line (changing the name is on the Profile page). The entrance animation plays once per page load and not under reduced motion
 - **Guests need no account**: every feature works without signing in
-- **Profile, statistics and achievements (guest and signed in)**: every player has a Profile page (header menu: Profile) with two tabs, Statistics and Achievements. A guest's finished games are kept as rows in the browser (`upndown.history.v1`, at most 5,000, tolerant of blocked, full and corrupt storage and of two tabs); a signed-in player's are in the database. Statistics and badges are computed from the same rows by one set of pure functions (`@upndown/profile`): in the browser for a guest, on the server (`GET /api/me/stats`, `/api/me/achievements`, `/api/me/games`) for an account. A guest's page always carries a warning that the profile lives only in this browser and what will be lost, with a Sign in with Google button; where sign-in is not available it is a neutral note. 36 badges (Bronze, Silver, Gold, one-time, and secret ones shown as ???), including Lifeline (backward 10s that were the only play in the hand) and Called It (a teammate plays on a pile you marked by hand; auto-mark and robot marks earn nothing). Those two count games played from this release on, not earlier games, announced by a toast after the result screen, never mid-game; displayed tier never goes below the tier the player was shown. The toast floats up the screen for eight seconds, and a tap opens the Achievements tab, where each badge the last finished game changed is marked ("New in your last game" for a tier earned, "Moved in your last game" for progress), and a progress value that game moved shows the old number struck through beside the new one (40 then 45 of 50). The marks last until the next game finishes and are held in memory, so a reload clears them. The page compares with the badges as they stood before the newest game: the server sends them as `beforeLatest` on `GET /api/me/achievements`, and a guest's page computes them from this device. A guest who signs in is offered, never forced, to add the games from this device to the account (`POST /api/me/history-import`, 150 rows or 80 KB a request, 30 requests a minute, at most 10,000 rows an account, games up to two years old); games leave the device only after the server confirms them, and refused games stay on the device. A signed-in solitaire result that cannot be sent waits in a per-account outbox on the device and is retried. Not built from the design: the Account page and account deletion from inside the app (deletion is still by email, see the privacy page). Design: `docs/design/profile-stats-achievements.md`
-- **Optional Google sign-in** (only where `DATABASE_URL`, `PUBLIC_BASE_URL`, `AUTH_STATE_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set and the database answers; off on Skiff and local runs without them): a card on the landing screen offers "Continue with Google". Only the Google account id is stored, never an email. A signed-in browser stays signed in for 90 days of use (capped at one year). Sign-in is a full-page redirect and sign-out is unavailable while in solitaire or seated in a multiplayer lobby or game. New accounts have empty settings; statistics, saved settings and history are later phases (see `docs/design/login-and-profiles.md`)
+- **Profile, statistics and achievements (guest and signed in)**: every player has a Profile page (header menu: Profile) with two tabs, Statistics and Achievements. A guest's finished games are kept as rows in the browser (`upndown.history.v1`, at most 5,000, tolerant of blocked, full and corrupt storage and of two tabs); a signed-in player's are in the database. Statistics and badges are computed from the same rows by one set of pure functions (`@upndown/profile`): in the browser for a guest, on the server (`GET /api/me/stats`, `/api/me/achievements`, `/api/me/games`) for an account. A guest's page always carries a warning that the profile lives only in this browser and what will be lost, with a Sign in with Google button; where sign-in is not available it is a neutral note. 37 badges (Bronze, Silver, Gold, one-time, and secret ones shown as ???), including Lifeline (backward 10s that were the only play in the hand) and Called It (a teammate plays on a pile you marked by hand; auto-mark and robot marks earn nothing), and Graduate (win the guided first game, which counts for no other badge or statistic). Lifeline and Called It count games played from this release on, not earlier games, announced by a toast after the result screen, never mid-game; displayed tier never goes below the tier the player was shown. The toast floats up the screen for eight seconds, and a tap opens the Achievements tab, where each badge the last finished game changed is marked ("New in your last game" for a tier earned, "Moved in your last game" for progress), and a progress value that game moved shows the old number struck through beside the new one (40 then 45 of 50). The marks last until the next game finishes and are held in memory, so a reload clears them. The page compares with the badges as they stood before the newest game: the server sends them as `beforeLatest` on `GET /api/me/achievements`, and a guest's page computes them from this device. A guest who signs in is offered, never forced, to add the games from this device to the account (`POST /api/me/history-import`, 150 rows or 80 KB a request, 30 requests a minute, at most 10,000 rows an account, games up to two years old); games leave the device only after the server confirms them, and refused games stay on the device. A signed-in solitaire result that cannot be sent waits in a per-account outbox on the device and is retried. Not built from the design: the Account page and account deletion from inside the app (deletion is still by email, see the privacy page). Design: `docs/design/profile-stats-achievements.md`
+- **Optional Google sign-in** (only where `DATABASE_URL`, `PUBLIC_BASE_URL`, `AUTH_STATE_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set and the database answers; off on Skiff and local runs without them): a card on the landing screen offers "Continue with Google". Only the Google account id is stored, never an email. A signed-in browser stays signed in for 90 days of use (capped at one year). Sign-in is a full-page redirect and sign-out is unavailable while in solitaire or seated in a multiplayer lobby or game. New accounts have empty settings; settings sync, results history and the profile are described above (see `docs/design/login-and-profiles.md`)
 - **Status**: ✅ **Implemented** (guest play); ✅ sign-in and sign-out (phase 2 of the login design)
 
 ---
@@ -166,7 +170,7 @@ tests/e2e               Playwright smoke tests
 - Host creates game and controls when to start
 - Other players join via game ID or shareable invite link (`?game=XXXXXX`)
 - **Games survive a restart**: where a database is connected, games being played (not lobbies or finished games) are saved to the `live_games` table and put back when the server starts, with every seat treated as a dropped connection, so the usual notice, kick and take-over rules apply and each player takes their seat back with the saved token or, signed in, by account (`game:mySeats` lists the games an account holds; with several the player chooses). Saving is a sweep every 2 seconds, never in a move's way; a new seat credential is saved before it is handed over; tokens are stored only as hashes. One process writes at a time (a Postgres advisory lock on its own connection, plus a version on every write). A game untouched for 24 hours is deleted; without saving the limit stays 30 minutes. The page says so when saving is unavailable (`storage` on `/api/auth/config`: `none` for a version with no database, `down` when it is not answering, with a retry every 15 seconds)
-- **Joining a game in progress**: by invitation only. The host's Invite button makes a single-use link (30 minutes); whoever opens it asks to join and waits; the host is asked and must say yes. On a yes the newcomer is dealt a hand from the bottom of the draw pile at any time during play, and nothing else changes (no other hand, no pile, not whose turn it is). Refused if the table or the deck is full, the account already has a seat, the invitation is spent or expired, or dealing would end the game. See GAME_MECHANICS.md
+- **Joining a game in progress**: by invitation only. The host's Invite button makes a single-use link (30 minutes); whoever opens it asks to join and waits; the host is asked and must say yes. On a yes the newcomer is dealt a hand from the bottom of the draw pile at any time during play, and nothing else changes (no other hand, no pile, not whose turn it is). The Invite button is hidden once the table is at its player limit. Refused if the table or the deck is full, the account already has a seat, the invitation is spent or expired, or dealing would end the game. See GAME_MECHANICS.md
 - **Robots**: the host can add robots in the lobby (they count toward the player limits, with no cap of their own, and at least one person must stay). The server plays them with a trained network (the written strategy for cheats, errors and tables outside what the network handles), through the same rules, a moment apart, and only while a person is connected; with every person away they wait, and after 90 seconds the game is over (abandoned for each signed-in person, if a card was played). Robots are named after famous mathematicians (a random name nobody at the table has), cannot be kicked, never take the host seat or an account's result, and are listed as [Robot]
 - **One seat per account**: a signed-in account cannot join a game it already has a seat in ("Your account is already in this game (perhaps in another tab)"). Two different accounts, for example in two tabs of one browser, are two players, and guests are never matched with each other. A guest seat that comes back signed in as an account already seated in that game is not credited to it
 - **One game per connection**: a connection can be in one game at a time. Starting or joining another game leaves a lobby or a finished game it was still seated in; a game that is being played cannot be left, so it refuses with "You are already in a game that is still being played"
@@ -184,12 +188,14 @@ tests/e2e               Playwright smoke tests
 | maxPlayers       | 6       | 2–6              |                                 |
 | minCardsPerTurn  | 2       | 1–3              | Final stage always 1            |
 | autoRefillHand   | false   | on/off           | Always on in solitaire          |
-| allowUndo        | false   | on/off           |                                 |
+| allowUndo        | false   | on/off           | Kept in step with the Undo setting (`cheatLimits.undo`: off, once, unlimited; Unlimited by default in solitaire) |
+| silentTable      | absent (off) | on/off      | Tables only: no marks on the piles at all (by hand, auto-mark or robot); setting one is refused |
+| wildCards        | absent (0) | 0–4           | Extra wild cards in the deck: each goes on any pile as a backward 10. Counted in the deck size |
 | privateGame      | false   | on/off           | Hides from public join list     |
 | allowCardLookup  | false   | on/off           | Old card seeker switch; `cheatLimits` (off, once, unlimited per cheat) replaces it |
 | robotPauseMs     | absent (800) | 0 to 5000 ms | How long a robot waits before each card it plays and before ending its turn, at a table with a person; plus a random 0 to the same again. Absent means 800 (0.8 to 1.6 s). The dialog offers 100, 400, 800, 1500 and 3000 |
 
-Settings dialog: two tabs, split by who a setting affects, each with a one-line banner saying so. **Game rules** (everyone at the table; the host sets them before the game starts, and one Save button, "Save game rules", covers them): How hard should it be? (four difficulty cards, each stating its deck, hand and cards per turn, with a Custom state; a closed "Fine-tune the deal" row holds highest card, lowest card, hand size, cards per turn and auto refill, and opens by itself for a Custom level), Who can play? (maximum players, private game; tables only), Robots (the pause before each robot play: 0.1, 0.4, 0.8, 1.5 or 3 seconds; tables only) and Cheats (each Off, Once or Unlimited, always visible). Non-hosts and in-game viewers see a read-only summary. **My settings** (only the player; applied at once, kept on the device, no Save): Sound effects, Pile arrows, and Auto-mark piles (tables only).
+Settings dialog: two tabs, split by who a setting affects, each with a one-line banner saying so. **Game rules** (everyone at the table; the host sets them before the game starts, and one Save button, "Save game rules", covers them): How hard should it be? (four difficulty cards, each stating its deck, hand and cards per turn, with a Custom state; a closed "Fine-tune the deal" row holds highest card, lowest card, hand size, cards per turn and auto refill, and opens by itself for a Custom level), Who can play? (maximum players, private game; tables only), Robots (the pause before each robot play: 0.1, 0.4, 0.8, 1.5 or 3 seconds; tables only) Undo (Off, Once or Unlimited) and Cheats (each Off, Once or Unlimited, always visible). Fine-tune the deal also holds Wild cards (0 to 4); Who can play? also holds Silent table. Non-hosts and in-game viewers see a read-only summary. **My settings** (only the player; applied at once, kept on the device and, signed in, with the account; no Save): Sound effects, Pile arrows, Patterns on piles (stripes on the down piles, on by default), and Auto-mark piles (Like, Love, Really love; tables only).
 
 - **Status**: ✅ **Implemented**
 
@@ -197,7 +203,7 @@ Settings dialog: two tabs, split by who a setting affects, each with a one-line 
 
 ### 3.5 Disconnection Handling
 - **Lobby**: Disconnected player is auto-removed from the game; host transfers if needed
-- **Active Game**: Player remains in the game state; reconnection restores them via `game:rejoin`. The browser keeps the seat (up to two hours, or a week when signed in), and the front page and the top of the Multiplayer screen offer a Rejoin button for it, which reconnects so the seat is taken back. A game in progress where every person is signed in is kept for a week of inactivity and is not ended by robots; a game with a guest in it is kept 30 minutes. A refused rejoin carries `gone: true` when the seat no longer exists (a rate-limit refusal does not), and only then is the player told they were removed. The browser keeps the game code, player id and rejoin token in local storage (one `upndown.seat.<key>` entry per seat) while a game is being played (cleared when it ends or the player is removed, ignored after 2 hours), and the landing page shows a "Rejoin game ABC123" button for each such seat that no other tab is using; clicking it takes the seat back. A new tab can host or join a different game while a seat is saved, and is treated like another browser except that it may pick up what is left behind. Tabs mark what they are using with Web Locks, which the browser releases when a tab closes; where Web Locks are missing a tab may be offered a game another tab has open. A signed-in player with nothing saved (another device, cleared storage) is put back by account when they open multiplayer: the client sends `game:rejoinMine`, and the server finds a seat in a game being played that was taken with that account. Solitaire never does either Others are told after 10 s, and kick or host takeover is offered after 90 s (see Player Kick). A rejoin refused because the seat was removed returns the player to the home screen with a message
+- **Active Game**: Player remains in the game state; reconnection restores them via `game:rejoin`. The browser keeps the seat (up to a week, guest or signed in; the server keeps a game nobody is connected to for a week), and the front page and the top of the Multiplayer screen offer a Rejoin button for it, which reconnects so the seat is taken back. A game in progress where every person is signed in is kept for a week of inactivity and is not ended by robots; a game with a guest in it is kept 30 minutes. A refused rejoin carries `gone: true` when the seat no longer exists (a rate-limit refusal does not), and only then is the player told they were removed. The browser keeps the game code, player id and rejoin token in local storage (one `upndown.seat.<key>` entry per seat) while a game is being played (cleared when it ends or the player is removed, ignored after 2 hours), and the landing page shows a "Rejoin game ABC123" button for each such seat that no other tab is using; clicking it takes the seat back. A new tab can host or join a different game while a seat is saved, and is treated like another browser except that it may pick up what is left behind. Tabs mark what they are using with Web Locks, which the browser releases when a tab closes; where Web Locks are missing a tab may be offered a game another tab has open. A signed-in player with nothing saved (another device, cleared storage) is put back by account when they open multiplayer: the client sends `game:rejoinMine`, and the server finds a seat in a game being played that was taken with that account. Solitaire never does either Others are told after 10 s, and kick or host takeover is offered after 90 s (see Player Kick). A rejoin refused because the seat was removed returns the player to the home screen with a message
 - Orphaned rooms (no connected players) are reaped after 5 min (lobby) / 30 min (active)
 - **Status**: ✅ **Implemented**
 
@@ -221,7 +227,7 @@ Settings dialog: two tabs, split by who a setting affects, each with a one-line 
   - ✅ Backward-10 special play animation (golden flash + floating label)
   - ✅ End-game confirmation modal (prevents accidental game termination)
   - ✅ End-game statistics modal (per-player and aggregate)
-  - ✅ Cheats panel (double tap the logo, or the Cheats button) with card seeker, skip and trade, each off, once or unlimited. On a phone the Cheats button appears on the board while a cheat is on, and the Cheats section of Settings says so
+  - ✅ Cheats panel (double tap the logo, or the Cheats button) with hint, card seeker, The Full Monty, skip and trade, each off, once or unlimited (and the Nas check for a player named Nas). On a phone the Cheats button appears on the board while a cheat is on, and the Cheats section of Settings says so
   - 🔄 Chat interface (planned)
 
 #### Interactive Elements
@@ -245,6 +251,8 @@ Immediate updates via Socket.IO for:
 - ✅ Undo play synchronisation
 - ✅ Settings updates
 - ✅ Card lookup results (private to the asker; others are told a lookup happened)
+- ✅ Really-love notices (`game:reactionNotice`)
+- ✅ Join requests for a game in progress (to the host) and their answer (to the requester)
 - 🔄 Chat messages (future)
 
 **Status**: ✅ **Core real-time features implemented**
@@ -265,6 +273,8 @@ All Socket.IO events are rate-limited server-side per socket using a sliding-win
 - ✅ **Total Movement**: Net progress along each pile's direction (a backward 10 counts as −10); the team total equals how far the piles ended from their starts
 - ✅ **Special Plays**: Count of backward-10 moves
 - ✅ **Cheats Used**: skips, trades, card lookups and hints per player
+- ✅ **Wild cards played** (`wildsPlayed`)
+- ✅ **Game score**, 0 to 100: a win is 100; a loss is `floor(99 × (played ÷ deck)³)`; an abandoned game has none (`gameScore` in packages/profile). Shown on the end screens; the profile shows the best, the average of the last 10 and the last 20
 
 #### Statistics Display
 End-game statistics modal shows:
@@ -311,6 +321,22 @@ End-game statistics modal shows:
 26. In-memory state storage, with saving of games in progress to Postgres where one is connected
 27. How-to-play static page (`how-to-play.html`)
 28. Sound effects (card plays, special moves, turn starts, game outcomes)
+29. Robots (lobby, played by the server)
+30. Optional Google sign-in, settings sync and per-account results history
+31. Profile page with statistics and 37 achievements (guest and signed in)
+32. Saved and resumable solitaire games (this browser only)
+33. Auto-mark piles and really-love notices
+34. Joining a game in progress by host-approved invitation
+35. Play Again for any player at the table
+36. The Full Monty cheat (a 1 to 100 grid of where each card is)
+37. Undo setting: off, once or unlimited, in solitaire too
+38. Silent tables (no marks)
+39. Patterns on piles (stripes on the down piles, a per-player setting)
+40. Draw-pile notices at 10 cards left and at 0 (worked out in each browser from the game state; no socket event)
+41. Wild cards (0 to 4 per deck), each a backward 10 on any pile, with a star that turns into the number it became
+42. Game score 0 to 100 on the end screens and in the profile
+43. Daily Deal: one seeded solitaire deal a day (UTC), Normal settings, no undo or cheats, played once; score, streak, share of signed-in players beaten (`POST /api/me/daily`, `GET /api/daily/<date>`, counts in bins, no names), Copy result
+44. Guided first game with a coach panel, offered once; counts only for the Graduate badge
 
 ### Planned Features 🔄
 
@@ -318,15 +344,10 @@ End-game statistics modal shows:
 1. **In-game Chat**: Real-time text communication
 2. **Peek at Hands**: View others' hands (with permission)
 3. **Drag-and-Drop Cards**: Enhanced card interaction
-4. **Mobile Responsive Design**: Optimise for tablets and phones
-
-#### Lower Priority
-5. **Patterned Cards**: Visual card designs
-6. **Achievement System**: Reward player accomplishments
-7. **Game History & Replay**: Review past games
 
 ### Explicitly Not Planned ❌
-- Mid-game joining (disrupts cooperative balance)
+- Game replay (declined 21-Dec-2026; the results history is kept)
+- Open mid-game joining (joining a game in progress is by the host's invitation and approval only)
 - Required accounts (sign-in stays optional)
 - Individual win conditions (cooperative game only)
 - Game-state persistence across restarts where no database is connected (the Skiff version)
@@ -353,16 +374,18 @@ Client  ──Socket.IO event──►  Server
 | `game:join`           | Join an existing game                |
 | `game:rejoin`         | Reconnect with a new socket ID (requires the seat's rejoin token) |
 | `game:rejoinMine`     | Signed-in player takes back a held seat by account (no payload) |
+| `game:mySeats`        | List the games a signed-in account holds a seat in (no payload) |
 | `game:lookup`         | Check if a game ID is joinable       |
 | `game:listJoinable`   | List public lobby games              |
 | `game:start`          | Host starts the game                 |
+| `game:playAgain`      | Deal the next round after a game has ended (any player still at the table) |
 | `game:playCard`       | Play a card to a foundation pile     |
 | `game:endTurn`        | End the current player's turn        |
 | `game:undoPlay`       | Undo the last card play              |
 | `game:skip`           | Skip your turn (cheat; before playing a card) |
 | `game:trade`          | Trade a hand card for the next draw card (cheat) |
 | `game:hint`           | Ask for a hint (cheat; the answer is private and counted) |
-| `game:setAutoMark`    | Choose the auto-mark levels (Like, Love, Really love; any of them, none to switch off) for the player (a player setting, not a cheat; tables only, while a game is being played; the server marks the piles at the chosen levels by the robots' rule) |
+| `game:setAutoMark`    | `{ gameId, levels }`: choose the auto-mark levels (Like, Love, Really love; any of them, none to switch off) for the player (a player setting, not a cheat; tables only, while a game is being played; the server marks the piles at the chosen levels by the robots' rule) |
 | `game:createInvite`   | Host makes a single-use invitation to a game in progress |
 | `game:requestJoin`    | Ask to join a game in progress with an invitation (the host decides) |
 | `game:resolveJoin`    | Host lets a requester in, or declines |
@@ -374,6 +397,7 @@ Client  ──Socket.IO event──►  Server
 | `game:kickPlayer`     | Host kicks another player            |
 | `game:setReaction`    | Set a pile reaction                  |
 | `game:cardLookup`     | Look up where a specific card is (answers only the asker) |
+| `game:fullMonty`      | The Full Monty cheat: where every card is (answers only the asker) |
 
 **Server → Client (broadcasts)**
 | Event                   | Description                              |
@@ -385,6 +409,9 @@ Client  ──Socket.IO event──►  Server
 | `game:specialPlay`      | Backward-10 animation trigger            |
 | `game:cheatUsed`        | A player used a cheat: who and which kind, never what it found |
 | `game:kicked`           | Notifies a kicked player                 |
+| `game:joinRequest`      | To the host: someone with an invitation asks to join |
+| `game:joinRequestCancelled` | To the host: a join request ended unanswered (the requester left, or it timed out) |
+| `game:joinResolved`     | To the requester: let in or declined (with a reason) |
 
 ---
 
@@ -414,14 +441,14 @@ Client  ──Socket.IO event──►  Server
 ### Development Environment
 - Client dev server: `http://localhost:5173` (Vite)
 - Server dev server: `http://localhost:3001` (tsx watch)
-- No external database required
+- No external database required (Postgres is optional; it turns on sign-in and saving games in progress)
 
 ### Production Requirements
 - Build both client and server TypeScript (`npm run build`)
 - Set `ALLOWED_ORIGINS` environment variable (required in production)
 - Set `PORT` as needed (default 3001)
 - Serve client static build via CDN or reverse proxy
-- No database provisioning needed
+- A database is optional: set `DATABASE_URL` with the other sign-in variables to turn on sign-in, results and saving games in progress
 
 ---
 
@@ -438,6 +465,6 @@ Client  ──Socket.IO event──►  Server
 
 ---
 
-**Document Status**: Updated 2026-03-18 to reflect current implementation
+**Document Status**: Updated 2026-12-21 to reflect current implementation
 
 **Maintenance**: Update whenever new features are implemented, interfaces change, or defaults are modified.

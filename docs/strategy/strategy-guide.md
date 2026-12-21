@@ -4,7 +4,7 @@ Created: 17-Nov-2026 08:22 IST
 
 Everything here was measured by playing thousands of games on a computer (validation deals, and for a table the default settings: a deck of 2 to 99, hands of 7). "Score" is 100 for a win, otherwise 91 minus cards left in hands minus twice the cards left in the draw pile. These are numbers for a program following the rules exactly; a person will do worse, and the guide says where it matters.
 
-## The five rules the written strategy uses, ranked by what they are worth
+## The five rules the written strategy used, ranked by what they are worth (the pair rule, below, has since been added)
 
 Measured by switching each rule off and replaying the same 3,000 deals (written strategy: solitaire 50.9, two players 76.0, four players 88.6).
 
@@ -21,7 +21,7 @@ Measured by switching each rule off and replaying the same 3,000 deals (written 
 
 If your hand holds a card and the card exactly ten below it (3 and 13 on an up pile), **never play the lower one the ordinary way first.** Play the cards up to the higher one, then the higher one, and last the lower one as a backward 10: the pile ends on 3 instead of 13 for the same cards. On a down pile it is the mirror: play the lower card first and the higher one last. This is about your own hand, not a guess about the draw pile.
 
-Measured on the same deals, adding it to the written strategy: solitaire 50.9 to 62.0 (+11.0), two players 76.0 to 82.8 (+6.8), four players 88.6 to 90.8 (+2.2), and a small 9-card solitaire deck 83.7 to 91.5. The first network (trained without the rule) did not find it by itself: forcing the rule on that network made it play worse (two players 92.1 to 88.3), so the network has to be trained with the rule in place. When a hand holds several pairs at once (3 and 13 as well as 5 and 15) only one can be finished on a pile, and the written strategy handles that crudely.
+Measured on the same deals, adding it to the written strategy: solitaire 50.9 to 62.0 (+11.0), two players 76.0 to 82.8 (+6.8), four players 88.6 to 90.8 (+2.2), and a small 9-card solitaire deck 83.7 to 91.5. The first network (trained without the rule) did not find it by itself: forcing the rule on that network made it play worse (two players 92.1 to 88.3), so the network has to be trained with the rule in place. When a hand holds several pairs at once (3 and 13 as well as 5 and 15) only one can be finished on a pile, and the written strategy handles that crudely. The pair rule is now part of the written strategy and on by default (`packages/engine/src/strategy.ts`), so the "written strategy" scores quoted elsewhere in this guide (50.9, 76.0, 88.6) are from before it was added.
 
 ## When to play on after your minimum
 
@@ -46,7 +46,7 @@ What this says:
 
 ## Counting cards (the played-card record)
 
-A network trained with the list of cards already played played clearly better at tables: with two players about 4 points more than a network that only sees the piles, and with four players about 3 points more, even when the other players' reactions are slow or missing. The one idea that carried the gain is **how many cards you cannot account for sit between the pile's top and the card you are about to play**: cards neither in your hand nor already played could still turn up, and playing past them makes them dead on that pile. The written strategy with just that one term added gained 0.8 points with four players and nothing elsewhere, so the full benefit comes from using it together with everything else. If your table's app lets you look through played cards, use it; otherwise keep count of high and low cards as they go down.
+A network trained with the list of cards already played played clearly better at tables: with two players about 4 points more than a network that only sees the piles, and with four players about 3 points more, even when the other players' reactions are slow or missing. The one idea that carried the gain is **how many cards you cannot account for sit between the pile's top and the card you are about to play**: cards neither in your hand nor already played could still turn up, and playing past them makes them dead on that pile. The written strategy with just that one term added gained 0.8 points with four players and nothing elsewhere, so the full benefit comes from using it together with everything else. If the game has The Full Monty cheat turned on, it shows which cards have been played; otherwise keep count of high and low cards as they go down.
 
 ## Reactions: what they should mean, and when to trust them
 
@@ -59,7 +59,7 @@ The game lets a player who is not on turn mark a pile with like, love or really 
 
 If a teammate has marked a pile, **do not take that pile with a big move unless the move is tiny or a backward 10**; play elsewhere or end your turn.
 
-How much this is worth depends entirely on how current the marks are. With exact, up-to-the-play marks from every other seat, programs gained 2 to 17 points at tables. When marks are one play old the advantage mostly vanishes, and at three plays old a program that trusts them plays worse than one that ignores them. So: **update your marks after every card, and treat a teammate's mark as worth acting on only if it is current.** A network trained on a mix of reliable and unreliable seats (and told which is which) kept most of the gain at all-robot tables and lost nothing at all-human ones.
+How much this is worth depends entirely on how current the marks are. With exact, up-to-the-play marks from every other seat, programs gained 2 to 17 points at tables. When marks are one play old the advantage mostly vanishes, and at three plays old a program that trusts them plays worse than one that ignores them. So: **update your marks after every card, and treat a teammate's mark as worth acting on only if it is current.** At a table, the Auto-mark boxes in Settings (My settings) keep a person's marks current by this rule after every play while they are off turn. A network trained on a mix of reliable and unreliable seats (and told which is which) kept most of the gain at all-robot tables and lost nothing at all-human ones.
 
 ## What a computer found that this guide cannot give you
 

@@ -31,9 +31,13 @@ export const gameSettingsSchema = z
       // Optional: settings saved before the Nas check existed still parse, and read as off.
       nas: z.enum(['off', 'once', 'unlimited']).optional(),
       // Optional for the same reason: settings saved before the full Monty read as off.
-      monty: z.enum(['off', 'once', 'unlimited']).optional()
+      monty: z.enum(['off', 'once', 'unlimited']).optional(),
+      // Undo is not a cheat, but has the same three limits. Optional: older settings say it with allowUndo.
+      undo: z.enum(['off', 'once', 'unlimited']).optional()
     }).optional(),
-    robotPauseMs: z.number().int().min(0).max(5000).optional()
+    robotPauseMs: z.number().int().min(0).max(5000).optional(),
+    silentTable: z.boolean().optional(),
+    wildCards: z.number().int().min(0).max(4).optional()
   })
   .superRefine((settings, ctx) => {
     if (settings.maxCardValue <= settings.minCardValue) {
@@ -190,13 +194,15 @@ export const storedSettingsSchema = z.object({
   // The player's own settings for the table (not the game rules), kept with the account when they are signed in.
   showArrows: z.boolean().optional(),
   autoMarks: autoMarkLevelsSchema.optional(),
+  // Patterns on the piles, so up and down piles differ by more than colour.
+  pilePatterns: z.boolean().optional(),
   // The highest tier of each badge the player has been shown, by badge id, so a badge is announced once per tier.
   seenBadges: z.record(z.string().max(64), z.number().int().min(1).max(3)).refine((r) => Object.keys(r).length <= 100).optional()
 });
 
 export type StoredSettings = z.infer<typeof storedSettingsSchema>;
 
-const cardSchema = z.object({ id: z.string().min(1).max(40), value: z.number().int().min(-1000).max(1000) });
+const cardSchema = z.object({ id: z.string().min(1).max(40), value: z.number().int().min(-1000).max(1000), wild: z.literal(true).optional() });
 
 // The whole of a game, for anything that has to read one back from storage: a saved solitaire game today, and games
 // in progress if they are ever kept in a database. Bounds are generous; they exist so a damaged or hand-edited value
@@ -242,7 +248,8 @@ export const gameStateSchema = z.object({
       marksPlaced: z.number().int().min(0).default(0),
       // Defaulted to zero so a game saved before these counters existed still loads.
       lifelines: z.number().int().min(0).default(0),
-      markFollows: z.number().int().min(0).default(0)
+      markFollows: z.number().int().min(0).default(0),
+      wildsPlayed: z.number().int().min(0).optional()
     }).transform((stats) => ({ ...stats, tradesUsed: stats.tradesUsed ?? stats.nasCheatsUsed })))
   }),
   settings: gameSettingsSchema,

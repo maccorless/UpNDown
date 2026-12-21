@@ -1,3 +1,4 @@
+import { DAILY_BINS } from '@upndown/shared-types';
 import type { Pool, PoolClient } from 'pg';
 
 type Queryable = Pick<Pool | PoolClient, 'query'>;
@@ -81,6 +82,10 @@ export interface ProfileStore {
   importResults(userId: string, rows: GameResultRow[], cap: number): Promise<ImportOutcome[]>;
   recordResults(rows: GameResultRow[]): Promise<Array<{ userId: string; outcome: RecordOutcome; code?: string }>>;
   countResults(userId: string, mode: 'solitaire' | 'multiplayer'): Promise<number>;
+  // The Daily Deal. The first score an account sends for a day is kept; a second answers `duplicate` and changes nothing.
+  recordDaily(userId: string, day: string, score: number): Promise<'inserted' | 'duplicate' | 'user_missing'>;
+  // The day's scores as counts in DAILY_BINS bins (see dailyBinOf). Never names or ids.
+  dailySpread(day: string): Promise<number[]>;
 }
 
 const UNIQUE_VIOLATION = '23505';
@@ -277,5 +282,28 @@ export class PgProfileStore implements ProfileStore {
 
   async deleteExpiredSessions(now: Date): Promise<number> {
     return (await this.pool.query('delete from sessions where expires_at <= $1', [now])).rowCount ?? 0;
+  }
+
+  async recordDaily(userId: string, day: string, score: number): Promise<'inserted' | 'duplicate' | 'user_missing'> {
+    try {
+      const inserted = await this.pool.query(
+        'insert into daily_results (day, user_id, score) values ($1, $2, $3) on conflict (day, user_id) do nothing',
+        [day, userId, score]
+      );
+      return (inserted.rowCount ?? 0) > 0 ? 'inserted' : 'duplicate';
+    } catch (err) {
+      if ((err as { code?: string }).code === FOREIGN_KEY_VIOLATION) return 'user_missing';
+      throw err;
+    }
+  }
+
+  async dailySpread(day: string): Promise<number[]> {
+    const rows = (await this.pool.query<{ bin: number; n: number }>(
+      'select least(score / 10, 10)::int as bin, count(*)::int as n from daily_results where day = $1 group by 1',
+      [day]
+    )).rows;
+    const spread = new Array<number>(DAILY_BINS).fill(0);
+    for (const row of rows) spread[row.bin] = row.n;
+    return spread;
   }
 }

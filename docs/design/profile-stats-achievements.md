@@ -2,7 +2,7 @@ Created: 17-Nov-2026 22:41 IST
 
 # Design: Player Profile, Statistics and Achievements (guest and signed in)
 
-Status: APPROVED by the owner on 17-Nov-2026 with the decisions in section 15. Implementation plan: `docs/plans/2026-11-17-profile-stats-achievements-plan.md`.
+Status: APPROVED by the owner on 17-Nov-2026 with the decisions in section 15, and built (see sections 18 and 19 for where the build differs). The implementation plan was deleted once the build was done; it is in the git history.
 
 Builds on `docs/design/login-and-profiles.md` (phases 1 to 5 shipped, phase 6 was the statistics page). This document replaces that phase 6 and reverses four earlier decisions (section 2).
 
@@ -319,3 +319,17 @@ Judgment calls made during the build, for the owner to confirm:
 12. **Existing bug fixed on the way:** signed-in solitaire results sent only the old card-swap count, so every stored solitaire row has zero skips, trades, lookups and hints. New games report them; old rows cannot be repaired.
 13. **The toast region is `aria-live="polite"` without `role="status"`.** The design said `role="status"`, but the app already has one status element for game announcements (and its end-to-end tests find it by that role), so a second one broke them.
 14. **Unseen badges are cleared by looking.** Opening the Achievements tab marks everything shown there as seen, so the "N new" count on the tab disappears once you have looked.
+
+## 19. As built, December 2026
+
+Checked against the code on 21-Dec-2026. Where this section and an earlier one disagree, this section wins.
+
+1. **37 badges, not 34.** Three were added, in the backward 10, helpers and playing categories (`packages/profile/src/catalog.ts`, thresholds in `config.ts`):
+   - `lifeline`, Lifeline: play a backward 10 when it is the only play in your hand. 1 / 3 / 10. Counted from migration 006 (`my_lifelines`) on.
+   - `called-it`, Called It: mark a pile, and a teammate plays on it. 1 / 10 / 50 (a judgment call: the simulator places no marks). Counted from migration 006 (`my_mark_follows`) on.
+   - `graduate`, Graduate: win the guided first game (one-time). A guided game (run id `guided-…`) counts for no other badge and no statistic (`isGuidedRow`). Added 21-Dec-2026.
+   - Every finished game also has a score, 0 to 100 (`gameScore`, `packages/profile/src/score.ts`): the profile shows the best, the average of the last 10 and the last 20.
+2. **Hours as coded:** Night Owl counts games finished from 1:00 to 3:59, Early Bird from 5:00 to 6:59, local time.
+3. **Import limits** (`apps/server/src/auth/routes.ts`): 30 imports a minute per user (not 6), at most 250 rows or 90,000 bytes a request on the server (the browser sends 150 rows or 80 KB, item 18.7), dates up to 730 days back. The 10,000 cap is on all of an account's rows: once it holds 10,000, new imported rows are refused as "history full".
+4. **Cheats in Statistics** are skip, trade, card seeker and hint, as designed; lifelines and mark follows feed badges only (`packages/profile/src/stats.ts`).
+5. **The seen-badges map** is `seenBadges` in the account settings document (up to 100 entries, tier 1 to 3, `storedSettingsSchema`). Sync merges it by highest tier, so a device that knows fewer badges cannot erase any (`apps/client/src/auth/useAccountSync.ts`).

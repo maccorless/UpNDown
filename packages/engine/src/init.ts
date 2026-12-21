@@ -1,9 +1,12 @@
-import type { Card, FoundationPile, GameSettings } from '@upndown/shared-types';
+import { WILD_CARDS_MAX, WILD_VALUE, type Card, type FoundationPile, type GameSettings } from '@upndown/shared-types';
 
 export function buildDeck(settings: GameSettings): Card[] {
   const deck: Card[] = [];
   for (let value = settings.minCardValue; value <= settings.maxCardValue; value += 1) {
     deck.push({ id: `c-${value}`, value });
+  }
+  for (let i = 1; i <= Math.min(settings.wildCards ?? 0, WILD_CARDS_MAX); i += 1) {
+    deck.push({ id: `w-${i}`, value: WILD_VALUE, wild: true });
   }
   return deck;
 }

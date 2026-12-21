@@ -2,7 +2,7 @@
 
 ## Problem Statement
 
-`apps/client/src/App.tsx` is **~2,877 lines** and contains:
+`apps/client/src/App.tsx` was **~2,877 lines** when this plan was written (it is 1,716 now; see Progress) and contained:
 
 - **4 React components** (`GameBoard`, `SettingsDialog`, `EndGameStatisticsModal`, `App`)
 - **30+ state variables** inside `App()`
@@ -16,7 +16,7 @@ This file does too much. It is hard to read, hard to test in isolation, hard to 
 > **This is a plan only. No code is changed by this document.**
 > Execute one phase at a time, running the full test suite after each phase before merging.
 
-> **Progress (2026-11-21):** `GameBoard.tsx`, `useGameSocket.ts` (the socket connection and its listeners), `MultiplayerLobby.tsx` (join panel and waiting room), `GameModals.tsx` (five confirmation modals), `game-url.ts`, `settings-storage.ts` and `app-hooks.ts` (viewport height, page visibility, joinable-games poller) are out of `App.tsx`, which went from 2,705 to about 1,640 lines. What is left is the state and the click handlers for solitaire and multiplayer; moving them means splitting them into the two views below, each with its own state.
+> **Progress (2026-12-21):** `GameBoard.tsx`, `SettingsDialog.tsx`, `EndGame.tsx` (end-game splash, statistics modal, `formatDurationLabel`), `Landing.tsx`, `useGameSocket.ts` (the socket connection and its listeners), `MultiplayerLobby.tsx` (join panel and waiting room), `GameModals.tsx` (five confirmation modals), `game-url.ts`, `settings-storage.ts`, `playerPrefs.ts` (pile arrows and auto-mark levels) and `app-hooks.ts` (viewport height, page visibility, joinable-games poller) are out of `App.tsx`, which is 1,716 lines. Files sit flat in `src/`, not in the `hooks/`, `lib/` and `components/` folders sketched below, and the difficulty presets live in `SettingsDialog.tsx`. Phases 1, 2, 5 and 6 are done, 4 and 7 in part, 3 and 8 not started (status under each phase). What is left is the state and the click handlers for solitaire and multiplayer; moving them means splitting them into the two views below, each with its own state.
 
 ---
 
@@ -251,9 +251,11 @@ export function App(): JSX.Element {
 
 ## Migration Phases
 
-Execute each phase independently. Each phase must leave all 15 client tests **green** before proceeding.
+Execute each phase independently. Each phase must leave all client tests **green** before proceeding (511 across 58 files as of 2026-12-21; there were 15 when this plan was written).
 
 ### Phase 1 — Extract pure utilities (zero risk)
+**Status: done** (as `game-url.ts`, `settings-storage.ts`, `formatDurationLabel` in `EndGame.tsx`, presets in `SettingsDialog.tsx`).
+
 1. Create `src/lib/gameId.ts` — move 4 functions, update imports in `App.tsx`
 2. Create `src/lib/settings.ts` — move 5 functions, update imports
 3. Create `src/lib/formatting.ts` — move `formatDurationLabel`
@@ -264,6 +266,8 @@ Execute each phase independently. Each phase must leave all 15 client tests **gr
 ---
 
 ### Phase 2 — Extract presentational components
+**Status: done** (`SettingsDialog.tsx`, `EndGame.tsx`, `GameBoard.tsx`).
+
 1. Create `src/components/SettingsDialog.tsx` — cut from App.tsx verbatim
 2. Create `src/components/EndGameStatisticsModal.tsx` — cut from App.tsx verbatim
 3. Create `src/components/GameBoard/GameBoard.tsx` — cut from App.tsx verbatim
@@ -274,6 +278,8 @@ Execute each phase independently. Each phase must leave all 15 client tests **gr
 ---
 
 ### Phase 3 — Extract modal sub-components (optional cosmetic split)
+**Status: not started** (`GameBoard.tsx` is 447 lines).
+
 Split `GameBoard` further:
 1. `KickConfirmModal.tsx` — the kick confirmation dialog inside players panel
 2. `ReactionSlot.tsx` — single player reaction slot (`renderSlot` function)
@@ -288,6 +294,8 @@ Each is a pure presentational component receiving props. No state or hooks.
 ---
 
 ### Phase 4 — Extract hooks
+**Status: in part.** `usePageVisible` and `useViewportHeight` are in `app-hooks.ts`; there is no single `usePersistence` hook (storage helpers are in `settings-storage.ts`, per-player preferences in `playerPrefs.ts`).
+
 1. `src/hooks/usePageVisibility.ts` — simple visibility change listener
 2. `src/hooks/useViewportHeight.ts` — `--app-height` CSS variable updater
 3. `src/hooks/usePersistence.ts` — localStorage reads/writes + cross-tab sync
@@ -297,6 +305,8 @@ Each is a pure presentational component receiving props. No state or hooks.
 ---
 
 ### Phase 5 — Extract `useSocket`
+**Status: done** (as `useGameSocket.ts`).
+
 This is the highest-risk phase. The large multiplayer `useEffect` in `App` becomes a custom hook.
 
 Checklist before merging:
@@ -306,11 +316,13 @@ Checklist before merging:
 - [ ] Reactions, special-play flash, card-lookup toast all fire correctly
 - [ ] `previousPlayerIdRef` and `activeGameIdRef` remain consistent
 
-**Test gate**: all 15 client tests green + manual multiplayer smoke test.
+**Test gate**: all client tests green + manual multiplayer smoke test.
 
 ---
 
 ### Phase 6 — Extract `useJoinablePoller`
+**Status: done** (in `app-hooks.ts`).
+
 Move joinable-games polling out of `App`. Verify:
 - [ ] Polling pauses when page is hidden
 - [ ] Exponential back-off on repeated failures
@@ -321,15 +333,19 @@ Move joinable-games polling out of `App`. Verify:
 ---
 
 ### Phase 7 — Introduce view components
+**Status: in part.** `Landing.tsx` exists; `SolitaireView` and `MultiplayerView` do not (`MultiplayerLobby.tsx` and `SolitaireSetup.tsx` cover only the pre-game screens).
+
 1. Create `Landing.tsx` from existing landing JSX in App render
 2. Create `SolitaireView.tsx` — lift solitaire state out of App
 3. Create `MultiplayerView.tsx` — lift multiplayer state, socket wiring, flow state out of App
 
-**Test gate**: all 15 client tests green. All existing test IDs (`mode-solitaire`, `mode-multiplayer`, `flow-host`, `flow-join`, etc.) must still be findable.
+**Test gate**: all client tests green. All existing test IDs (`mode-solitaire`, `mode-multiplayer`, `flow-host`, `flow-join`, etc.) must still be findable.
 
 ---
 
 ### Phase 8 — Slim down `App.tsx`
+**Status: not started.**
+
 Replace App body with the ~20-line mode router shown above.
 
 **Test gate**: full test suite + E2E smoke tests.
@@ -379,7 +395,7 @@ The total line count stays similar — the value is in **cohesion and testabilit
 
 ## Success Criteria
 
-- [ ] `npm run test --workspace=apps/client` → 15/15 tests pass
+- [ ] `npm run test --workspace=apps/client` → all tests pass
 - [ ] `npm run build --workspace=apps/client` → clean build, no type errors
 - [ ] E2E smoke tests pass (`tests/e2e/`)
 - [ ] No file exceeds 400 lines

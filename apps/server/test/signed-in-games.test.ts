@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SIGNED_IN_ACTIVE_TTL_MS } from '../src/game-manager.js';
+import { ACTIVE_TTL_MS } from '../src/game-manager.js';
 import { LIVE_RETENTION_MS } from '../src/live/persistence.js';
 import { lobbyWithUsers } from './helpers/rig.js';
 
@@ -21,13 +21,13 @@ describe('games for signed-in players', () => {
   it('keeps a game where everyone is signed in for six days with nobody connected, and removes it after a week', () => {
     const l = started([{ id: 'p1', userId: 'u1' }, { id: 'p2', userId: 'u2' }]);
     expect(l.manager.reapOrphanedRooms(noOne, l.touched + 6 * DAY)).toEqual([]);
-    expect(l.manager.reapOrphanedRooms(noOne, l.touched + SIGNED_IN_ACTIVE_TTL_MS)).toEqual([l.gameId]);
+    expect(l.manager.reapOrphanedRooms(noOne, l.touched + ACTIVE_TTL_MS)).toEqual([l.gameId]);
   });
 
-  it('removes a game with a guest in it after thirty minutes, as before', () => {
+  it('keeps a game with a guest in it for a week too', () => {
     const l = started([{ id: 'p1', userId: 'u1' }, { id: 'p2' }]);
-    expect(l.manager.reapOrphanedRooms(noOne, l.touched + 29 * MIN)).toEqual([]);
-    expect(l.manager.reapOrphanedRooms(noOne, l.touched + 30 * MIN)).toEqual([l.gameId]);
+    expect(l.manager.reapOrphanedRooms(noOne, l.touched + 6 * DAY)).toEqual([]);
+    expect(l.manager.reapOrphanedRooms(noOne, l.touched + ACTIVE_TTL_MS)).toEqual([l.gameId]);
   });
 
   it('does not count robots as people, so a table of signed-in people and robots keeps the week', () => {
@@ -53,6 +53,6 @@ describe('games for signed-in players', () => {
   });
 
   it('keeps a saved game as long as the longest a game is kept, so a restart reloads a week-old signed-in game', () => {
-    expect(LIVE_RETENTION_MS).toBe(SIGNED_IN_ACTIVE_TTL_MS);
+    expect(LIVE_RETENTION_MS).toBe(ACTIVE_TTL_MS);
   });
 });

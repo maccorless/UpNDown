@@ -1,6 +1,6 @@
 import { cheatLimitOf, type Card, type FoundationPile, type GameState, type ReactionState } from '@upndown/shared-types';
 import { deferComplement } from './complement.js';
-import { isValidPlay, requiredCardsForTurn } from './rules.js';
+import { isValidPlay, landedCard, requiredCardsForTurn } from './rules.js';
 
 // What a player can see, and nothing else: their own hand, the top of each pile, how many cards are in the draw pile and how
 // big the other hands are. The strategy only ever reads this, so a hint on a client (which holds placeholder cards for the
@@ -78,11 +78,21 @@ export interface Suggestion {
   backwardTen: boolean;
 }
 
+// A wild card is always a backward 10.
 export const isBackwardTen = (card: Card, pile: FoundationPile): boolean =>
-  pile.type === 'ascending' ? card.value === pile.topCard.value - 10 : card.value === pile.topCard.value + 10;
+  !!card.wild || (pile.type === 'ascending' ? card.value === pile.topCard.value - 10 : card.value === pile.topCard.value + 10);
 
 const withPlayed = (piles: FoundationPile[], pileId: number, card: Card): FoundationPile[] =>
-  piles.map((pile) => (pile.id === pileId ? { ...pile, topCard: card } : pile));
+  piles.map((pile) => (pile.id === pileId ? { ...pile, topCard: landedCard(card, pile) } : pile));
+
+// What keeping a wild card is worth: it is played only when the other plays are poor (a gap of more than about 6), when the
+// turn cannot be made without it, or on a pile far enough along for the full ten to matter. Played early on a pile near its
+// start, it would be wasted. (The trained models have never seen a wild card; robots and hints use this strategy instead.)
+const WILD_KEEP = 20;
+const wildCost = (pile: FoundationPile): number => {
+  const back = Math.abs(landedCard({ id: 'w', value: 0, wild: true }, pile).value - pile.topCard.value);
+  return WILD_KEEP + 2 * (10 - back);
+};
 
 const playableSomewhere = (card: Card, piles: FoundationPile[]): boolean => piles.some((pile) => isValidPlay(card, pile));
 
@@ -151,7 +161,7 @@ export function rankPlays(obs: Observation, weights: StrategyWeights = DEFAULT_W
       // A play that leaves the turn's minimum out of reach is the worst kind: it loses the game.
       const reachable = canMeet(others, after, needed - 1);
       const ahead = weights.planPlayed !== 0 || weights.planGap !== 0 ? rollout(others, after) : { played: 0, moved: 0 };
-      const score = (backward ? weights.backwardTen : 0) - weights.gap * gap - weights.skipOver * skipped - weights.strand * stranded
+      const score = (backward ? weights.backwardTen : 0) - (card.wild ? wildCost(pile) : 0) - weights.gap * gap - weights.skipOver * skipped - weights.strand * stranded
         + weights.planPlayed * ahead.played - weights.planGap * ahead.moved - (reachable ? 0 : 1000) + (bias ? bias(pile.id, gap, backward) : 0);
       out.push({ cardId: card.id, pileId: pile.id, score, gap, backwardTen: backward });
     }
@@ -188,5 +198,7 @@ export function chooseAction(obs: Observation, weights: StrategyWeights = DEFAUL
   if (!best) return obs.isSolitaire || needed > 0 ? { type: 'none' } : { type: 'endTurn' };
   if (obs.isSolitaire || needed > 0) return { type: 'play', cardId: best.cardId, pileId: best.pileId };
   // The minimum is met. Keep going only while the move is cheap; otherwise end the turn and leave the piles as they are.
-  return best.backwardTen || best.gap <= weights.stopGap ? { type: 'play', cardId: best.cardId, pileId: best.pileId } : { type: 'endTurn' };
+  // A wild card is not a cheap extra: once the minimum is met it is kept for later.
+  const wild = obs.hand.find((card) => card.id === best.cardId)?.wild;
+  return (best.backwardTen && !wild) || best.gap <= weights.stopGap ? { type: 'play', cardId: best.cardId, pileId: best.pileId } : { type: 'endTurn' };
 }

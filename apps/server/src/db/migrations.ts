@@ -114,5 +114,18 @@ alter table game_results
   add column my_lifelines int,
   add column my_mark_follows int;
 `
+  },
+  {
+    // The Daily Deal: one score per account per day, kept without names so the day's spread can be shown to everyone.
+    id: '007_daily_results',
+    sql: `
+create table daily_results (
+  day date not null,
+  user_id uuid not null references users(id) on delete cascade,
+  score int not null check (score between 0 and 100),
+  created_at timestamptz not null default now(),
+  primary key (day, user_id)
+);
+`
   }
 ];

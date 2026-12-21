@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { lobbyWithUsers } from './helpers/rig.js';
 
 const MIN = 60_000;
+const WEEK = 7 * 24 * 60 * MIN;
 
 // A room with nobody connected is not necessarily dead: everyone's phone can drop at once and come back. Deleting a
 // started game is destructive and silent (no result is written), so what removes rooms, and when, has to be pinned.
@@ -14,12 +15,12 @@ describe('what removes rooms with nobody connected', () => {
   };
   const noOne = new Set<string>();
 
-  it('keeps a started game for 30 minutes after it was last touched, then removes it', () => {
+  it('keeps a started game for a week after it was last touched, then removes it', () => {
     const l = startedRoom();
     const touched = l.room().gameState && (l.manager as unknown as { rooms: Map<string, { updatedAtMs: number }> }).rooms.get(l.gameId)!.updatedAtMs;
-    expect(l.manager.reapOrphanedRooms(noOne, touched + 29 * MIN + 59_000)).toEqual([]);
+    expect(l.manager.reapOrphanedRooms(noOne, touched + WEEK - 1_000)).toEqual([]);
     expect(() => l.manager.getRejoinToken(l.gameId, 'p1')).not.toThrow();
-    expect(l.manager.reapOrphanedRooms(noOne, touched + 30 * MIN)).toEqual([l.gameId]);
+    expect(l.manager.reapOrphanedRooms(noOne, touched + WEEK)).toEqual([l.gameId]);
     expect(() => l.manager.getRejoinToken(l.gameId, 'p1')).toThrow();
   });
 
@@ -51,8 +52,17 @@ describe('what removes rooms with nobody connected', () => {
     l.manager.setReaction(l.gameId, other, 0, 'like');
     expect(manager.reactions.has(l.gameId)).toBe(true);
     const touched = (l.manager as unknown as { rooms: Map<string, { updatedAtMs: number }> }).rooms.get(l.gameId)!.updatedAtMs;
-    l.manager.reapOrphanedRooms(noOne, touched + 31 * MIN);
+    l.manager.reapOrphanedRooms(noOne, touched + WEEK);
     expect(manager.reactions.has(l.gameId)).toBe(false);
+  });
+
+  it('makes room when the server is full by removing the game left alone longest, never one with someone connected', () => {
+    const a = startedRoom();
+    const rooms = (a.manager as unknown as { rooms: Map<string, { updatedAtMs: number }> }).rooms;
+    rooms.get(a.gameId)!.updatedAtMs = 1_000;
+    expect(a.manager.evictIdlestRoom(new Set(['p1']))).toBeNull();
+    expect(a.manager.evictIdlestRoom(noOne)).toBe(a.gameId);
+    expect(a.manager.peekState(a.gameId)).toBeUndefined();
   });
 
   it('forgets the reactions when the last player leaves a room too', () => {

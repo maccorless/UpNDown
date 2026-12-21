@@ -31,6 +31,8 @@ Open:
 npm run test
 ```
 
+On newer Node versions that turn on Node's own `localStorage` (Node 26, for one), run it as `NODE_OPTIONS=--no-experimental-webstorage npm run test`.
+
 ## Build
 
 ```bash
@@ -40,5 +42,5 @@ npm run build
 ## Deploy
 
 See:
-- `/Users/kcorless/Documents/Projects/UpNDown/DEPLOYMENT.md`
-- `/Users/kcorless/Documents/Projects/UpNDown/OPERATIONS.md`
+- `DEPLOYMENT.md`
+- `OPERATIONS.md`

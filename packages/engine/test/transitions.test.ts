@@ -3,7 +3,7 @@ import type { Card, GameSettings } from '@upndown/shared-types';
 import { buildDeck } from '../src/init.js';
 import { EngineError } from '../src/errors.js';
 import { isValidPlay } from '../src/rules.js';
-import { admitPlayer, createStartedGameState, endTurn, playCard, recordCheatUse, setAutoMarks, settleAfterRemoval, skipTurn, tradeCard } from '../src/transitions.js';
+import { admitPlayer, createStartedGameState, endTurn, playCard, recordCheatUse, setAutoMarks, settleAfterRemoval, skipTurn, tradeCard, undoRefusal } from '../src/transitions.js';
 
 const settings: GameSettings = {
   minCardValue: 2,
@@ -600,9 +600,10 @@ describe('setAutoMarks', () => {
   });
 
   it('keeps the levels in a fixed order, whatever order they are given in', () => {
-    const state = setAutoMarks(table({}), 'p2', ['really_love', 'like', 'really_love']);
+    const base = table({});
+    const state = setAutoMarks(base, 'p2', ['really_love', 'like', 'really_love']);
     expect(levelsOf(state, 'p2')).toEqual(['like', 'really_love']);
-    expect(setAutoMarks(table({}), 'p2', ['like', 'really_love'])).toEqual(state);
+    expect(setAutoMarks(base, 'p2', ['like', 'really_love'])).toEqual(state);
   });
 
   it('removes the key when no level is chosen, so a player with none looks as before', () => {
@@ -623,5 +624,31 @@ describe('setAutoMarks', () => {
 
   it('refuses a player who is not in the game', () => {
     expect(() => setAutoMarks(table({}), 'nobody', ['like'])).toThrow('not found');
+  });
+});
+
+describe('undoRefusal', () => {
+  const withUndo = (undo: 'off' | 'once' | 'unlimited' | undefined, isSolitaire = false) => {
+    const state = table({});
+    return { ...state, isSolitaire, settings: { ...state.settings, allowUndo: false, cheatLimits: { ...state.settings.cheatLimits!, undo } } };
+  };
+  const used = (state: ReturnType<typeof withUndo>, n: number) => ({
+    ...state,
+    statistics: { ...state.statistics, players: { ...state.statistics.players, p1: { ...state.statistics.players.p1!, undosUsed: n } } }
+  });
+
+  it('refuses when the limit is off, and allows unlimited undos', () => {
+    expect(undoRefusal(withUndo('off'), 'p1')).toBe('Undo is not enabled for this game');
+    expect(undoRefusal(used(withUndo('unlimited'), 5), 'p1')).toBeNull();
+  });
+
+  it('allows one undo per player when the limit is once', () => {
+    expect(undoRefusal(withUndo('once'), 'p1')).toBeNull();
+    expect(undoRefusal(used(withUndo('once'), 1), 'p1')).toBe('You have already used your undo for this game');
+  });
+
+  it('gives solitaire unlimited undo when its settings have no limit, as it always had', () => {
+    expect(undoRefusal(used(withUndo(undefined, true), 9), 'p1')).toBeNull();
+    expect(undoRefusal(withUndo(undefined, false), 'p1')).toBe('Undo is not enabled for this game');
   });
 });

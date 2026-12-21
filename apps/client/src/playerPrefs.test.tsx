@@ -17,6 +17,15 @@ describe('usePlayerPrefs', () => {
     expect(second.result.current).toMatchObject({ showArrows: false, autoMarks: ['like', 'really_love'] });
   });
 
+  it('starts with patterns on the piles, marks the page with them, and remembers turning them off', () => {
+    const first = renderHook(() => usePlayerPrefs());
+    expect(first.result.current.pilePatterns).toBe(true);
+    expect(document.documentElement.classList.contains('pile-patterns')).toBe(true);
+    act(() => first.result.current.changePilePatterns(false));
+    expect(document.documentElement.classList.contains('pile-patterns')).toBe(false);
+    expect(renderHook(() => usePlayerPrefs()).result.current.pilePatterns).toBe(false);
+  });
+
   it('keeps a player who had the old single auto-mark switch on at all three levels', () => {
     window.localStorage.setItem('upndown.autoMark.v1', 'true');
     expect(renderHook(() => usePlayerPrefs()).result.current.autoMarks).toEqual(['like', 'love', 'really_love']);

@@ -1,5 +1,6 @@
 import type { ResultRow } from '@upndown/shared-types';
-import { finished, ordered } from './order.js';
+import { finished, isGuidedRow, ordered } from './order.js';
+import { gameScore } from './score.js';
 import { localParts } from './time.js';
 
 export interface Slice { key: string; label: string; games: number; wins: number; losses: number; winRate: number | null }
@@ -12,6 +13,8 @@ export interface ProfileStats {
   cheats: { skips: number; trades: number; lookups: number; hints: number };
   // The last 20 games, oldest first.
   trend: Array<'W' | 'L' | 'A'>;
+  // Scores of finished games (see gameScore): the best, the average of the last 10, and the last 20, oldest first.
+  scores: { best: number | null; averageLast10: number | null; last20: number[] };
 }
 
 const rate = (wins: number, losses: number): number | null => (wins + losses > 0 ? wins / (wins + losses) : null);
@@ -39,8 +42,18 @@ function dayRuns(days: readonly number[]): Array<{ last: number; length: number 
   return runs;
 }
 
+function scoresOf(done: readonly ResultRow[]): ProfileStats['scores'] {
+  const all = done.map((r) => gameScore(r)).filter((s): s is number => s !== null);
+  const last10 = all.slice(-10);
+  return {
+    best: all.length ? Math.max(...all) : null,
+    averageLast10: last10.length ? Math.round(last10.reduce((a, b) => a + b, 0) / last10.length) : null,
+    last20: all.slice(-20)
+  };
+}
+
 export function computeStats(input: readonly ResultRow[], opts: { tz: string; now: number }): ProfileStats {
-  const rows = ordered(input);
+  const rows = ordered(input).filter((r) => !isGuidedRow(r));
   const done = rows.filter(finished);
   const wins = rows.filter((r) => r.outcome === 'won');
   const losses = rows.filter((r) => r.outcome === 'lost');
@@ -87,6 +100,7 @@ export function computeStats(input: readonly ResultRow[], opts: { tz: string; no
       byRobots: slices(rows, (r) => r.robotCount === null ? ['unknown', 'Robots not recorded'] : r.robotCount === 0 ? ['none', 'No robots'] : ['some', 'With robots'])
     },
     cheats: { skips: sum((r) => r.skips), trades: sum((r) => r.trades), lookups: sum((r) => r.lookups), hints: sum((r) => r.hints) },
-    trend: rows.slice(-20).map((r) => (r.outcome === 'won' ? 'W' : r.outcome === 'lost' ? 'L' : 'A'))
+    trend: rows.slice(-20).map((r) => (r.outcome === 'won' ? 'W' : r.outcome === 'lost' ? 'L' : 'A')),
+    scores: scoresOf(done)
   };
 }

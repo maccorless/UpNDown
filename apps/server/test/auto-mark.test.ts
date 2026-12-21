@@ -192,4 +192,36 @@ describe('auto-mark', () => {
     l.manager.syncRobotReactions(l.gameId);
     expect(l.manager.getReactions(l.gameId)[other]).toEqual({ 1: 'love' });
   });
+
+  it('keeps an auto-mark up through the person\'s own turn, and takes it down only once the turn is over and the pile no longer qualifies', () => {
+    const { l, other, onTurn } = started();
+    withBackwardTen(l, other);
+    l.manager.setAutoMark(other, l.gameId, ALL);
+    l.manager.syncRobotReactions(l.gameId);
+    expect(l.manager.getReactions(l.gameId)[other]?.[0]).toBe('really_love');
+    // Their turn starts: the auto-mark stays, and nothing is re-marked on their turn.
+    rig(l.room, (s) => { s.currentPlayerIndex = s.players.findIndex((p) => p.id === other); });
+    l.manager.syncRobotReactions(l.gameId);
+    expect(l.manager.getReactions(l.gameId)[other]?.[0]).toBe('really_love');
+    // Their turn is over, and they played on pile 0: the card is gone, so the mark comes down.
+    rig(l.room, (s) => {
+      s.currentPlayerIndex = s.players.findIndex((p) => p.id === onTurn);
+      const p = s.players.find((x) => x.id === other)!;
+      p.hand.forEach((card, i) => { card.value = 40 + i; });
+    });
+    l.manager.syncRobotReactions(l.gameId);
+    expect(l.manager.getReactions(l.gameId)[other]?.[0]).toBeUndefined();
+  });
+
+  it('keeps a person\'s own hand mark through their turn, and clears it when the turn is over', () => {
+    const { l, other, onTurn } = started();
+    l.manager.setReaction(l.gameId, other, 2, 'like');
+    l.manager.syncRobotReactions(l.gameId);
+    rig(l.room, (s) => { s.currentPlayerIndex = s.players.findIndex((p) => p.id === other); });
+    l.manager.syncRobotReactions(l.gameId);
+    expect(l.manager.getReactions(l.gameId)[other]?.[2]).toBe('like');
+    rig(l.room, (s) => { s.currentPlayerIndex = s.players.findIndex((p) => p.id === onTurn); });
+    l.manager.syncRobotReactions(l.gameId);
+    expect(l.manager.getReactions(l.gameId)[other]?.[2]).toBeUndefined();
+  });
 });

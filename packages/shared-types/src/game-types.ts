@@ -7,7 +7,14 @@ export const PLAYER_COLORS: PlayerColor[] = ['red', 'orange', 'green', 'cyan', '
 export interface Card {
   id: string;
   value: number;
+  // A wild card. In a hand or the draw pile its value is 0 (it has no number). Played, it acts as a backward 10 on its pile and
+  // keeps this flag on the pile, with the value it became (see landedCard in the engine).
+  wild?: true | undefined;
 }
+
+// A wild card's value while it is unplayed: below every real card, and never in a game's range.
+export const WILD_VALUE = 0;
+export const WILD_CARDS_MAX = 4;
 
 export interface FoundationPile {
   id: number;
@@ -45,6 +52,11 @@ export interface GameSettings {
   // How long a robot waits before each thing it does (every card and the end of its turn), in milliseconds, when a person is at the table. The wait is this
   // long plus a random 0 to this much more. Absent means the server's default (800). Use ROBOT_PAUSE_DEFAULT_MS for that default.
   robotPauseMs?: number | undefined;
+  // A silent table: nobody may mark the piles, so robots and auto-mark place no marks and no really love is announced. A hard
+  // option. Absent means marks are allowed.
+  silentTable?: boolean | undefined;
+  // Wild cards shuffled into the deck, 0 to WILD_CARDS_MAX. Absent means none.
+  wildCards?: number | undefined;
 }
 
 export const ROBOT_PAUSE_DEFAULT_MS = 800;
@@ -54,7 +66,8 @@ export type CheatKind = 'lookup' | 'nas' | 'monty' | 'skip' | 'trade' | 'hint';
 // off: not available. once: one use per player per game. unlimited: no limit.
 export type CheatLimit = 'off' | 'once' | 'unlimited';
 // The Nas check and the full Monty are optional here: settings saved before them have no entry, and that reads as off (see cheatLimitOf).
-export type CheatLimits = Record<Exclude<CheatKind, 'nas' | 'monty'>, CheatLimit> & { nas?: CheatLimit | undefined; monty?: CheatLimit | undefined };
+// undo is optional for the same reason, and is not a cheat: it has no place in the cheats panel. Use undoLimitOf to read it.
+export type CheatLimits = Record<Exclude<CheatKind, 'nas' | 'monty'>, CheatLimit> & { nas?: CheatLimit | undefined; monty?: CheatLimit | undefined; undo?: CheatLimit | undefined };
 export const CHEAT_KINDS: readonly CheatKind[] = ['lookup', 'nas', 'monty', 'skip', 'trade', 'hint'];
 // The Nas check is for a player named Nas, in any capitals, with spaces at the ends ignored. The server gives a second player
 // with the same name a suffix (Nas-1, Nas-2), and those players have the check too.
@@ -90,6 +103,8 @@ export interface PlayerStatistics {
   lifelines: number;
   // Plays by a teammate on a pile this player had marked by hand, one for each such play. Rolled back by an undo.
   markFollows: number;
+  // Wild cards this player played. Optional: games from before wild cards have none.
+  wildsPlayed?: number | undefined;
 }
 
 export interface GameStatistics {
@@ -294,18 +309,19 @@ export const normalSolitaireSettings: GameSettings = { ...defaultSolitaireSettin
 
 // Cards in the deck for these settings (every value from the lowest to the highest). The four foundation piles are
 // created separately and do not come out of it.
-export function deckSizeOf(settings: Pick<GameSettings, 'minCardValue' | 'maxCardValue'>): number {
-  return settings.maxCardValue - settings.minCardValue + 1;
+// Every card in the deck, wild cards included.
+export function deckSizeOf(settings: Pick<GameSettings, 'minCardValue' | 'maxCardValue' | 'wildCards'>): number {
+  return settings.maxCardValue - settings.minCardValue + 1 + (settings.wildCards ?? 0);
 }
 
 // How many players can be dealt a full hand from this deck. A table never holds more than this, whatever maxPlayers says,
 // so a deal can never leave a player short.
-export function maxPlayersFor(settings: Pick<GameSettings, 'minCardValue' | 'maxCardValue' | 'handSize' | 'maxPlayers'>): number {
+export function maxPlayersFor(settings: Pick<GameSettings, 'minCardValue' | 'maxCardValue' | 'handSize' | 'maxPlayers' | 'wildCards'>): number {
   return Math.max(0, Math.min(settings.maxPlayers, Math.floor(deckSizeOf(settings) / settings.handSize)));
 }
 
 // Null when a table of at least minPlayers can be dealt, otherwise a message for the person choosing the settings.
-export function deckFitMessage(settings: Pick<GameSettings, 'minCardValue' | 'maxCardValue' | 'handSize' | 'maxPlayers' | 'minPlayers'>): string | null {
+export function deckFitMessage(settings: Pick<GameSettings, 'minCardValue' | 'maxCardValue' | 'handSize' | 'maxPlayers' | 'minPlayers' | 'wildCards'>): string | null {
   const fit = Math.floor(deckSizeOf(settings) / settings.handSize);
   if (fit < settings.minPlayers) {
     return `This deck has ${deckSizeOf(settings)} cards, which is not enough for ${settings.minPlayers} players with a hand of ${settings.handSize}. Raise the top card or lower the hand size.`;
@@ -329,5 +345,20 @@ export function cheatLimitOf(settings: Pick<GameSettings, 'allowCardLookup' | 'c
 // reads a valid allowCardLookup.
 export function withCheatLimits<T extends GameSettings>(settings: T): T {
   const cheatLimits = Object.fromEntries(CHEAT_KINDS.map((kind) => [kind, cheatLimitOf(settings, kind)])) as CheatLimits;
+  if (settings.cheatLimits?.undo) cheatLimits.undo = settings.cheatLimits.undo;
   return { ...settings, cheatLimits, allowCardLookup: cheatLimits.lookup !== 'off' };
+}
+
+// How much undo a game allows: off, once per player per game, or unlimited. Settings from before the limit existed say it with
+// allowUndo at a table (on means unlimited). Solitaire always had undo, so there a missing limit means unlimited.
+export function undoLimitOf(settings: Pick<GameSettings, 'allowUndo' | 'cheatLimits'>, isSolitaire: boolean): CheatLimit {
+  const given = settings.cheatLimits?.undo;
+  if (given) return given;
+  return isSolitaire || settings.allowUndo ? 'unlimited' : 'off';
+}
+
+// Sets the undo limit, and allowUndo with it, so a server from before the limit (during a deploy) still reads on or off.
+export function withUndoLimit<T extends GameSettings>(settings: T, limit: CheatLimit): T {
+  const base = withCheatLimits(settings);
+  return { ...base, cheatLimits: { ...base.cheatLimits!, undo: limit }, allowUndo: limit !== 'off' };
 }

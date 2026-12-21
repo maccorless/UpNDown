@@ -5,6 +5,7 @@ import type { GameState, ReactionType } from '@upndown/shared-types';
 // (Sound effects is the third; it predates this file and lives in App.)
 const ARROWS_KEY = 'upndown.arrows.v1';
 const AUTO_MARKS_KEY = 'upndown.autoMarks.v1';
+const PATTERNS_KEY = 'upndown.pilePatterns.v1';
 // The single auto-mark switch from before the three level choices. Read once, so a player who had it on keeps all three levels.
 const LEGACY_AUTO_MARK_KEY = 'upndown.autoMark.v1';
 
@@ -51,17 +52,27 @@ function writeAutoMarks(levels: readonly ReactionType[]): void {
 export interface PlayerPrefs {
   showArrows: boolean;
   autoMarks: ReactionType[];
+  // Patterns on the piles (stripes on the down piles), so the two kinds differ by more than colour. On unless turned off.
+  pilePatterns: boolean;
   changeShowArrows: (value: boolean) => void;
   changeAutoMarks: (levels: ReactionType[]) => void;
+  changePilePatterns: (value: boolean) => void;
 }
 
 export function usePlayerPrefs(): PlayerPrefs {
   const [showArrows, setShowArrows] = useState(() => readFlag(ARROWS_KEY, true));
   const [autoMarks, setAutoMarks] = useState<ReactionType[]>(() => readAutoMarks());
+  const [pilePatterns, setPilePatterns] = useState(() => readFlag(PATTERNS_KEY, true));
+  // A class on the page root, so every board (and the How to Play screenshots' styles) can follow it without being told.
+  useEffect(() => {
+    document.documentElement.classList.toggle('pile-patterns', pilePatterns);
+  }, [pilePatterns]);
   return {
     showArrows,
     autoMarks,
+    pilePatterns,
     changeShowArrows: (value) => { setShowArrows(value); writeFlag(ARROWS_KEY, value); },
+    changePilePatterns: (value) => { setPilePatterns(value); writeFlag(PATTERNS_KEY, value); },
     changeAutoMarks: (levels) => { const next = normalizeAutoMarks(levels); setAutoMarks(next); writeAutoMarks(next); }
   };
 }

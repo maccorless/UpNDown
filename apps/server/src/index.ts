@@ -353,11 +353,7 @@ export function createRealtimeServer(
       const state = manager.peekState(gameId);
       if (!done || !state) return;
       if (done.special) io.to(gameId).emit('game:specialPlay', { pileId: done.special.pileId, playerId: done.robotId, lifeline: done.special.lifeline });
-      if (done.step === 'endTurn') {
-        const next = state.players[state.currentPlayerIndex]?.id;
-        if (next) manager.clearPlayerReactions(gameId, next);
-        io.to(gameId).emit('game:reactionsUpdated', manager.getReactions(gameId));
-      }
+      // Marks are brought up to date in broadcastState: a person's own marks stay up through their turn.
       if (done.step === 'skip' || done.step === 'trade') announceCheatBy(gameId, done.robotId, done.step);
       log('info', 'game.robot_step', { gameId, step: done.step });
       broadcastState(gameId, state);
@@ -558,6 +554,10 @@ export function createRealtimeServer(
       try {
         const parsed = createGamePayloadSchema.parse(payload);
         leaveStaleSeat(socket);
+        if (manager.isFull()) {
+          const evicted = manager.evictIdlestRoom(connectedPlayerIds);
+          if (evicted) log('info', 'game.evicted_for_room', { gameId: evicted });
+        }
         const gameState = manager.createGame(socket.id, parsed, userIdOf(socket));
         socket.join(gameState.gameId);
         broadcastState(gameState.gameId, gameState);
@@ -909,10 +909,6 @@ export function createRealtimeServer(
       try {
         const parsed = gameIdSchema.parse(payload);
         const gameState = manager.endTurn(socket.id, parsed.gameId);
-        const newCurrentPlayerId = gameState.players[gameState.currentPlayerIndex]?.id;
-        if (newCurrentPlayerId) {
-          manager.clearPlayerReactions(gameState.gameId, newCurrentPlayerId);
-        }
         broadcastState(gameState.gameId, gameState);
         io.to(gameState.gameId).emit('game:reactionsUpdated', manager.getReactions(gameState.gameId));
         reply(ack, { ok: true, data: { gameState: viewOf(gameState, socket.id) } });

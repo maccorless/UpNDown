@@ -1,5 +1,5 @@
 import { emptyPlayerStats } from '@upndown/engine';
-import { solitaireResultPayloadSchema, type GameState, type SolitaireResultPayload } from '@upndown/shared-types';
+import { deckSizeOf, solitaireResultPayloadSchema, type GameState, type SolitaireResultPayload } from '@upndown/shared-types';
 
 // Solitaire runs entirely in the browser and needs no connection. The one thing it ever sends is this: when a signed-in
 // player finishes a game, its result, so it can go into their history.
@@ -27,7 +27,8 @@ export function buildSolitairePayload(state: GameState, runId: string): Solitair
     startedAtMs,
     endedAtMs,
     turns: state.statistics.turns,
-    cardsTotal: state.settings.maxCardValue - state.settings.minCardValue + 1,
+    // Every card in the deck, wild cards included (so the cards played and left add up).
+    cardsTotal: deckSizeOf(state.settings),
     cardsLeft: state.drawPile.length + state.players.reduce((sum, player) => sum + player.hand.length, 0),
     cardsPlayed: mine.cardsPlayed,
     totalMovement: mine.totalMovement,

@@ -1,5 +1,5 @@
 import { emptyPlayerStats } from '@upndown/engine';
-import { cheatsAllowedBy, type GameState, type ResultRow } from '@upndown/shared-types';
+import { cheatsAllowedBy, deckSizeOf, type GameState, type ResultRow } from '@upndown/shared-types';
 
 const MAX_PLAY_MS = 24 * 24 * 3_600_000;
 
@@ -28,7 +28,8 @@ export function resultRowFromState(a: { state: GameState; runId: string; outcome
     turns: state.statistics.turns,
     playerCount: state.players.length,
     robotCount: state.players.filter((p) => p.robot).length,
-    cardsTotal: state.settings.maxCardValue - state.settings.minCardValue + 1,
+    // Every card in the deck, wild cards included (so the cards played and left add up).
+    cardsTotal: deckSizeOf(state.settings),
     cardsLeft: state.drawPile.length + state.players.reduce((sum, p) => sum + p.hand.length, 0),
     cardsPlayed: mine.cardsPlayed,
     totalMovement: mine.totalMovement,

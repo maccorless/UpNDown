@@ -9,10 +9,10 @@ import type {
   PlayerStatistics,
   ReactionType
 } from '@upndown/shared-types';
-import { cheatLimitOf, isNasName, PLAYER_COLORS } from '@upndown/shared-types';
+import { cheatLimitOf, isNasName, PLAYER_COLORS, undoLimitOf } from '@upndown/shared-types';
 import { createFoundationPiles } from './init.js';
 import { EngineError } from './errors.js';
-import { hasNormalPlay, isValidPlay, requiredCardsForTurn } from './rules.js';
+import { hasNormalPlay, isValidPlay, landedCard, requiredCardsForTurn } from './rules.js';
 
 interface EnginePlayerInput {
   id: string;
@@ -110,7 +110,7 @@ function canPlayerSatisfyRequiredPlays(
         }
 
         const nextHand = localHand.filter((_, i) => i !== cardIndex);
-        const nextPiles = localPiles.map((p, i) => (i === pileIndex ? { ...p, topCard: card } : p));
+        const nextPiles = localPiles.map((p, i) => (i === pileIndex ? { ...p, topCard: landedCard(card, p) } : p));
         const nextDraw = [...localDraw];
 
         if (autoRefillHand && nextDraw.length > 0) {
@@ -351,17 +351,19 @@ export function playCard(state: GameState, playerId: string, cardId: string, pil
   }
 
   const previousTopValue = pile.topCard.value;
-  pile.topCard = card;
+  const landed = landedCard(card, pile);
+  pile.topCard = landed;
   nextState.cardsPlayedThisTurn += 1;
-  nextState.turnPlays = [...(state.turnPlays ?? []), card];
+  nextState.turnPlays = [...(state.turnPlays ?? []), landed];
   nextState.consecutiveSkips = 0;
 
   // Merged with the defaults so a game saved before a counter existed reads it as zero, not as undefined.
   const activeStats = { ...emptyPlayerStats(), ...nextState.statistics.players[player.id] };
-  const movementDelta = card.value - previousTopValue;
+  const movementDelta = landed.value - previousTopValue;
   // Net progress along the pile's direction: a backward 10 takes ten away, so the total matches where the piles ended.
   const movement = pile.type === 'ascending' ? movementDelta : -movementDelta;
-  const isBackwardTen = (
+  // A wild card counts as a backward 10, even on a pile too near its start to go back the full ten.
+  const isBackwardTen = !!card.wild || (
     (pile.type === 'ascending' && movementDelta === -10)
     || (pile.type === 'descending' && movementDelta === 10)
   );
@@ -370,7 +372,8 @@ export function playCard(state: GameState, playerId: string, cardId: string, pil
     cardsPlayed: activeStats.cardsPlayed + 1,
     totalMovement: activeStats.totalMovement + movement,
     specialPlays: activeStats.specialPlays + (isBackwardTen ? 1 : 0),
-    lifelines: activeStats.lifelines + (lifeline ? 1 : 0)
+    lifelines: activeStats.lifelines + (lifeline ? 1 : 0),
+    ...(card.wild ? { wildsPlayed: (activeStats.wildsPlayed ?? 0) + 1 } : {})
   };
 
   if (nextState.isSolitaire || nextState.settings.autoRefillHand) {
@@ -503,6 +506,16 @@ export function assertCheatAvailable(state: GameState, playerId: string, kind: C
   if (limit === 'once' && usedCount(stats, kind) >= 1) {
     throw new EngineError('INVALID_PLAY', 'You have already used this cheat');
   }
+}
+
+// Why this player may not undo now, or null when they may: the game's limit is off, or "once" is spent. Whether there is a play
+// to take back is the caller's to check (the server's snapshots, solitaire's own stack).
+export function undoRefusal(state: GameState, playerId: string): string | null {
+  const limit = undoLimitOf(state.settings, state.isSolitaire);
+  if (limit === 'off') return 'Undo is not enabled for this game';
+  const used = (state.statistics.players[playerId] ?? emptyPlayerStats()).undosUsed;
+  if (limit === 'once' && used >= 1) return 'You have already used your undo for this game';
+  return null;
 }
 
 function withCheatCounted(state: GameState, playerId: string, kind: CheatKind): GameState {

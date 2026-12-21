@@ -8,7 +8,8 @@ export function fullMontyCells(state: Pick<GameState, 'settings' | 'drawPile' | 
   const inDraw = new Set(state.drawPile.map((card) => card.value));
   const mine = new Set(state.players.filter((player) => player.id === viewerId).flatMap((player) => player.hand.map((card) => card.value)));
   const inOtherHands = new Set(state.players.filter((player) => player.id !== viewerId).flatMap((player) => player.hand.map((card) => card.value)));
-  const tops = new Set(state.foundationPiles.map((pile) => pile.topCard.value));
+  // A wild card on a pile shows a number, but it is not that card: the real one is wherever it is.
+  const tops = new Set(state.foundationPiles.filter((pile) => !pile.topCard.wild).map((pile) => pile.topCard.value));
   const cells: MontyCell[] = [];
   for (let value = MONTY_GRID_MIN; value <= MONTY_GRID_MAX; value += 1) {
     if (!inCardRange(state.settings, value)) cells.push('out');

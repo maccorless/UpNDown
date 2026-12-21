@@ -2,7 +2,7 @@ Created: 15-Nov-2026 11:05 CET
 
 # UpNDown: training mode plan (phase G)
 
-Status: draft for Ken's review. Nothing here is built. Revised on 15-Nov-2026 after an independent review and after Ken's decisions (section 11 records every one; section 15 lists what the review found and what changed). It is the design that section 3.G of `2026-11-14-backlog-enhancements-plan.md` said had to come first. Facts about the game were read from the code on 15-Nov-2026 (v1.44). Facts about research were read from the sources in section 12; where only an abstract or a summary was read, that is said.
+Status: built. The results are in `2026-11-17-training-final-report.md`, and the shipped models are `apps/client/public/models/hint.json` and `packages/engine/models/robot.json`. This document is kept as the specification of the evaluation protocol and tables that `packages/engine/src/stats.ts` and `tables.ts` follow. Revised on 15-Nov-2026 after an independent review and after Ken's decisions (section 11 records every one; section 15 lists what the review found and what changed). Facts about the game were read from the code on 15-Nov-2026 (v1.44). Facts about research were read from the sources in section 12; where only an abstract or a summary was read, that is said.
 
 ## 1. What this is for
 

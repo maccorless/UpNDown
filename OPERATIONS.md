@@ -2,12 +2,14 @@
 
 ## Runtime Characteristics (v1)
 
-- Multiplayer game state is in memory, and where a database is connected games being played are also saved to it (`live_games`) and restored when the server starts.
+- Multiplayer game state is in memory, and where a database is connected (login fully configured, see `DEPLOYMENT.md`) games being played are also saved to it (`live_games`) and restored when the server starts.
 - Without a database (the Skiff version) a server restart clears active games.
 - Orphaned game cleanup:
   - Lobby games with no connected players: removed after 5 minutes.
-  - Active games with no connected players: removed after 30 minutes, or after 7 days when every person at the table is signed in.
+  - Lobby games nobody has touched for 60 minutes: removed even with a player connected.
+  - Active games with no connected players: removed after 7 days, guest or signed-in tables alike. When the server is full (500 games), creating a game first removes the game left alone longest (logged as `game.evicted_for_room`).
   - Cleanup loop runs every 60 seconds.
+  - A table where only robots remain is ended after the kick time (90 seconds), logged as `game.abandoned_robots_only`.
 
 ## Health and Logs
 
@@ -15,9 +17,14 @@
 - Structured server logs include:
   - `server.started`, `server.stopping`, `server.stopped`
   - `socket.connected`, `socket.disconnected`
-  - `game.created`, `game.joined`, `game.started`, `game.ended`, `game.left`
-  - `game.*_failed` error events
-  - `game.orphans_reaped`
+  - `game.created`, `game.joined`, `game.rejoined`, `game.started`, `game.ended`, `game.left`, `game.player_kicked`
+  - `game.*_failed` error events and `game.*_rate_limited`
+  - `game.orphans_reaped`, `game.abandoned_robots_only`
+  - `game.results_recorded`, `game.result_write_failed` (results saved for signed-in players)
+  - `auth.enabled`, `auth.disabled` (with the reason), `auth.*_failed`
+  - `live.loaded`, `live.active`, `live.write_failed`, `live.lock_lost` (saving games in progress)
+  - `robots.brain`, `hints.brain` (which strategy robots and hints use)
+  - `cors.origin_rejected` (names the refused origin)
 
 ## Common Operational Checks
 
@@ -51,8 +58,8 @@ Expected only when no database is connected, or when it was down for the whole g
 ## Graceful Shutdown
 
 Server handles `SIGTERM` and `SIGINT`:
-- stops accepting new socket traffic
-- closes socket server and HTTP server
-- exits cleanly
+- stops the cleanup loop and saves games in progress one last time (when saving is on)
+- closes the database connection, the socket server and the HTTP server
+- exits cleanly (`server.stopped`, or `server.stop_failed` with exit code 1)
 
 Uncaught exceptions trigger shutdown with non-zero exit.

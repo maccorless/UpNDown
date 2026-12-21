@@ -76,6 +76,8 @@ describe('GameBoard', () => {
     );
 
     expect(screen.getByTestId('phase-splash')).toBeTruthy();
+    // A win scores 100.
+    expect(screen.getByTestId('splash-score').textContent).toBe('Score 100 / 100');
     expect(screen.queryByTestId('phase-banner')).toBeNull();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('phase-splash')).toBeNull();
@@ -114,6 +116,30 @@ describe('GameBoard', () => {
       onEndTurn={() => {}}
     />
   );
+
+  it('shows a wild card in hand as a star, and plays its landing when it lands on a pile', () => {
+    const withWild: GameState = { ...PLAYING_STATE, players: [{ ...PLAYING_STATE.players[0]!, hand: [{ id: 'w-1', value: 0, wild: true }, ...PLAYING_STATE.players[0]!.hand] }, PLAYING_STATE.players[1]!] };
+    const board = (state: GameState) => (
+      <GameBoard mode="multiplayer" showArrows gameState={state} playerId="p1" selectedCardId={null} setSelectedCardId={() => {}} onPlayPile={() => {}} />
+    );
+    const { rerender } = render(board(withWild));
+    expect(screen.getByLabelText('Wild card: a backward 10 on any pile').textContent).toBe('★');
+    expect(screen.queryByTestId('wild-landing-0')).toBeNull();
+    const landed: GameState = { ...withWild, foundationPiles: withWild.foundationPiles.map((pile) => (pile.id === 0 ? { ...pile, topCard: { id: 'w-1', value: 33, wild: true as const } } : pile)) };
+    rerender(board(landed));
+    expect(screen.getByTestId('wild-landing-0')).toBeTruthy();
+    expect(screen.getByTestId('pile-top-0').firstChild?.textContent).toBe('33');
+  });
+
+  it('shows mark slots at a table, and none at a silent table', () => {
+    const board = (state: GameState) => (
+      <GameBoard mode="multiplayer" showArrows gameState={state} playerId="p2" selectedCardId={null} setSelectedCardId={() => {}} onPlayPile={() => {}} onSetReaction={() => {}} />
+    );
+    const { container, rerender } = render(board(PLAYING_STATE));
+    expect(container.querySelectorAll('.reaction-slot').length).toBeGreaterThan(0);
+    rerender(board({ ...PLAYING_STATE, settings: { ...PLAYING_STATE.settings, silentTable: true } }));
+    expect(container.querySelectorAll('.reaction-slot')).toHaveLength(0);
+  });
 
   it('tells the active player how many of the required plays are done, and nobody else', () => {
     const { unmount } = renderPlaying('p1', null);

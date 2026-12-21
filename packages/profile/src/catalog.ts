@@ -1,6 +1,8 @@
 import type { ResultRow } from '@upndown/shared-types';
 import { config } from './config.js';
-import { finished } from './order.js';
+import { finished, isGuidedRow } from './order.js';
+
+export const GRADUATE_BADGE = 'graduate';
 import { localParts } from './time.js';
 
 export interface Ctx { tz: string; now: number; signedIn: boolean }
@@ -44,7 +46,8 @@ const longestRun = (keep: (r: ResultRow) => boolean) => (): Tracker => {
 const won = (r: ResultRow): boolean => r.outcome === 'won';
 const cheatsUsed = (r: ResultRow): number => r.skips + r.trades + r.lookups + r.hints;
 const local = (r: ResultRow, c: Ctx) => localParts(r.endedAtMs, c.tz);
-const standard = (r: ResultRow): boolean => `${r.handSize}/${r.minCardsPerTurn}/${r.maxCard}` === config.standardDifficulty;
+// The standard deck has 98 cards (2 to 99); one with wild cards in it is bigger, and not standard.
+const standard = (r: ResultRow): boolean => `${r.handSize}/${r.minCardsPerTurn}/${r.maxCard}` === config.standardDifficulty && r.cardsTotal === r.maxCard - 1;
 const palindrome = (s: string): boolean => s === [...s].reverse().join('');
 const two = (n: number): string => String(n).padStart(2, '0');
 
@@ -76,6 +79,8 @@ export const CATALOG: readonly Badge[] = [
       };
     }
   }),
+  // Only this badge sees the guided first game (see isGuidedRow).
+  def({ id: GRADUATE_BADGE, name: 'Graduate', blurb: 'Win the guided first game.', category: 'playing', targets: [1], track: count((r) => won(r) && isGuidedRow(r)) }),
   def({ id: 'made-official', name: 'Made It Official', blurb: 'Sign in with Google and keep your profile safe.', category: 'playing', targets: [1], track: (ctx) => ({ step: () => undefined, value: () => (ctx.signedIn ? 1 : 0) }) }),
   // Winning
   def({ id: 'up-and-away', name: 'Up and Away', blurb: 'Win games with your team.', category: 'winning', targets: config.wins, track: count(won) }),

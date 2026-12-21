@@ -39,4 +39,16 @@ describe('cheats in settings (always visible, not tucked away)', () => {
     expect(screen.getByText('Trade a card').nextSibling?.textContent).toBe('Off');
     expect(screen.getByText('Hint').nextSibling?.textContent).toBe('Off');
   });
+
+  it('sets undo to off, once or unlimited, and writes the old undo switch with it', async () => {
+    const onChange = open(defaultMultiplayerSettings);
+    expect((group('Undo').getByLabelText('Off') as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(group('Undo').getByLabelText('Once'));
+    expect(onChange.mock.lastCall![0]).toMatchObject({ cheatLimits: { undo: 'once' }, allowUndo: true });
+  });
+
+  it('starts solitaire undo at unlimited, as solitaire always had it', () => {
+    open({ ...defaultMultiplayerSettings, minPlayers: 1, maxPlayers: 1 }, 'solitaire');
+    expect((group('Undo').getByLabelText('Unlimited') as HTMLInputElement).checked).toBe(true);
+  });
 });

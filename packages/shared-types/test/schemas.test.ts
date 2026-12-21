@@ -179,3 +179,22 @@ describe('statistics from before cheats were counted by kind', () => {
   });
 });
 
+
+describe('the undo limit', () => {
+  it('reads old settings: allowUndo at a table, and always unlimited in solitaire', async () => {
+    const { undoLimitOf, defaultMultiplayerSettings, defaultSolitaireSettings } = await import('../src/index.js');
+    expect(undoLimitOf(defaultMultiplayerSettings, false)).toBe('off');
+    expect(undoLimitOf({ ...defaultMultiplayerSettings, allowUndo: true }, false)).toBe('unlimited');
+    expect(undoLimitOf(defaultSolitaireSettings, true)).toBe('unlimited');
+  });
+
+  it('writes the limit and allowUndo together, and keeps it through withCheatLimits', async () => {
+    const { undoLimitOf, withUndoLimit, withCheatLimits, defaultMultiplayerSettings, gameSettingsSchema } = await import('../src/index.js');
+    const once = withUndoLimit(defaultMultiplayerSettings, 'once');
+    expect(once.allowUndo).toBe(true);
+    expect(undoLimitOf(withCheatLimits(once), false)).toBe('once');
+    const off = withUndoLimit({ ...defaultMultiplayerSettings, allowUndo: true }, 'off');
+    expect(off.allowUndo).toBe(false);
+    expect(gameSettingsSchema.safeParse(once).success).toBe(true);
+  });
+});

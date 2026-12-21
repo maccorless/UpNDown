@@ -1,4 +1,4 @@
-import type { Card, GameSettings, GameState } from '@upndown/shared-types';
+import { deckSizeOf, type Card, type GameSettings, type GameState } from '@upndown/shared-types';
 import { buildDeck } from './init.js';
 import { chooseAction, DEFAULT_WEIGHTS, observe, type Action, type Observation, type StrategyWeights } from './strategy.js';
 import { playedValues } from './belief.js';
@@ -86,7 +86,7 @@ export function playGame(settings: GameSettings, players: number, seed: number, 
 }
 
 const cardsLeft = (state: GameState): number => state.drawPile.length + state.players.reduce((sum, player) => sum + player.hand.length, 0);
-const cardsTotal = (settings: GameSettings): number => settings.maxCardValue - settings.minCardValue + 1;
+const cardsTotal = (settings: GameSettings): number => deckSizeOf(settings);
 
 // What a game is worth (decided by Ken, 15-Nov-2026). A win is 100. A loss starts at 90 for one card left in the hands, and
 // each further card in the hands costs 1; every card still in the draw pile costs 2, so running out of moves early costs

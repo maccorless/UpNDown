@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
 import { badgesBeforeLatest, computeStats, evaluateAchievements, isValidTimeZone } from '@upndown/profile';
-import { accountNameSchema, randomPresidentName, resultRowSchema, solitaireResultPayloadSchema, storedSettingsSchema, type ResultRow } from '@upndown/shared-types';
+import { accountNameSchema, dailyDateOf, dailyDayNumber, dailyResultPayloadSchema, randomPresidentName, resultRowSchema, solitaireResultPayloadSchema, storedSettingsSchema, type ResultRow } from '@upndown/shared-types';
 import { z } from 'zod';
 import { buildSolitaireRow } from '../profile/result-rows.js';
 import { toResultRow, toStoredRow } from '../profile/rows.js';
@@ -328,6 +328,51 @@ export function createAuthRouter(options: AuthRouterOptions): {
     } else {
       res.status(500).json({});
     }
+  }));
+
+  // The Daily Deal's score, from a signed-in browser: the first score for a day is kept. Only today and yesterday (UTC) are
+  // taken, so a player in any time zone can send the day they played, but nobody can fill in days gone by.
+  router.post('/api/me/daily', withServices('api.daily', 60, 60_000, async (req, res, current) => {
+    if (!req.is('application/json') || req.headers.origin !== current.settings.publicBaseUrl) {
+      res.status(403).json({});
+      return;
+    }
+    const session = await resolveSession(req.headers.cookie, current, true);
+    if (!session) {
+      res.status(401).json({});
+      return;
+    }
+    if (!limiter.allowUser(session.userId, 'api.daily', 20, 60_000)) {
+      res.status(429).json({});
+      return;
+    }
+    const body = dailyResultPayloadSchema.safeParse(req.body);
+    const today = dailyDateOf(Date.now());
+    const yesterday = dailyDateOf(Date.now() - 86_400_000);
+    if (!body.success || (body.data.date !== today && body.data.date !== yesterday)) {
+      res.status(400).json({ error: 'invalid result' });
+      return;
+    }
+    refreshSessionCookie(req, res, session, current.settings);
+    const outcome = await current.store.recordDaily(session.userId, body.data.date, body.data.score);
+    if (outcome === 'user_missing') {
+      res.status(401).json({});
+      return;
+    }
+    log('info', 'daily.recorded', { date: body.data.date, duplicate: outcome === 'duplicate' });
+    res.json({ outcome });
+  }));
+
+  // How a day's Daily Deal scores spread, as counts in bins: no names, no ids, open to anyone. Days after tomorrow (UTC) do
+  // not exist yet.
+  router.get('/api/daily/:date', withServices('api.dailySpread', 120, 60_000, async (req, res, current) => {
+    const date = String(req.params.date ?? '');
+    const day = dailyDayNumber(date);
+    if (day === null || date > dailyDateOf(Date.now() + 86_400_000)) {
+      res.status(400).json({ error: 'invalid date' });
+      return;
+    }
+    res.json({ date, spread: await current.store.dailySpread(date) });
   }));
 
   // A signed-in GET of the player's own profile data. Null means the reply was already sent (guest, throttled).

@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Action } from '@upndown/engine';
-import { assertCheatAvailable, buildDeck, carryAfterUndo, createStartedGameState, emptyPlayerStats, endTurn, chooseAction, fullMontyCells, observe, admitPlayer, playCard, recordCheatUse, autoMarkLevel, setAutoMarks, settleAfterRemoval, shuffle, skipTurn, tradeCard } from '@upndown/engine';
+import { assertCheatAvailable, buildDeck, carryAfterUndo, undoRefusal, createStartedGameState, emptyPlayerStats, endTurn, chooseAction, fullMontyCells, observe, admitPlayer, playCard, recordCheatUse, autoMarkLevel, setAutoMarks, settleAfterRemoval, shuffle, skipTurn, tradeCard } from '@upndown/engine';
 import type { HintAdvisor, RobotBrain } from './robot-brain.js';
 import { pickRobotName } from './robot-names.js';
 import type {
@@ -22,7 +22,7 @@ import type {
   ReactionType,
   UpdateSettingsPayload
 } from '@upndown/shared-types';
-import { deckFitMessage, defaultMultiplayerSettings, inCardRange, maxPlayersFor, PLAYER_COLORS, withCheatLimits, type CardLookupStatus, type MontyCell } from '@upndown/shared-types';
+import { deckFitMessage, defaultMultiplayerSettings, inCardRange, maxPlayersFor, PLAYER_COLORS, undoLimitOf, withCheatLimits, type CardLookupStatus, type MontyCell } from '@upndown/shared-types';
 import { createFoundationPiles } from '@upndown/engine';
 import { uniqueInGameName } from './player-names.js';
 import { buildResultRows } from './profile/result-rows.js';
@@ -156,10 +156,9 @@ const LOBBY_LIST_LIMIT = 50;
 const DEFAULT_MAX_ROOMS = 500;
 const DEFAULT_NOTICE_MS = 10_000;
 const DEFAULT_KICK_MS = 90_000;
-// A game in progress that nobody has touched for this long is removed, unless every person at the table is signed in: such a
-// game keeps for a week, so a group can play it over several days. Guests get the short time.
-const GUEST_ACTIVE_TTL_MS = 30 * 60 * 1000;
-export const SIGNED_IN_ACTIVE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// A game in progress that nobody is connected to is kept for a week, guests and signed-in tables alike, so a group can play it
+// over several days. When the server is full, the table left alone longest makes room for a new one (evictIdlestRoom).
+export const ACTIVE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 // Every person at the table has a signed-in account. Robots have no account and do not count, and a table with no person is not one.
 export function everyPersonSignedIn(room: { gameState: GameState; userIdByPlayerId: ReadonlyMap<string, string> }): boolean {
@@ -203,6 +202,8 @@ export class GameManager {
   // Which marks the server itself put on each pile, per game and person: a level (an auto-mark or robot mark), or 'hand' once the person
   // has set or cleared that pile by hand this turn. The server changes only the piles it placed itself; a hand decision stands.
   private readonly markClaims = new Map<string, Map<string, Map<number, ReactionType | 'hand'>>>();
+  // Who was on turn at the last sync, per game: when the turn moves on, that person's own marks clear.
+  private readonly lastOnTurn = new Map<string, string>();
 
   getReactions(gameId: string): ReactionState {
     const gameReactions = this.reactions.get(gameId);
@@ -221,6 +222,9 @@ export class GameManager {
     const room = this.requireRoom(gameId);
     if (!room.gameState.players.some((p) => p.id === playerId)) {
       throw new Error('Player not in game');
+    }
+    if (room.gameState.settings.silentTable) {
+      throw new Error('This is a silent table: no marks on the piles');
     }
     if (room.gameState.gamePhase !== 'playing') {
       throw new Error('Reactions are only allowed during an active game');
@@ -257,6 +261,25 @@ export class GameManager {
     }
   }
 
+  // When a person's turn is over, their hand marks clear. The server's own marks (auto-marks) stay up through their turn, and are
+  // brought up to date when it is over (syncRobotReactions).
+  clearHandReactions(gameId: string, playerId: string): void {
+    const claims = this.markClaims.get(gameId)?.get(playerId);
+    const row = this.reactions.get(gameId)?.get(playerId);
+    if (row) {
+      for (const pileId of [...row.keys()]) {
+        const claim = claims?.get(pileId);
+        if (claim !== undefined && claim !== 'hand') continue;
+        row.delete(pileId);
+      }
+      if (row.size === 0) this.reactions.get(gameId)?.delete(playerId);
+    }
+    if (claims) {
+      for (const [pileId, claim] of [...claims]) if (claim === 'hand') claims.delete(pileId);
+      if (claims.size === 0) this.markClaims.get(gameId)?.delete(playerId);
+    }
+  }
+
   clearPlayerReactions(gameId: string, playerId: string): void {
     this.reactions.get(gameId)?.delete(playerId);
     this.markClaims.get(gameId)?.delete(playerId);
@@ -271,6 +294,7 @@ export class GameManager {
     this.reactions.delete(gameId);
     this.announcedReallyLoves.delete(gameId);
     this.markClaims.delete(gameId);
+    this.lastOnTurn.delete(gameId);
   }
 
   // The piles a person's marks are claimed for, created when first needed.
@@ -448,7 +472,7 @@ export class GameManager {
     if (payload.isSolitaire) {
       throw new Error('Solitaire is client-only in v1');
     }
-    if (this.rooms.size >= (this.hooks.maxRooms ?? DEFAULT_MAX_ROOMS)) {
+    if (this.isFull()) {
       throw new Error('The server is full right now. Please try again in a few minutes.');
     }
     if (this.seatedGameOf(ownerPlayerId)) {
@@ -649,7 +673,7 @@ export class GameManager {
     const room = this.requireRoom(payload.gameId);
     const previous = room.gameState;
     const nextState = playCard(previous, playerId, payload.cardId, payload.pileId, this.handMarkersOn(room, payload.pileId));
-    if (previous.settings.allowUndo) {
+    if (undoLimitOf(previous.settings, false) !== 'off') {
       room.turnUndoStack.push(structuredClone(previous));
       if (room.turnUndoStack.length > MAX_UNDO_SNAPSHOTS) {
         room.turnUndoStack.shift();
@@ -663,8 +687,9 @@ export class GameManager {
 
   undoLastPlay(playerId: string, gameId: string): GameState {
     const room = this.requireRoom(gameId);
-    if (!room.gameState.settings.allowUndo) {
-      throw new Error('Undo is not enabled for this game');
+    const refusal = undoRefusal(room.gameState, playerId);
+    if (refusal) {
+      throw new Error(refusal);
     }
     if (room.gameState.gamePhase !== 'playing') {
       throw new Error('Cannot undo outside of active game');
@@ -697,8 +722,8 @@ export class GameManager {
     room.gameState = recordCheatUse(gameState, playerId, 'hint');
     room.updatedAtMs = Date.now();
     const rule = chooseAction(observe(gameState, playerId));
-    // Skip and trade are the written strategy's to suggest; the network was not trained on them.
-    if (rule.type !== 'skip' && rule.type !== 'trade' && rule.type !== 'none') {
+    // Skip and trade are the written strategy's to suggest; the network was not trained on them, nor on wild cards.
+    if (rule.type !== 'skip' && rule.type !== 'trade' && rule.type !== 'none' && !gameState.settings.wildCards) {
       try {
         const advice = this.hooks.hintAdvisor?.advise(gameState, playerId, this.getReactions(payload.gameId));
         if (advice) return advice;
@@ -1233,9 +1258,13 @@ export class GameManager {
   syncRobotReactions(gameId: string): ReactionSync {
     const none: ReactionSync = { changed: false, reallyLoved: [] };
     const room = this.rooms.get(gameId);
-    if (!room || room.gameState.gamePhase !== 'playing' || room.gameState.isSolitaire) return none;
+    if (!room || room.gameState.gamePhase !== 'playing' || room.gameState.isSolitaire || room.gameState.settings.silentTable) return none;
     const state = room.gameState;
     const onTurn = state.players[state.currentPlayerIndex]?.id;
+    const previousOnTurn = this.lastOnTurn.get(gameId);
+    if (onTurn) this.lastOnTurn.set(gameId, onTurn);
+    // The turn has moved on: the person who had it loses their hand marks.
+    if (previousOnTurn && previousOnTurn !== onTurn) this.clearHandReactions(gameId, previousOnTurn);
     const board = this.reactions.get(gameId) ?? new Map<string, Map<number, ReactionType>>();
     const claimsByPlayer = this.markClaims.get(gameId) ?? new Map<string, Map<number, ReactionType | 'hand'>>();
     const announced = this.announcedReallyLoves.get(gameId) ?? new Set<string>();
@@ -1245,6 +1274,8 @@ export class GameManager {
 
     for (const player of state.players) {
       const onTurnHere = player.id === onTurn;
+      // A person's marks are left as they are during their own turn, and brought up to date when it is over.
+      if (onTurnHere && !player.robot) continue;
       const chosen = player.robot ? allLevels : (player.autoMarks ?? []);
       const want = new Map<number, ReactionType>();
       if (!onTurnHere) {
@@ -1335,7 +1366,8 @@ export class GameManager {
     // The written strategy decides cheats (skip, trade), which the network was not trained on; otherwise the network decides when there is one.
     const rule = chooseAction(observe(state, due.robotId));
     let brainAction: Action | null = null;
-    if (rule.type !== 'skip' && rule.type !== 'trade' && rule.type !== 'none') {
+    // The network has never seen a wild card, so a deck with any is the written strategy's.
+    if (rule.type !== 'skip' && rule.type !== 'trade' && rule.type !== 'none' && !state.settings.wildCards) {
       try { brainAction = this.hooks.robotBrain?.choose(state, due.robotId, this.getReactions(gameId)) ?? null; } catch { brainAction = null; }
     }
     // A move the network picks that the rules refuse falls back to the written strategy's, so a robot never stalls.
@@ -1548,7 +1580,7 @@ export class GameManager {
         continue;
       }
 
-      const activeTtlMs = overrideTtlMs ?? (everyPersonSignedIn(room) ? SIGNED_IN_ACTIVE_TTL_MS : GUEST_ACTIVE_TTL_MS);
+      const activeTtlMs = overrideTtlMs ?? ACTIVE_TTL_MS;
       const ttlMs = room.gameState.gamePhase === 'lobby' ? lobbyTtlMs : activeTtlMs;
       if (ageMs >= ttlMs) {
         this.rooms.delete(gameId);
@@ -1558,6 +1590,24 @@ export class GameManager {
     }
 
     return deleted;
+  }
+
+  isFull(): boolean {
+    return this.rooms.size >= (this.hooks.maxRooms ?? DEFAULT_MAX_ROOMS);
+  }
+
+  // Removes the game that has gone longest with nobody connected, to make room when the server is full. A game someone is
+  // connected to is never removed. Returns its id, or null when every game has someone in it.
+  evictIdlestRoom(activePlayerIds: ReadonlySet<string>): string | null {
+    let idlest: { gameId: string; updatedAtMs: number } | null = null;
+    for (const [gameId, room] of this.rooms) {
+      if (room.gameState.players.some((player) => activePlayerIds.has(player.id))) continue;
+      if (!idlest || room.updatedAtMs < idlest.updatedAtMs) idlest = { gameId, updatedAtMs: room.updatedAtMs };
+    }
+    if (!idlest) return null;
+    this.rooms.delete(idlest.gameId);
+    this.dropReactions(idlest.gameId);
+    return idlest.gameId;
   }
 }
 

@@ -4,6 +4,9 @@ import { Modal } from './Modal.js';
 import { RejoinNotice } from './RejoinNotice.js';
 import { SignInCard } from './auth/SignInCard.js';
 import { describeAge, type SaveSummary } from './solitaire-save.js';
+import { dailyRunId } from '@upndown/shared-types';
+import { dailyShareText } from './daily/daily-store.js';
+import type { DailyView } from './daily/useDailyDeal.js';
 import type { SeatOffer } from './useSavedSeat.js';
 import type { AuthState } from './auth/useAuth.js';
 
@@ -34,9 +37,15 @@ interface LandingProps {
   // Games being played that this browser still has a seat in and no other tab has open, and how to go back to one.
   rejoinSeats: SeatOffer[];
   onRejoin: (seatKey: string) => void;
+  // Today's Daily Deal, and how to play it (or go back to it). Absent: no Daily Deal card.
+  daily?: DailyView | undefined;
+  onDaily?: (() => void) | undefined;
+  // The guided first game, offered once. Absent: not offered.
+  onGuided?: (() => void) | undefined;
+  onDismissGuided?: (() => void) | undefined;
 }
 
-export function Landing({ auth, firstVisit, onSolitaire, solitaireSaves, onResumeSolitaire, onDiscardSolitaire, onMultiplayer, rejoinSeats, onRejoin }: LandingProps): JSX.Element {
+export function Landing({ auth, firstVisit, onSolitaire, solitaireSaves, onResumeSolitaire, onDiscardSolitaire, onMultiplayer, rejoinSeats, onRejoin, daily, onDaily, onGuided, onDismissGuided }: LandingProps): JSX.Element {
   const [enter] = useState(() => {
     const first = !introPlayed;
     introPlayed = true;
@@ -64,8 +73,20 @@ export function Landing({ auth, firstVisit, onSolitaire, solitaireSaves, onResum
         </button>
       </div>
 
+      {onGuided ? (
+        <p className="guided-offer" data-testid="guided-offer">
+          New here?{' '}
+          <button type="button" className="link-action" onClick={onGuided} data-testid="guided-start">Play a guided game</button>
+          {onDismissGuided ? <>{' '}<button type="button" className="link-action" onClick={onDismissGuided}>No thanks</button></> : null}
+        </p>
+      ) : null}
 
-      {solitaireSaves.map((save) => (
+      {daily && onDaily ? (
+        <DailyCard daily={daily} inProgress={solitaireSaves.some((save) => save.runId === dailyRunId(daily.date))} onPlay={onDaily} />
+      ) : null}
+
+      {/* Today's Daily Deal, left part-way, is picked up from its own card, and cannot be thrown away to play it again. */}
+      {solitaireSaves.filter((save) => !daily || save.runId !== dailyRunId(daily.date)).map((save) => (
         <p className="resume-note" key={save.runId} data-testid="solitaire-save">
           Solitaire game saved on this device: {save.cardsLeft} cards left, {describeAge(save.savedAtMs)}.{' '}
           <button type="button" className="link-action" onClick={() => onResumeSolitaire(save.runId)} data-testid="continue-solitaire">Continue</button>
@@ -97,5 +118,42 @@ export function Landing({ auth, firstVisit, onSolitaire, solitaireSaves, onResum
 
       {firstVisit ? <p className="landing-hint">First time here? Open How to Play above.</p> : null}
     </section>
+  );
+}
+
+// The Daily Deal: one deal a day, the same for everyone, played once. Before it is played, a button; after, the score, the
+// share of signed-in players it beat, the streak and a "Copy result" button.
+function DailyCard({ daily, inProgress, onPlay }: { daily: DailyView; inProgress: boolean; onPlay: () => void }): JSX.Element {
+  const [copied, setCopied] = useState(false);
+  const streak = daily.streak > 1 ? `${daily.streak} days in a row` : null;
+  if (daily.score === null) {
+    return (
+      <button type="button" className="daily-card" onClick={onPlay} data-testid="daily-play">
+        <span className="daily-card-title">Daily Deal · {daily.label}</span>
+        <span className="daily-card-desc">
+          {inProgress ? 'Continue today\'s deal.' : 'Today\'s deal, the same for everyone. One try, no undo, no cheats.'}
+          {streak ? ` ${streak}.` : ''}
+        </span>
+      </button>
+    );
+  }
+  const copy = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(dailyShareText(daily.label, daily.score!));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // No clipboard (an old browser, or permission refused): nothing to do.
+    }
+  };
+  return (
+    <div className="daily-card daily-card-done" data-testid="daily-done">
+      <span className="daily-card-title">Daily Deal · {daily.label}: <strong>{daily.score}/100</strong></span>
+      <span className="daily-card-desc">
+        {daily.beaten !== null ? `You beat ${Math.round(daily.beaten * 100)}% of signed-in players today. ` : ''}
+        {streak ? `${streak}. ` : ''}A new deal comes at midnight UTC.
+      </span>
+      <button type="button" className="link-action" onClick={() => { void copy(); }} data-testid="daily-copy">{copied ? 'Copied' : 'Copy result'}</button>
+    </div>
   );
 }

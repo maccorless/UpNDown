@@ -2,7 +2,7 @@ Created: 28-Nov-2026 19:43 CET
 
 # Window experiment protocol (solitaire, normal settings)
 
-Status: draft for review. Script: `packages/engine/tools/window-experiment.ts`. Commit at writing: 23651b4 (plus the new script, uncommitted).
+Status: draft for review. Script: `packages/engine/tools/window-experiment.ts`. Commit at writing: 23651b4; the script was committed in a69226f. Not yet run.
 Models: `hint.json` sha256 prefix f8ef749c72d8d63d; `robot.json` prefix 9100cf9d9c471ac4.
 
 ## 1. Question

@@ -34,7 +34,7 @@
     <nav><a href="/">Back to the game</a> &middot; <a href="/tos.html">Terms of Service</a></nav>
     <section>
       <h1>Privacy Policy</h1>
-      <p>Last updated: 16 November 2026</p>
+      <p>Last updated: 21 December 2026</p>
     </section>
     <section>
       <h2>Summary</h2>
@@ -46,9 +46,10 @@
       <ul>
         <li>You pick a player name. Other players in your game see it.</li>
         <li>Your game is kept while it runs, as described under Games in progress below.</li>
-        <li>Your browser stores your settings on your own device (local storage). While you are in a multiplayer game that is being played, it also stores the game code and that seat's rejoin token (one entry per game, so several tabs can each have their own), so that if you close the page by mistake the home page can offer to put you back in your seat. It is removed when the game ends or you are removed from it, and it is not used for anything else. We do not receive them as an account.</li>
+        <li>Your browser stores your settings on your own device (local storage). While you are in a multiplayer game that is being played, it also stores the game code and that seat's rejoin token (one entry per game, so several tabs can each have their own), so that if you close the page by mistake the home page can offer to put you back in your seat. It is removed when the game ends or you are removed from it, is ignored after a week, and is not used for anything else. We do not receive them as an account.</li>
         <li>Solitaire works without a connection. If you leave a solitaire game unfinished, a saved copy stays in your own browser so you can pick it up later. You can have several unfinished games saved at once; they are kept for up to 30 days. As a guest, solitaire never sends anything to us, and the saved game does not follow you to another device or browser.</li>
         <li>As a guest, the games you finish, your statistics and your achievements are kept in your own browser (local storage) so your profile page can show them. They stay on your device, and nothing about them is sent to us. They are gone if you clear your browser data, and they do not follow you to another device or browser. If you later sign in with Google, we ask whether you want to add those games to your account; only if you say yes are they sent to us, and from then on they are part of your account history described below. You can erase them from your profile page at any time.</li>
+        <li>The Daily Deal score of each day you play (up to about a year) is kept in your browser, so the home page can show today's score and your days in a row. As a guest it is not sent to us; to show what share of players you beat, your browser asks us how the day's scores spread, which sends nothing about you.</li>
       </ul>
     </section>
 
@@ -56,8 +57,8 @@
       <h2>Games in progress</h2>
       <p>While a game is running we keep its state, so it can carry on if someone's connection drops and they come back. That state is: the players' in-game names, the cards in each hand, the draw pile and the foundation piles, the game settings, whose turn it is, and a private rejoin token for each seat. For a signed-in player we also note which account holds the seat, so the result can be saved to that account.</p>
       <ul>
-        <li>Today this state is held in the game server's memory only, so it is lost if the server restarts, and it is deleted no later than 30 minutes after the last player was connected.</li>
-        <li>Where a database is connected (our main site), the same state is also saved there while the game is in progress, so the game can survive a server restart. That includes the cards in each hand. It is kept in a PostgreSQL database hosted by Railway, and deleted when the game is over and the host returns to the lobby, when everyone leaves, and in any case 24 hours after the last player was connected. A seat's private rejoin token is stored only as a one-way hash. If the database is not available the game simply runs from memory as described above, and the page tells you saving is unavailable.</li>
+        <li>This state is held in the game server's memory. It is deleted no later than 7 days after the last player was connected, and sooner if the server is full and needs the room for a new game.</li>
+        <li>Where a database is connected (our main site), the same state is also saved there while the game is in progress, so the game can survive a server restart. That includes the cards in each hand. It is kept in a PostgreSQL database hosted by Railway, and deleted when the game is over and the host returns to the lobby, when everyone leaves, and in any case 7 days after the last player was connected. A seat's private rejoin token is stored only as a one-way hash. If the database is not available the game simply runs from memory as described above, and the page tells you saving is unavailable.</li>
         <li>We delete a game's state when the game is over and the host returns to the lobby or everyone leaves, and when nobody has been connected to it for a while (the limit above).</li>
         <li>We do not keep a move-by-move record of games. What remains afterwards is only the summary that a signed-in player gets in their own history, described below.</li>
       </ul>
@@ -69,11 +70,13 @@
       <p>We store:</p>
       <ul>
         <li>Your Google account identifier, so we can recognize you next time. It is not shown to anyone.</li>
-        <li>The player name you confirm for use in games, and your settings (for example sounds and game options).</li>
-        <li>A record of each game you finish while signed in, or leave early (as the host who ends a multiplayer game, or when you are removed from a game in progress because you were disconnected): result, date, duration, number of players, and your own card counts. For solitaire, this is the only thing sent to us, and only when you finish a game while signed in; a solitaire game you end early is not recorded. We do not store the names or identities of the other players.</li>
+        <li>The player name you confirm for use in games, and your settings (for example sounds, game options, pile arrows and which marks are placed for you automatically).</li>
+        <li>A record of each game you finish while signed in, or leave early (as the host who ends a multiplayer game, when you are removed from a game in progress because you were disconnected, or when a table left with only robots is ended): result, date, duration, number of players and robots, the game's settings, and your own counts (cards played and left, and how often you used each cheat, undo and pile marks). For solitaire, this is the only thing sent to us, and only when you finish a game while signed in; a solitaire game you end early is not recorded. We do not store the names or identities of the other players.</li>
         <li>How long we keep it: your profile, settings and game history stay until you ask us to delete them (see below). A login session lasts up to a year, and ends sooner if you sign out.</li>
         <li>Which game you are seated in while it is being played, so that if you are signed in you can take your seat back from another device. This is the account note mentioned under Games in progress, and it goes when the game's state is deleted.</li>
-        <li>A login session. Only a hash of the session token is stored on our server, and your browser keeps a cookie that is HttpOnly, Secure and SameSite.</li>
+        <li>A login session. Only a hash of the session token is stored on our server, and your browser keeps a cookie that is HttpOnly, Secure and SameSite. While you sign in, a second short-lived cookie (10 minutes) protects the sign-in from forgery; it is removed when sign-in finishes.</li>
+        <li>Your Daily Deal score for each day you play it, stored with your account but shown to others only without your name: everyone who plays that day sees how the day's scores spread, as counts in bands of ten points. Nobody can see whose scores they are.</li>
+        <li>On your device, while signed in: finished results that could not be sent yet (for example while offline) wait in your browser's local storage, labelled with your account's internal number, and are sent and removed as soon as the server can be reached.</li>
       </ul>
       <p>Your statistics are private to you. Other players only ever see the player name you use in a game.</p>
     </section>
@@ -84,7 +87,7 @@
 
     <section>
       <h2>Where data is kept</h2>
-      <p>The game runs on Railway. Account data, and in future the state of games in progress, is stored in a PostgreSQL database hosted by Railway. Google processes your sign-in under its own privacy policy.</p>
+      <p>The game runs on Railway. Account data and the state of games in progress are stored in a PostgreSQL database hosted by Railway. Google processes your sign-in under its own privacy policy.</p>
     </section>
 
     <section>

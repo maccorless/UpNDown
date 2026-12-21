@@ -2081,9 +2081,20 @@ dialog.modal-dialog::backdrop {
 }
 
 .settings-version {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.7rem;
   color: var(--muted-strong);
   user-select: none;
+}
+
+/* The logo's wordmark is dark navy on a transparent ground, so it sits on a white tile to stay readable in dark mode. */
+.brand-logo {
+  background: #fff;
+  border-radius: 6px;
+  padding: 2px;
+  object-fit: contain;
 }
 
 /* ===== Interaction feedback and motion ===== */
@@ -3443,4 +3454,175 @@ dialog.modal-dialog.confirm-dialog { padding: 16px; background: var(--surface); 
   font-size: 0.9em;
   margin: 6px 0 0;
   padding: 6px 10px;
+}
+
+/* ===== Patterns on piles (My settings, on by default) =====
+   Up and down piles differ by colour (teal and coral) and, when shown, arrows. The stripes on the down piles make the difference
+   visible to people who cannot tell the two colours apart. Faint, so the card number keeps its contrast. */
+.pile-patterns .pile-unit.desc {
+  background-image: repeating-linear-gradient(135deg, transparent 0 9px, rgba(120, 20, 20, 0.07) 9px 12px);
+}
+
+@media (prefers-color-scheme: dark) {
+  .pile-patterns .pile-unit.desc {
+    background-image: repeating-linear-gradient(135deg, transparent 0 9px, rgba(255, 255, 255, 0.09) 9px 12px);
+  }
+}
+
+/* ===== Wild cards =====
+   In hand a wild card shows a star. On a pile it shows the number it became, with a small star, and when it lands its star
+   face turns away to show that number (the "-10!" flash plays as for any backward 10). */
+.card.wild {
+  background: linear-gradient(135deg, #6a3df0, #c23bd4);
+  color: #fff;
+  border-color: #4b22c4;
+}
+
+.wild-star {
+  font-size: 1.4em;
+  line-height: 1;
+}
+
+.top-card.wild-top {
+  position: relative;
+}
+
+.top-card:has(.wild-face) {
+  position: relative;
+}
+
+.wild-badge {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 0.7rem;
+  line-height: 1;
+  color: #7b3fe4;
+}
+
+.wild-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 2.2rem;
+  color: #fff;
+  border-radius: inherit;
+  background: linear-gradient(135deg, #6a3df0, #c23bd4);
+  pointer-events: none;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wild-face {
+    animation: wild-turn 900ms ease-in-out forwards;
+  }
+
+  @keyframes wild-turn {
+    0% { opacity: 1; transform: perspective(400px) rotateY(0deg) scale(1.08); }
+    45% { opacity: 1; transform: perspective(400px) rotateY(0deg) scale(1); }
+    100% { opacity: 0; transform: perspective(400px) rotateY(90deg) scale(1); }
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .wild-badge {
+    color: #c9a7ff;
+  }
+}
+
+/* ===== Game score (0 to 100) on the end screens ===== */
+.phase-splash-score {
+  margin-top: 8px;
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.stats-hero-score {
+  margin: 6px 0 8px;
+  font-size: 1rem;
+}
+
+.stats-hero-score strong {
+  font-size: 1.6rem;
+}
+
+.score-line {
+  display: block;
+  margin: 8px 0 4px;
+  color: var(--asc, #1f9e83);
+}
+
+/* ===== Daily Deal card on the landing screen ===== */
+.daily-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  max-width: 640px;
+  margin: 14px auto 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 2px dashed #c9a227;
+  background: rgba(201, 162, 39, 0.08);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+
+button.daily-card {
+  cursor: pointer;
+}
+
+button.daily-card:hover,
+button.daily-card:focus-visible {
+  background: rgba(201, 162, 39, 0.16);
+}
+
+.daily-card-title {
+  font-weight: 700;
+}
+
+.daily-card-desc {
+  font-size: 0.92rem;
+  opacity: 0.85;
+}
+
+/* ===== Guided first game: the coach panel and the landing offer ===== */
+.guided-coach {
+  max-width: 720px;
+  margin: 10px auto;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border-left: 5px solid #1f9e83;
+  background: rgba(31, 158, 131, 0.09);
+}
+
+.guided-coach p {
+  margin: 4px 0;
+}
+
+.guided-coach-title {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.78rem;
+}
+
+.guided-coach-move {
+  font-weight: 600;
+}
+
+.guided-coach-note {
+  font-style: italic;
+}
+
+.guided-won {
+  border-left-color: #c9a227;
+}
+
+.guided-offer {
+  margin: 12px auto 0;
+  text-align: center;
 }

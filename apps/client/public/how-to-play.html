@@ -103,11 +103,13 @@
       padding: 1px 6px;
       color: #d8ecff;
     }
+    .brand-logo { display: block; background: #fff; border-radius: 12px; padding: 6px; margin-bottom: 8px; object-fit: contain; }
   </style>
 </head>
 <body>
   <main>
     <section>
+      <img class="brand-logo" src="/logo.png" alt="UpNDown logo" width="120" height="110">
       <h1>How to Play UpNDown</h1>
       <p>UpNDown is a cooperative card game. Everyone wins together or loses together.</p>
     </section>
@@ -176,7 +178,7 @@
         <li>During your turn, you can <code>Undo</code> card plays one at a time.</li>
         <li>Undo reverts the last card you played back to your hand.</li>
         <li>Once you click <code>End Turn</code>, the undo history is cleared &mdash; no take-backs across turns.</li>
-        <li>Works in both multiplayer and solitaire.</li>
+        <li>The <code>Undo</code> setting is Off, Once (one undo for the whole game) or Unlimited. Solitaire starts at Unlimited, a table at Off. The <code>Undo</code> button shows only if the game allows undo.</li>
       </ul>
     </section>
 
@@ -185,10 +187,11 @@
       <p>Cheats are off unless the game turns them on in Settings, on the <strong>Game rules</strong> tab, under <strong>Cheats</strong>. Each one is set to <strong>Off</strong>, <strong>Once</strong> (one use per player per game) or <strong>Unlimited</strong>. Open the cheats panel by double tapping the <strong>UpNDown</strong> title, or with the <strong>Cheats</strong> button.</p>
       <ul>
         <li><strong>Card seeker</strong> (<code>Ctrl/Cmd+P</code>): type a card number to see where it is: in the draw pile, in a player&rsquo;s hand, or already played. <strong>Only you</strong> see the answer. The other players are told that you used it, nothing more.</li>
+        <li><strong>The Full Monty</strong> (<code>Ctrl/Cmd+Shift+M</code>): a ten by ten grid of every card from 1 to 100, colored by where each one is: in the draw pile, in your hand, in another player&rsquo;s hand, on top of a pile, or already played. Cards not in this game are gray. Only you see it; the others are told you used it. It also works in solitaire.</li>
         <li><strong>Hint</strong> (<code>Ctrl/Cmd+Shift+H</code>): suggests the best play from what you can see (your hand, the piles, how many cards are left, and what teammates have marked) and gives up to three reasons you can check on the table. It lights up the card and the pile and says it in words. Only you see it. It also works in solitaire; with no connection it still gives the hint, without the reasons.</li>
-        <li><strong>Skip turn</strong> (<code>Ctrl/Cmd+S</code>, after a confirmation): pass your turn without playing the minimum. Only on your turn, before you play a card. It cannot save you once you are stuck, so use it before then. If every player skips in a row and nobody plays a card, the game is lost.</li>
+        <li><strong>Skip turn</strong> (<code>Ctrl/Cmd+S</code>, after a confirmation): pass your turn without playing the minimum. Tables only, on your turn, before you play a card. It cannot save you once you are stuck, so use it before then. If every player skips in a row and nobody plays a card, the game is lost.</li>
         <li><strong>Trade a card</strong> (<code>Ctrl/Cmd+Shift+X</code>, with a card selected): swap that card for the next one from the draw pile. The card you give goes back into the pile at a random place.</li>
-        <li>Other players are told when you skip, trade or use the card seeker. Skip and trade cannot be undone.</li>
+        <li>Other players are told when you skip, trade, or use the card seeker or The Full Monty (never what you saw). Skip and trade cannot be undone.</li>
         <li>What you used is shown on the end screen and kept in your history if you are signed in.</li>
       </ul>
       <figure>
@@ -202,7 +205,9 @@
       <ul>
         <li>In the lobby the host can add <strong>robots</strong> to fill seats. They count toward the number of players, and each is named after a famous mathematician (Euler, Noether, Turing and so on).</li>
         <li>A robot plays by the same rules as you, using a trained player that sees what you see plus the list of cards already played. It never looks at hidden cards. Robots mark piles with reactions after every play, and read yours.</li>
-        <li>Robots only play while a person is at the table. If every person is away for 90 seconds, a game with robots ends.</li>
+        <li>Robots only play while a person is at the table. If every person is away for 90 seconds, a game with robots ends, unless everyone at the table is signed in: then the game waits for you (up to a week).</li>
+        <li>The host chooses how long robots pause before each card they play (Settings, <strong>Robots</strong>), so there is time to mark piles first.</li>
+        <li>Beside each robot you can see the cards it played on its last turn. Robots&rsquo; marks are never announced.</li>
         <li>Robots cannot be kicked, and no result is saved for them.</li>
       </ul>
       <figure>
@@ -214,7 +219,7 @@
     <section>
       <h2>Joining a game in progress</h2>
       <ul>
-        <li>The host presses <strong>Invite</strong> during a game to make a single-use link.</li>
+        <li>The host presses <strong>Invite</strong> during a game to make a single-use link. The button is there only while the table has a free seat.</li>
         <li>Whoever opens the link asks to join, and the host is asked to <strong>Let in</strong> or <strong>Decline</strong>.</li>
         <li>If let in, the new player is dealt a hand from the draw pile at any time. Nobody else&rsquo;s cards and no pile change.</li>
       </ul>
@@ -234,11 +239,12 @@
       <ul>
         <li>When it is <strong>not</strong> your turn, you can signal interest in a pile by clicking your indicator.</li>
         <li>Click to cycle: off &rarr; 👍 Like &rarr; ❤️ Love &rarr; 🔥 Really Love &rarr; off.</li>
-        <li>Each player has a small circle next to every pile (players 1&ndash;3 left, 4&ndash;6 right).</li>
-        <li>Reactions are visible to all players and persist until your turn starts.</li>
+        <li>Each player has a small circle next to every pile (players 1&ndash;3 above the card, 4&ndash;6 below it).</li>
+        <li>Reactions are visible to all players. Your own marks stay up through your turn, as a reminder to you, and clear once it is over. Auto-marks you have turned on are brought up to date then.</li>
         <li>Use these to hint that you have a great card for that pile!</li>
         <li>A good way to use them: mark a pile by how close your best card for it is. <strong>Really love</strong>: a backward 10 only, so it always means &ldquo;leave this pile to me&rdquo;. <strong>Love</strong>: a card within about 2 steps of the top. <strong>Like</strong>: within about 10 steps (these are the robots&rsquo; thresholds with the default 2 to 99 deck). Nothing otherwise.</li>
-        <li><strong>Auto-mark piles</strong> (tables only): if you would rather not mark piles yourself, tick any of three boxes in Settings, on the <strong>My settings</strong> tab: <strong>Auto-mark Like</strong>, <strong>Auto-mark Love</strong> and <strong>Auto-mark Really love</strong>. Each box marks that level for you, by the rule above, while someone else is on turn, and the marks update after every play. The blue <strong>i</strong> beside each box explains its rule. A mark you set or clear by hand stays as you left it, whatever your boxes say, until your turn comes round. It is your own setting, not a cheat: nothing is counted, and the boxes can be changed at any time, even in the middle of a game. When you mark a pile Really love, every player is told, for example &ldquo;Ann really loves pile 3&rdquo;.</li>
+        <li><strong>Auto-mark piles</strong> (tables only): if you would rather not mark piles yourself, tick any of three boxes in Settings, on the <strong>My settings</strong> tab: <strong>Auto-mark Like</strong>, <strong>Auto-mark Love</strong> and <strong>Auto-mark Really love</strong>. Each box marks that level for you, by the rule above, while someone else is on turn, and the marks update after every play. The blue <strong>i</strong> beside each box explains its rule. A mark you set or clear by hand stays as you left it, whatever your boxes say, until your own turn is over. It is your own setting, not a cheat: nothing is counted, and the boxes can be changed at any time, even in the middle of a game. When you mark a pile Really love, every player is told, for example &ldquo;Ann really loves pile 3&rdquo;.</li>
+        <li>A <strong>silent table</strong> (a setting the host chooses) has no marks at all: everyone plays without them.</li>
         <li>If a teammate has marked a pile, avoid taking it with a big move. Only act on a mark that is current: after a card is played, update yours, because an old mark can mislead.</li>
       </ul>
     </section>
@@ -247,7 +253,7 @@
       <h2>Turn Sequence</h2>
       <ul>
         <li>A row of numbered dots in the Players panel shows the turn order.</li>
-        <li>The green dot is the current player. Your dot has a blue border.</li>
+        <li>Each dot is in that player&rsquo;s color. The current player&rsquo;s dot is filled in and ringed, and your own number is underlined.</li>
         <li>A label shows how many turns until yours &mdash; helpful for deciding when to react to piles.</li>
       </ul>
     </section>
@@ -257,6 +263,7 @@
       <ul>
         <li>The game host can remove players from the lobby by clicking the <code>&times;</code> button next to their name.</li>
         <li>Kicked players receive a notification and are sent back to the home screen.</li>
+        <li>During a game, the host can also remove a player who has been disconnected for 90 seconds; their cards go back into the draw pile. If the host is gone that long, the next player can take over as host.</li>
       </ul>
     </section>
 
@@ -267,6 +274,8 @@
         <li>Choosing Solitaire shows the game&rsquo;s settings first, with <strong>Start Solitaire</strong> and <strong>Change settings</strong>. Settings are fixed once the game starts, so set up cheats, hand size and deck here; after a game ends, <strong>Change settings</strong> takes you back.</li>
         <li>You still follow legal move rules and backward-10 plays.</li>
         <li>There is no teammate turn order to coordinate, so play is faster.</li>
+        <li><strong>Daily Deal:</strong> one deal a day, the same for everyone (a new one at midnight UTC). Normal settings, no undo, no cheats, and one try: leaving counts as finishing. You see your score, your days in a row, and the share of signed-in players you beat, with <strong>Copy result</strong> to share it.</li>
+        <li><strong>Guided game:</strong> new players are offered a short game with a coach that explains each step and suggests a move. Winning it earns the Graduate badge.</li>
       </ul>
       <figure>
         <img src="/how-to-play/solitaire-board.png" alt="A solitaire game: four foundation piles above and seven cards in the hand below." width="1280" height="900" loading="lazy">
@@ -279,11 +288,14 @@
       <p>Settings has two tabs. <strong>Game rules</strong> are for everyone at the table: the host sets them before the game starts, and they are fixed once it begins. <strong>My settings</strong> are only yours (sound effects, pile arrows and auto-mark) and take effect at once, even mid-game.</p>
       <p>On Game rules, pick a difficulty first (Trivial, Easy, Normal or Hard); each card says what it means. Open <strong>Fine-tune the deal</strong> to change the numbers yourself:</p>
       <ul>
-        <li><code>Hand Size</code>: 5 to 11 cards. Larger hands are usually easier because you have more choices. The deck must be big enough to deal every player a full hand.</li>
-        <li><code>Min Cards Per Turn</code>: higher minimums are harder to win with.</li>
-        <li><code>Card Range</code>: a smaller card range is usually easier to win.</li>
-        <li><code>Auto Refill Hand</code>: turning this on generally makes the game easier.</li>
+        <li><code>Highest card</code> and <code>Lowest card</code>: a smaller deck is usually easier to win. The deck needs at least 18 cards.</li>
+        <li><code>Hand size</code>: 5 to 11 cards. Larger hands are usually easier because you have more choices. The deck must be big enough to deal every player a full hand.</li>
+        <li><code>Cards you must play each turn</code> (1 to 3, tables only): higher minimums are harder to win with.</li>
+        <li><code>Auto refill hand</code> (tables only; solitaire always refills): turning this on generally makes the game easier.</li>
+        <li><code>Wild cards</code> (0 to 4): extra cards with a star instead of a number. A wild card goes on any pile as a backward 10, then shows the number it became, with a small star.</li>
       </ul>
+      <p>On <strong>My settings</strong>, <code>Patterns on piles</code> (on by default) adds stripes to the down piles, so up and down can be told apart without colour.</p>
+      <p>At a table the host also sets <strong>Maximum players</strong> (2 to 6), <strong>Private game</strong> (hidden from the public list), the <strong>robot pause</strong> (0.1 to 3 seconds) and the cheats.</p>
       <figure>
         <img src="/how-to-play/settings.png" alt="The settings dialog on the Game rules tab, with difficulty levels, who can play, and cheats." width="1280" height="900" loading="lazy">
         <figcaption>Settings, Game rules tab. Pick a difficulty or fine-tune the deal. Hands can be 5 to 11 cards.</figcaption>
@@ -295,6 +307,8 @@
       <ul>
         <li><strong>Win:</strong> all players clear all cards and draw pile is exhausted.</li>
         <li><strong>Loss:</strong> no legal moves remain for the active state.</li>
+        <li><strong>Score:</strong> every game scores 0 to 100. A win is 100. A loss scores more the fewer cards are left, and the last few cards count most: with the full deck, 10 left scores 71 and 1 left scores 96.</li>
+        <li>Everyone is told when the draw pile is down to 10 cards, and when it is empty.</li>
       </ul>
     </section>
 
@@ -305,7 +319,7 @@
         <li>Avoid pushing a pile too far if teammates may need lower or higher ranges.</li>
         <li>Use pile reactions (👍 ❤️ 🔥) to silently communicate with teammates about which piles matter to you.</li>
         <li>Check the turn sequence to see how many turns until yours &mdash; if you&rsquo;re far away, react to piles so others know your intent.</li>
-        <li>Use <code>Undo</code> if you realize a play was suboptimal &mdash; but plan ahead, since you can&rsquo;t undo after ending your turn.</li>
+        <li>Use <code>Undo</code> (when the game has it) if you realize a play was suboptimal &mdash; but plan ahead, since you can&rsquo;t undo after ending your turn.</li>
       </ul>
     </section>
   </main>

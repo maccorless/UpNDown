@@ -21,7 +21,7 @@ export interface Redirect { cardId: string; pileId: number; reason: string }
 export function deferComplement(hand: readonly Card[], piles: readonly FoundationPile[], play: { cardId: string; pileId: number }): Redirect | null {
   const card = hand.find((c) => c.id === play.cardId);
   const pile = piles.find((p) => p.id === play.pileId);
-  if (!card || !pile) return null;
+  if (!card || !pile || card.wild) return null;
   const partner = partnerOf(card, pile, hand);
   if (partner === null) return null;
   const next = hand

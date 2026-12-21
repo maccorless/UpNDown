@@ -169,7 +169,8 @@ function loadSoloNetwork(): Promise<Network | null> {
 
 export async function soloHint(state: GameState, playerId: string): Promise<HintView> {
   const rule = chooseAction(observe(state, playerId));
-  if (rule.type === 'play') {
+  // The network has never seen a wild card: with any in the deck, the written strategy answers.
+  if (rule.type === 'play' && !state.settings.wildCards) {
     try {
       const net = await loadSoloNetwork();
       if (net && !net.tierB) {

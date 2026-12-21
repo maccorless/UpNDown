@@ -132,6 +132,24 @@ describe('App: joining a game in progress by invitation', () => {
     await waitFor(() => expect(screen.queryByTestId('accept-join')).toBeNull());
   });
 
+  it('shows no invite button once the table is at its maximum number of players', async () => {
+    const base = playing();
+    await hostGame({ ...base, settings: { ...base.settings, maxPlayers: 2 } });
+    expect(screen.queryByTestId('invite-late')).toBeNull();
+  });
+
+  it('shows no undo button unless the game allows undo', async () => {
+    const base = playing();
+    await hostGame({ ...base, cardsPlayedThisTurn: 1, settings: { ...base.settings, allowUndo: false } });
+    expect(screen.queryByTestId('undo')).toBeNull();
+  });
+
+  it('shows the undo button when the game allows it and a card has been played this turn', async () => {
+    const base = playing();
+    await hostGame({ ...base, cardsPlayedThisTurn: 1, settings: { ...base.settings, allowUndo: true } });
+    expect(screen.getByTestId('undo')).toBeTruthy();
+  });
+
   it('shows no invite button to a player who is not the host', async () => {
     const guestView: GameState = { ...playing(), hostId: 'socket-2' };
     await hostGame(guestView);

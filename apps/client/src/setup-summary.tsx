@@ -12,9 +12,11 @@ export function describeMultiplayerSettings(settings: GameSettings): string[] {
   return [
     `Cards ${settings.minCardValue} to ${settings.maxCardValue} (${deckSizeOf(settings)} cards)`,
     `Hand of ${settings.handSize}, play ${settings.minCardsPerTurn} per turn`,
+    ...(settings.wildCards ? [`Wild cards: ${settings.wildCards}`] : []),
     `Auto refill hand: ${yesNo(settings.autoRefillHand)}`,
     `Maximum players: ${settings.maxPlayers}`,
     `Private game: ${yesNo(settings.privateGame)}`,
+    ...(settings.silentTable ? ['Silent table: no marks on the piles'] : []),
     `Robot pause: ${(settings.robotPauseMs ?? ROBOT_PAUSE_DEFAULT_MS) / 1000} s`,
     cheats.length > 0 ? `Cheats: ${cheats.join(', ')}` : 'No cheats'
   ];

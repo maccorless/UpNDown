@@ -16,6 +16,9 @@ export interface SyncState {
   setShowArrows: (on: boolean) => void;
   autoMarks: ReactionType[];
   setAutoMarks: (levels: ReactionType[]) => void;
+  // Patterns on the piles. Optional: left out, it is neither sent nor applied.
+  pilePatterns?: boolean | undefined;
+  setPilePatterns?: ((on: boolean) => void) | undefined;
   // Badges the player has been shown. Sent with the rest of the document when there are any.
   seenBadges?: Record<string, number>;
 }
@@ -23,13 +26,14 @@ export interface SyncState {
 const DEBOUNCE_MS = 800;
 
 // Fixed key order, so two equal documents always stringify equal and "unchanged" can be a string compare.
-const documentOf = (name: string, s: Pick<SyncState, 'solitaire' | 'multiplayer' | 'enableSounds' | 'showArrows' | 'autoMarks' | 'seenBadges'>): StoredSettings => ({
+const documentOf = (name: string, s: Pick<SyncState, 'solitaire' | 'multiplayer' | 'enableSounds' | 'showArrows' | 'autoMarks' | 'pilePatterns' | 'seenBadges'>): StoredSettings => ({
   playerName: name,
   solitaire: s.solitaire,
   multiplayer: s.multiplayer,
   enableSounds: s.enableSounds,
   showArrows: s.showArrows,
   autoMarks: s.autoMarks,
+  ...(s.pilePatterns !== undefined ? { pilePatterns: s.pilePatterns } : {}),
   ...(s.seenBadges && Object.keys(s.seenBadges).length > 0 ? { seenBadges: s.seenBadges as Record<string, 1 | 2 | 3> } : {})
 });
 
@@ -89,6 +93,7 @@ export function useAccountSync(auth: AuthState, state: SyncState): void {
         enableSounds: server?.enableSounds ?? latest.current.enableSounds,
         showArrows: server?.showArrows ?? latest.current.showArrows,
         autoMarks: server?.autoMarks ?? latest.current.autoMarks,
+        pilePatterns: server?.pilePatterns ?? latest.current.pilePatterns,
         // What the account already says wins at the start, so the first save cannot wipe it.
         seenBadges: mergeSeen(server?.seenBadges ?? {}, latest.current.seenBadges)
       });
@@ -102,8 +107,9 @@ export function useAccountSync(auth: AuthState, state: SyncState): void {
         if (server.enableSounds !== undefined) latest.current.setEnableSounds(server.enableSounds);
         if (server.showArrows !== undefined) latest.current.setShowArrows(server.showArrows);
         if (server.autoMarks !== undefined) latest.current.setAutoMarks(server.autoMarks);
+        if (server.pilePatterns !== undefined) latest.current.setPilePatterns?.(server.pilePatterns);
         // The account is the master for these choices. An account that has none yet takes this device's, once.
-        if (server.showArrows === undefined || server.autoMarks === undefined) {
+        if (server.showArrows === undefined || server.autoMarks === undefined || (latest.current.pilePatterns !== undefined && server.pilePatterns === undefined)) {
           void putSettings(merged).then((ok) => { if (!ok) lastSent.current = null; });
         }
       } else {

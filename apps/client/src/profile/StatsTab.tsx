@@ -122,6 +122,8 @@ export function StatsTab({ view, tz, badgesEarned, onPlay, onOpenAchievements }:
         <p className="trend-legend">W won, L lost, A abandoned. Oldest on the left.</p>
       </section>
 
+      {s.scores && s.scores.best !== null ? <Scores scores={s.scores} /> : null}
+
       <section aria-labelledby="totals-title">
         <h3 id="totals-title">Totals</h3>
         <dl className="profile-facts">
@@ -151,5 +153,29 @@ export function StatsTab({ view, tz, badgesEarned, onPlay, onOpenAchievements }:
 
       {source ? <History source={source} tz={tz} version={data.stats.totals.games} /> : null}
     </div>
+  );
+}
+
+// Scores of finished games, 0 to 100 (a win is 100): the best, the average of the last 10, and a line of the last 20.
+function Scores({ scores }: { scores: NonNullable<ProfileStats['scores']> }): JSX.Element {
+  const points = scores.last20;
+  const width = 200;
+  const height = 40;
+  const step = points.length > 1 ? width / (points.length - 1) : 0;
+  const line = points.map((score, i) => `${Math.round(i * step)},${Math.round(height - (score / 100) * height)}`).join(' ');
+  return (
+    <section aria-labelledby="scores-title" data-testid="profile-scores">
+      <h3 id="scores-title">Scores</h3>
+      <dl className="records">
+        <div><dt>Best score</dt><dd>{scores.best}</dd></div>
+        <div><dt>Average of the last 10</dt><dd>{scores.averageLast10}</dd></div>
+      </dl>
+      {points.length > 1 ? (
+        <svg className="score-line" viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" aria-label={`Scores of the last ${points.length} games, oldest first: ${points.join(', ')}`}>
+          <polyline points={line} fill="none" stroke="currentColor" strokeWidth="2" />
+        </svg>
+      ) : null}
+      <p className="trend-legend">A win scores 100. A loss scores more the fewer cards are left, and the last few cards count most.</p>
+    </section>
   );
 }

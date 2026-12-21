@@ -6,6 +6,15 @@ Created: 09-Nov-2026 19:09 CST
 
 | Date | ID | Change |
 |------|----|--------|
+| 2026-12-21 | — | Feat: guided first game, offered once on the landing screen: a short fixed deal with a coach that explains each step and suggests the next move. Counts for nothing but the new Graduate badge |
+| 2026-12-21 | — | Feat: Daily Deal, one solitaire deal a day, the same for everyone: Normal settings, no undo or cheats, one try. Shows the score, days in a row, the share of signed-in players beaten (no names), and Copy result |
+| 2026-12-21 | — | Feat: every finished game scores 0 to 100 (a win is 100; a loss on a curve where the last cards count most), on the end screens and in the profile (best, average of the last 10, last 20) |
+| 2026-12-21 | — | Feat: wild cards, 0 to 4 per deck (Fine-tune the deal). A wild card goes on any pile as a backward 10; its star face turns into the number it became |
+| 2026-12-21 | — | Feat: Patterns on piles (My settings, on by default): stripes on the down piles, so they do not rely on colour |
+| 2026-12-21 | — | Feat: Silent table, a table setting with no marks on the piles at all |
+| 2026-12-21 | — | Feat: the Undo setting is Off, Once or Unlimited; solitaire follows it too (Unlimited by default) |
+| 2026-12-21 | — | Feat: everyone is told when the draw pile reaches 10 cards and when it is empty |
+| 2026-12-21 | — | Chore: every table nobody is connected to is kept 7 days; when the server is full, the one left alone longest makes room. A guest's saved seat lasts 7 days. The logo is on How to Play and in Settings |
 | 2026-12-20 | — | Feat: auto-mark is three boxes, Like, Love and Really love, each with a blue i that explains its rule; the old single switch becomes all three ticked. Only really loves are announced to the table ("Ann really loves pile 3"), and only for people. Auto-mark choices, pile arrows and the account's settings sync with the account when signed in |
 
 ## Week of 2026-11-23

@@ -1,6 +1,6 @@
 import type { ResultRow } from '@upndown/shared-types';
-import { CATALOG, type Ctx } from './catalog.js';
-import { ordered } from './order.js';
+import { CATALOG, GRADUATE_BADGE, type Ctx } from './catalog.js';
+import { isGuidedRow, ordered } from './order.js';
 
 export interface BadgeState {
   id: string;
@@ -14,8 +14,10 @@ export interface BadgeState {
 // Which badges these rows earn, in catalog order. Pure: the same rows give the same answer in the browser and on the
 // server, in any order, and a game sent twice counts once.
 export function evaluateAchievements(input: readonly ResultRow[], ctx: Ctx): BadgeState[] {
-  const rows = ordered(input);
+  const all = ordered(input);
+  const played = all.filter((r) => !isGuidedRow(r));
   return CATALOG.map((badge) => {
+    const rows = badge.id === GRADUATE_BADGE ? all : played;
     const reached = (value: number | null, target: number): boolean => value !== null && (badge.direction === 'atLeast' ? value >= target : value <= target);
     const tracker = badge.track(ctx);
     const unlockedAtMs: Array<number | null> = [];

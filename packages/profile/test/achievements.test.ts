@@ -153,9 +153,9 @@ describe('the evaluator as a whole', () => {
 });
 
 describe('the catalog', () => {
-  it('has 36 badges with unique ids', () => {
-    expect(CATALOG).toHaveLength(36);
-    expect(new Set(CATALOG.map((b) => b.id)).size).toBe(36);
+  it('has 37 badges with unique ids', () => {
+    expect(CATALOG).toHaveLength(37);
+    expect(new Set(CATALOG.map((b) => b.id)).size).toBe(37);
   });
 
   it('has targets that climb for most badges and fall for the one where smaller is better', () => {

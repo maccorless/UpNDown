@@ -13,8 +13,8 @@ The platform is chosen with env vars on the service, not in code.
 | `ROBOT_PAUSE_MS`, `ROBOT_PAUSE_JITTER_MS`, `ROBOT_PAUSE_ROBOTS_ONLY_MS` | no | The pause after each robot step (every card it plays, and its end of turn), so other players (people, and robots re-marking their piles) can react first. At a table with a person: `ROBOT_PAUSE_MS` plus a random 0 to `ROBOT_PAUSE_JITTER_MS` (default 800 and 800, so 0.8 to 1.6 seconds), unless the host chose a pause in the table settings, which replaces both. At a table of robots only: `ROBOT_PAUSE_ROBOTS_ONLY_MS` (default 150). Each is milliseconds from 0 to 30000; anything else keeps the default. |
 | `ROBOT_BRAIN`, `HINT_BRAIN` | no | Set to `heuristic` to make robots, or hints, use the written strategy instead of the trained network (robots mark piles either way). The models are `packages/engine/models/robot.json` and `hint.json`, found by walking up from the server; `ROBOT_MODEL_PATH` and `HINT_MODEL_PATH` override the location. A missing or unreadable model is logged at start (`robots.brain`, `hints.brain`) and the written strategy is used. |
 | `TRUSTED_PROXY_HOPS` | no | Overrides the `DEPLOY_TARGET` default. Number of reverse proxies in front of the server, used to find the real client IP in `X-Forwarded-For` for per-IP limits. Too low makes users share one limit. If the real chain is shorter than the number set (the direct platform address, or a request that skipped a proxy), the connection itself is used, so visitors share one limit and cannot choose their own address. The address is not logged; to check a setting, temporarily add `clientIp` back to the `socket.connected` log line in `apps/server/src/index.ts`, connect once, and compare. |
-| `PORT` | no | Set by the platform. The image defaults to `8080`. |
-| `DATABASE_URL` | no | Postgres connection string (Railway: `${{Postgres.DATABASE_URL}}`, the private-network URL). With the four variables below it turns on optional Google login. The server applies its schema migrations at startup. Leave unset on Skiff: guest play only. |
+| `PORT` | no | Set by the platform. The image defaults to `8080`; without the image (local dev) the server uses `3001`. |
+| `DATABASE_URL` | no | Postgres connection string (Railway: `${{Postgres.DATABASE_URL}}`, the private-network URL). With the four variables below it turns on optional Google login and saving of games in progress (`live_games`), which needs login configured too. The server applies its schema migrations at startup, and retries the connection if the database is not answering. Leave unset on Skiff: guest play only, and a restart clears games. |
 | `PUBLIC_BASE_URL` | with login | The one address login works on, an origin with no path or trailing slash, e.g. `https://upndown.cloud`. `http` is accepted only for localhost. |
 | `AUTH_STATE_SECRET` | with login | 32+ random characters, e.g. `openssl rand -base64 32`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | with login | From the Google Cloud OAuth client. Treat the secret like a password. |
@@ -28,7 +28,7 @@ The image already sets `NODE_ENV=production` and `CLIENT_DIST_DIR`. Health check
 
 ## 2. Railway
 
-1. Create one service from the repo. Railway detects the root `Dockerfile` and uses it, so no build or start command is needed. Do not set custom ones.
+1. Create one service from the repo (this project's service deploys automatically on every push to GitHub `main`). Railway detects the root `Dockerfile` and uses it, so no build or start command is needed. Do not set custom ones.
 2. Generate a public domain.
 3. Set `DEPLOY_TARGET=railway` and `ALLOWED_ORIGINS=https://<that-domain>`.
 4. Set the health check path to `/health`.

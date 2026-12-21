@@ -70,6 +70,23 @@ describe('useAccountSync', () => {
     expect(puts()).toHaveLength(1);
   });
 
+  it('takes the account\'s pile patterns choice, and sends this device\'s when the account has none', async () => {
+    function usePatterns(auth: AuthState) {
+      const [pilePatterns, setPilePatterns] = useState(true);
+      useAccountSync(auth, { playerName: 'Abraham Lincoln', setPlayerName: () => undefined, solitaire: localSolitaire, setSolitaire: () => undefined, multiplayer: localMultiplayer, setMultiplayer: () => undefined, enableSounds: true, setEnableSounds: () => undefined, showArrows: true, setShowArrows: () => undefined, autoMarks: [], setAutoMarks: () => undefined, pilePatterns, setPilePatterns });
+      return pilePatterns;
+    }
+    const account = { playerName: 'Abraham Lincoln', solitaire: localSolitaire, multiplayer: localMultiplayer, enableSounds: true, showArrows: true, autoMarks: [] as ReactionType[] };
+    const off = renderHook(() => usePatterns(makeAuth({ settings: { ...account, pilePatterns: false } })));
+    await settle(3000);
+    expect(off.result.current).toBe(false);
+    expect(puts()).toHaveLength(0);
+    off.unmount();
+    renderHook(() => usePatterns(makeAuth({ settings: account })));
+    await settle(3000);
+    expect(lastBody()).toMatchObject({ pilePatterns: true });
+  });
+
   it('sends the badges the player has been shown with the rest of the document, and sends none when there are none', async () => {
     renderHook(() => useHarness(makeAuth(), 'Abraham Lincoln', { duet: 1 }));
     await settle(3000);

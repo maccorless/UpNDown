@@ -14,20 +14,14 @@ describe('saved seat', () => {
   });
 
   // A signed-in table is kept for a week of inactivity on the server, so a signed-in player's seat must still be offered on day three.
-  it('keeps a signed-in seat for a week, and a guest seat only two hours', () => {
+  it('keeps a seat for a week, guest or signed in, since the server keeps an empty game that long', () => {
     const day = 24 * 60 * 60 * 1000;
     writeSavedSeat({ ...seat, signedIn: true }, 0);
     expect(readSavedSeat('key-1', 3 * day)).toMatchObject({ signedIn: true });
     expect(readSavedSeat('key-1', 7 * day + 1)).toBeNull();
     writeSavedSeat(seat, 0);
-    expect(readSavedSeat('key-1', 3 * day)).toBeNull();
-  });
-
-  it('forgets a seat older than two hours, since the server drops an empty game long before that', () => {
-    writeSavedSeat(seat, 0);
-    expect(readSavedSeat('key-1', 2 * 60 * 60 * 1000 + 1)).toBeNull();
-    writeSavedSeat(seat, 0);
-    expect(readSavedSeat('key-1', 2 * 60 * 60 * 1000)).not.toBeNull();
+    expect(readSavedSeat('key-1', 7 * day)).not.toBeNull();
+    expect(readSavedSeat('key-1', 7 * day + 1)).toBeNull();
   });
 
   it('ignores a record from the future (a wrong clock must not keep a dead seat alive)', () => {
