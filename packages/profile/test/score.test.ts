@@ -44,3 +44,17 @@ describe('the guided first game', () => {
     expect(badges.filter((b) => b.tier > 0).map((b) => b.id)).toEqual(['graduate']);
   });
 });
+
+describe('the time-zone cache', () => {
+  it('does not grow with new spellings of a zone name', async () => {
+    const { cachedTimeZoneCount, isValidTimeZone } = await import('../src/time.js');
+    expect(isValidTimeZone('America/Argentina/ComodRivadavia')).toBe(true);
+    const before = cachedTimeZoneCount();
+    const name = 'america/argentina/comodrivadavia';
+    for (let i = 0; i < 200; i += 1) {
+      const variant = [...name].map((ch, j) => ((i >> (j % 8)) & 1 ? ch.toUpperCase() : ch)).join('');
+      expect(isValidTimeZone(variant)).toBe(true);
+    }
+    expect(cachedTimeZoneCount()).toBe(before);
+  });
+});

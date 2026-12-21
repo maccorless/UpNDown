@@ -53,9 +53,13 @@ export function dailyShareBeaten(spread: readonly number[], score: number): numb
   return Math.min(1, (below + same) / total);
 }
 
+// A day's game is sent as its card plays, in order ([card id, pile id]); the server replays them on the day's deck and works
+// out the score itself, so a score cannot be made up. (In solitaire, ending a turn changes nothing, so plays are all there is.)
+export const DAILY_MAX_PLAYS = 120;
+export const dailyPlaySchema = z.tuple([z.string().regex(/^(c-\d{1,3}|w-\d)$/), z.number().int().min(0).max(3)]);
 export const dailyResultPayloadSchema = z.object({
   date: z.string().regex(DATE).refine((date) => dailyDayNumber(date) !== null, 'not a date'),
-  score: z.number().int().min(0).max(100)
+  plays: z.array(dailyPlaySchema).max(DAILY_MAX_PLAYS)
 }).strict();
 export type DailyResultPayload = z.infer<typeof dailyResultPayloadSchema>;
 

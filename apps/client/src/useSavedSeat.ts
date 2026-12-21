@@ -1,7 +1,7 @@
 import type { GameState } from '@upndown/shared-types';
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { holdClaim, useUnclaimed } from './claims.js';
-import { SAVED_SEAT_PREFIX, clearSavedSeat, listSavedSeats, writeSavedSeat, type SavedSeat } from './saved-seat.js';
+import { SAVED_SEAT_PREFIX, clearSavedSeat, listSavedSeats, seatBelongsTo, writeSavedSeat, type SavedSeat } from './saved-seat.js';
 import { newRunId } from './solitaire-result.js';
 
 export interface SeatOffer {
@@ -14,7 +14,8 @@ const offers = (): SeatOffer[] => listSavedSeats().map((seat) => ({ seatKey: sea
 
 // Keeps this tab's multiplayer seat saved while a game is being played (and claimed, so other tabs are not offered it),
 // forgets it when the game ends or the seat is lost, and lists the seats saved here that no other tab has open.
-export function useSavedSeat(state: GameState | null, playerId: string | null, tokenRef: MutableRefObject<string | null>, landing: boolean, signedIn = false, checkLive: (seat: SavedSeat) => Promise<boolean> = async () => true): {
+// ownerId is the signed-in account (null for a guest): only that account's seats are saved under it and offered.
+export function useSavedSeat(state: GameState | null, playerId: string | null, tokenRef: MutableRefObject<string | null>, landing: boolean, ownerId: string | null = null, checkLive: (seat: SavedSeat) => Promise<boolean> = async () => true): {
   seatKey: string | null;
   adopt: (seatKey: string) => void;
   forget: () => void;
@@ -34,9 +35,9 @@ export function useSavedSeat(state: GameState | null, playerId: string | null, t
     if (playerId && tokenRef.current && state.players.some((p) => p.id === playerId)) {
       const key = seatKey ?? newRunId();
       if (!seatKey) setSeatKey(key);
-      writeSavedSeat({ seatKey: key, gameId: state.gameId, playerId, rejoinToken: tokenRef.current, signedIn });
+      writeSavedSeat({ seatKey: key, gameId: state.gameId, playerId, rejoinToken: tokenRef.current, ownerId });
     }
-  }, [state, playerId, seatKey, tokenRef, signedIn]);
+  }, [state, playerId, seatKey, tokenRef, ownerId]);
 
   useEffect(() => (seatKey ? holdClaim(`seat:${seatKey}`) : undefined), [seatKey]);
 
@@ -54,10 +55,10 @@ export function useSavedSeat(state: GameState | null, playerId: string | null, t
     const saved = listSavedSeats();
     void Promise.all(available.map(async (offer) => {
       const seat = saved.find((s) => s.seatKey === offer.seatKey);
-      return seat && (await checkRef.current(seat)) ? offer : null;
+      return seat && seatBelongsTo(seat, ownerId) && (await checkRef.current(seat)) ? offer : null;
     })).then((results) => { if (current) setLive(results.filter((offer): offer is SeatOffer => offer !== null)); });
     return () => { current = false; };
-  }, [available]);
+  }, [available, ownerId]);
 
   return { seatKey, adopt: setSeatKey, forget, offers: live, refreshOffers };
 }

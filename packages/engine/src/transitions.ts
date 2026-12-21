@@ -10,7 +10,7 @@ import type {
   ReactionType
 } from '@upndown/shared-types';
 import { cheatLimitOf, isNasName, PLAYER_COLORS, undoLimitOf } from '@upndown/shared-types';
-import { createFoundationPiles } from './init.js';
+import { createFoundationPiles, secureRandom } from './init.js';
 import { EngineError } from './errors.js';
 import { hasNormalPlay, isValidPlay, landedCard, requiredCardsForTurn } from './rules.js';
 
@@ -355,6 +355,7 @@ export function playCard(state: GameState, playerId: string, cardId: string, pil
   pile.topCard = landed;
   nextState.cardsPlayedThisTurn += 1;
   nextState.turnPlays = [...(state.turnPlays ?? []), landed];
+  if (state.playLog) nextState.playLog = [...state.playLog, [cardId, pileId]];
   nextState.consecutiveSkips = 0;
 
   // Merged with the defaults so a game saved before a counter existed reads it as zero, not as undefined.
@@ -642,7 +643,7 @@ export function skipTurn(state: GameState, playerId: string): GameState {
 
 // Trade a card from your hand for the next card of the draw pile; the card you hand over goes back into the pile at a
 // random place. Only the active player may trade. `random` is injectable so a game can be reproduced.
-export function tradeCard(state: GameState, playerId: string, cardId: string, random: () => number = Math.random): GameState {
+export function tradeCard(state: GameState, playerId: string, cardId: string, random: () => number = secureRandom): GameState {
   if (state.gamePhase !== 'playing') {
     throw new EngineError('GAME_NOT_PLAYING', 'Cannot trade when game is not in playing phase');
   }

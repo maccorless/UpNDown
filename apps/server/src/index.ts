@@ -135,6 +135,9 @@ const eventRateLimits: Record<
 };
 
 // Per client IP, on top of the per-socket limits: reconnecting resets a socket's bucket, so these stop id guessing.
+// The server-wide limit for each per-address limit is this many times it (see passesIpRateLimit).
+export const SERVER_WIDE_FACTOR = 10;
+const SERVER_WIDE_KEY = 'ip:*server*';
 const ipRateLimits: Partial<Record<keyof typeof eventRateLimits, RateLimitRule>> = {
   'game:lookup': { limit: 60, windowMs: 10_000 },
   'game:join':   { limit: 30, windowMs: 10_000 },
@@ -266,6 +269,12 @@ export function createRealtimeServer(
   }
 
   const httpServer = createServer(app);
+  // Node stops listening for errors on a socket once it hands it to 'upgrade'. A client that resets the connection
+  // before engine.io picks the socket up (or one that asks to upgrade on another path) must not leave an error with no
+  // listener, which would reach the uncaught-exception handler and stop the server. Registered before Socket.IO's own.
+  httpServer.on('upgrade', (_req, socket) => {
+    socket.on('error', () => socket.destroy());
+  });
   const io = new SocketIOServer(httpServer, {
     cors: {
       origin: corsOriginHandler
@@ -445,9 +454,14 @@ export function createRealtimeServer(
     socketBuckets.set(eventName, bucket);
     return true;
   };
+  // Per client address, and then for the whole server at SERVER_WIDE_FACTOR times that. The address comes from
+  // X-Forwarded-For, which a client can pad when TRUSTED_PROXY_HOPS is more than the real proxies; the server-wide limit
+  // holds however the address is spoofed, so fresh addresses cannot add capacity without end.
   const passesIpRateLimit = (socket: Socket, eventName: keyof typeof eventRateLimits): boolean => {
     const rule = ipRateLimits[eventName];
-    return rule ? passesRateLimit(`ip:${clientIpOf(socket)}`, eventName, rule) : true;
+    if (!rule) return true;
+    return passesRateLimit(`ip:${clientIpOf(socket)}`, eventName, rule)
+      && passesRateLimit(SERVER_WIDE_KEY, eventName, { limit: rule.limit * SERVER_WIDE_FACTOR, windowMs: rule.windowMs });
   };
   const cleanupTimer = setInterval(() => {
     const nowMs = Date.now();

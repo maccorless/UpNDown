@@ -219,7 +219,7 @@ export class GameManager {
   }
 
   setReaction(gameId: string, playerId: string, pileId: number, reactionType: ReactionType | null): void {
-    const room = this.requireRoom(gameId);
+    const room = this.requireRoom(gameId, playerId);
     if (!room.gameState.players.some((p) => p.id === playerId)) {
       throw new Error('Player not in game');
     }
@@ -622,7 +622,7 @@ export class GameManager {
   }
 
   startGame(playerId: string, gameId: string): GameState {
-    const room = this.requireRoom(gameId);
+    const room = this.requireRoom(gameId, playerId);
     const { gameState } = room;
 
     if (gameState.gamePhase !== 'lobby') {
@@ -670,7 +670,7 @@ export class GameManager {
   }
 
   playCard(playerId: string, payload: PlayCardPayload): GameState {
-    const room = this.requireRoom(payload.gameId);
+    const room = this.requireRoom(payload.gameId, playerId);
     const previous = room.gameState;
     const nextState = playCard(previous, playerId, payload.cardId, payload.pileId, this.handMarkersOn(room, payload.pileId));
     if (undoLimitOf(previous.settings, false) !== 'off') {
@@ -686,7 +686,7 @@ export class GameManager {
   }
 
   undoLastPlay(playerId: string, gameId: string): GameState {
-    const room = this.requireRoom(gameId);
+    const room = this.requireRoom(gameId, playerId);
     const refusal = undoRefusal(room.gameState, playerId);
     if (refusal) {
       throw new Error(refusal);
@@ -712,7 +712,7 @@ export class GameManager {
   // A hint for the player asking, worked out from what that player can see (never the draw pile, other hands or the played-card record), and counted
   // as a use. Only on their own turn. Nothing about it changes the game or is shown to anyone else. With a network the hint comes with reasons.
   hintAdvice(playerId: string, payload: SkipPayload): { action: Action; headline?: string; reasons?: string[] } {
-    const room = this.requireRoom(payload.gameId);
+    const room = this.requireRoom(payload.gameId, playerId);
     const { gameState } = room;
     const current = gameState.players[gameState.currentPlayerIndex];
     if (gameState.gamePhase !== 'playing' || current?.id !== playerId) {
@@ -738,7 +738,7 @@ export class GameManager {
 
   // Skip and trade change the game for good: each clears the undo history, so undo can never take one back or refund it.
   skip(playerId: string, payload: SkipPayload): GameState {
-    const room = this.requireRoom(payload.gameId);
+    const room = this.requireRoom(payload.gameId, playerId);
     const previous = room.gameState;
     const nextState = skipTurn(previous, playerId);
     room.gameState = nextState;
@@ -751,7 +751,7 @@ export class GameManager {
   // Auto-mark (a player setting): the server marks the piles for this person at the levels they chose, by the robots' rule, while they are off turn.
   // Choosing no level takes all their marks down; choosing fewer takes down the ones at the levels left out (syncRobotReactions does that).
   setAutoMark(playerId: string, gameId: string, levels: readonly ReactionType[]): GameState {
-    const room = this.requireRoom(gameId);
+    const room = this.requireRoom(gameId, playerId);
     if (room.gameState.gamePhase !== 'playing') throw new Error('Auto-mark can be changed while a game is being played');
     room.gameState = setAutoMarks(room.gameState, playerId, levels);
     room.updatedAtMs = Date.now();
@@ -764,7 +764,7 @@ export class GameManager {
   }
 
   trade(playerId: string, payload: TradePayload): GameState {
-    const room = this.requireRoom(payload.gameId);
+    const room = this.requireRoom(payload.gameId, playerId);
     const previous = room.gameState;
     const nextState = tradeCard(previous, playerId, payload.cardId);
     room.gameState = nextState;
@@ -775,7 +775,7 @@ export class GameManager {
   }
 
   endTurn(playerId: string, gameId: string): GameState {
-    const room = this.requireRoom(gameId);
+    const room = this.requireRoom(gameId, playerId);
     const previous = room.gameState;
     const nextState = endTurn(previous, playerId);
     room.gameState = nextState;
@@ -786,7 +786,7 @@ export class GameManager {
   }
 
   endGame(playerId: string, gameId: string): GameState {
-    const room = this.requireRoom(gameId);
+    const room = this.requireRoom(gameId, playerId);
     const { gameState } = room;
 
     if (gameState.hostId !== playerId) {
@@ -834,7 +834,7 @@ export class GameManager {
 
   // Play Again after a game has ended: any player still at the table resets the table and deals the next round at once.
   playAgain(playerId: string, gameId: string): GameState {
-    const room = this.requireRoom(gameId);
+    const room = this.requireRoom(gameId, playerId);
     const { gameState } = room;
     if (!gameState.players.some((p) => p.id === playerId)) {
       throw new Error('Only a player at this table can play again');
@@ -847,7 +847,7 @@ export class GameManager {
   }
 
   updateSettings(playerId: string, payload: UpdateSettingsPayload): GameState {
-    const room = this.requireRoom(payload.gameId);
+    const room = this.requireRoom(payload.gameId, playerId);
     const { gameState } = room;
 
     if (gameState.gamePhase !== 'lobby') {
@@ -886,7 +886,7 @@ export class GameManager {
   }
 
   leaveGame(playerId: string, gameId: string): GameState | null {
-    const room = this.requireRoom(gameId);
+    const room = this.requireRoom(gameId, playerId);
     const { gameState } = room;
 
     if (gameState.gamePhase === 'playing') {
@@ -929,7 +929,7 @@ export class GameManager {
   // back). Anyone else may kick only the host, only once the host has been gone that long, and only if they are the next
   // available player; the kicker then becomes host. Kicking during a game counts as a quit for the kicked player.
   kickPlayer(requesterId: string, payload: KickPlayerPayload, nowMs: number = Date.now()): GameState {
-    const room = this.requireRoom(payload.gameId);
+    const room = this.requireRoom(payload.gameId, requesterId);
     const { gameState } = room;
     const kickMs = this.hooks.kickMs ?? DEFAULT_KICK_MS;
     const goneFor = (id: string): number | null => {
@@ -1058,7 +1058,7 @@ export class GameManager {
   // host lets them in or not. The invitation is single use and expires; a request names no seat and takes nothing until the
   // host says yes, and the answer re-checks everything, since the game moved on while the host decided.
   createInvite(hostId: string, gameId: string, nowMs: number = Date.now()): { token: string; expiresAtMs: number } {
-    const room = this.requireRoom(gameId);
+    const room = this.requireRoom(gameId, hostId);
     if (room.gameState.gamePhase !== 'playing') {
       throw new Error('Invitations are for a game that is being played');
     }
@@ -1133,7 +1133,7 @@ export class GameManager {
   // the bottom of the draw pile, and refuses if that would end the game. A refusal leaves the game as it was and the
   // invitation still usable.
   resolveJoin(hostId: string, payload: { gameId: string; requestId: string; approve: boolean }, nowMs: number = Date.now()): { request: PendingJoin; state?: GameState; playerId?: string } {
-    const room = this.requireRoom(payload.gameId);
+    const room = this.requireRoom(payload.gameId, hostId);
     const request = room.pendingJoins.get(payload.requestId);
     if (!request) {
       throw new Error('That request is no longer waiting');
@@ -1190,7 +1190,7 @@ export class GameManager {
   // Robots. The host fills seats with them in the lobby; they count toward the player limits like anyone, and at least one
   // person must stay. They play through the same methods as people, so every rule check is shared.
   addRobot(hostId: string, gameId: string): GameState {
-    const room = this.requireRoom(gameId);
+    const room = this.requireRoom(gameId, hostId);
     const { gameState } = room;
     if (gameState.gamePhase !== 'lobby') {
       throw new Error('Robots can only be added in the lobby');
@@ -1220,7 +1220,7 @@ export class GameManager {
   }
 
   removeRobot(hostId: string, payload: RemoveRobotPayload): GameState {
-    const room = this.requireRoom(payload.gameId);
+    const room = this.requireRoom(payload.gameId, hostId);
     const { gameState } = room;
     if (gameState.gamePhase !== 'lobby') {
       throw new Error('Robots can only be removed in the lobby');
@@ -1517,7 +1517,7 @@ export class GameManager {
   // Answers only the asker. Counts the use (and refuses it under "once" a second time); the others are told a lookup
   // happened, never what it found.
   lookupCardStatus(gameId: string, playerId: string, cardValue: number, kind: 'lookup' | 'nas' = 'lookup'): { status: CardLookupStatus; playerName: string; holderName?: string } {
-    const room = this.requireRoom(gameId);
+    const room = this.requireRoom(gameId, playerId);
     const { gameState } = room;
 
     if (gameState.gamePhase !== 'playing') {
@@ -1552,16 +1552,18 @@ export class GameManager {
   // The full Monty: where every card from 1 to 100 is, for the one asking. Counted as a use, like the other checks. Nobody else
   // is told what it showed, though the others are told a cheat was used.
   fullMonty(gameId: string, playerId: string): MontyCell[] {
-    const room = this.requireRoom(gameId);
+    const room = this.requireRoom(gameId, playerId);
     room.gameState = recordCheatUse(room.gameState, playerId, 'monty');
     room.updatedAtMs = Date.now();
     return fullMontyCells(room.gameState, playerId);
   }
 
-  private requireRoom(gameId: string): GameRoom {
+  // With callerId (the player asking), a game they are not seated in looks the same as one that does not exist, so no
+  // refusal (a phase, a host check) tells a guesser that a game id is real.
+  private requireRoom(gameId: string, callerId?: string): GameRoom {
     const room = this.rooms.get(gameId);
-    if (!room) {
-      throw new Error('Game not found');
+    if (!room || (callerId !== undefined && !room.gameState.players.some((p) => p.id === callerId))) {
+      throw new Error(GAME_UNAVAILABLE_MESSAGE);
     }
     return room;
   }

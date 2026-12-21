@@ -256,7 +256,8 @@ export const gameStateSchema = z.object({
   isSolitaire: z.boolean(),
   consecutiveSkips: z.number().int().min(0).max(100).optional(),
   lastTurnPlays: z.record(z.string().max(100), z.array(cardSchema).max(100)).optional(),
-  turnPlays: z.array(cardSchema).max(100).optional()
+  turnPlays: z.array(cardSchema).max(100).optional(),
+  playLog: z.array(z.tuple([z.string().regex(/^(c-\d{1,3}|w-\d)$/), z.number().int().min(0).max(7)])).max(400).optional()
 });
 
 // What a browser reports when a signed-in player finishes a solitaire game. The server cannot watch a solitaire game,

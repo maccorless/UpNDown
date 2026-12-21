@@ -1,5 +1,5 @@
-import { buildDeck, createStartedGameState, dailyDeck, seededRandom, shuffle, shuffleWith } from '@upndown/engine';
-import { dailyDealSettings, normalSolitaireSettings, type Card, type GameSettings, type GameState } from '@upndown/shared-types';
+import { buildDeck, createStartedGameState, newDailyState, seededRandom, shuffle, shuffleWith } from '@upndown/engine';
+import { normalSolitaireSettings, type Card, type GameSettings, type GameState } from '@upndown/shared-types';
 
 export const SOLO_PLAYER_ID = 'solo-player';
 
@@ -17,8 +17,8 @@ function dealSolitaire(settings: GameSettings, deck: Card[]): GameState {
 // A new solitaire game at the player's settings, freshly shuffled.
 export const newSolitaireGame = (settings: GameSettings): GameState => dealSolitaire(settings, shuffle(buildDeck(settings)));
 
-// The day's Daily Deal: the same deck and settings for everyone (see dailyDeck).
-export const newDailyGame = (date: string): GameState => dealSolitaire(dailyDealSettings, dailyDeck(date));
+// The day's Daily Deal: the same deck and settings for everyone (see dailyDeck). It keeps its play log, which is what is sent.
+export const newDailyGame = (date: string): GameState => newDailyState(date);
 
 // The guided first game: a short deck (2 to 41), a hand of 6, and one fixed shuffle. Seed 8 was picked because its first hand
 // holds a backward 10 (11 and 21) and the written strategy wins it, so following the coach always wins.

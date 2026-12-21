@@ -6,6 +6,10 @@
 // If the chain is shorter than that (a host with fewer proxies than we expect, such as the direct platform address, or a
 // request that skipped a proxy), nothing on the left can be trusted: it is whatever the client typed. Then the answer is
 // the connection itself. That shares one bucket among everyone behind it, which is the safe way to be wrong.
+//
+// A client can still pad its header to the length we expect, so when TRUSTED_PROXY_HOPS is more than the real number of
+// proxies, the entry picked can be one the client wrote. Set it to the measured number (DEPLOYMENT.md). Every per-address
+// limit also has a server-wide limit, which holds however the address is spoofed.
 export function resolveClientIp(forwardedFor: string | string[] | undefined, peer: string, trustedProxyHops: number): string {
   const forwarded = (Array.isArray(forwardedFor) ? forwardedFor.join(',') : forwardedFor ?? '')
     .split(',')

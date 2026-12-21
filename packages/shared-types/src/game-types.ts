@@ -148,6 +148,9 @@ export interface GameState {
   // played so far on the turn in progress. Public, so every player sees them. Absent in games saved before this existed.
   lastTurnPlays?: Record<string, Card[]> | undefined;
   turnPlays?: Card[] | undefined;
+  // Every card play of the game, in order, as [card id, pile id]: kept only by a game started with it (the Daily Deal), so
+  // the server can replay the game and work out the score itself.
+  playLog?: [string, number][] | undefined;
   reconnection?: ReconnectionView;
 }
 

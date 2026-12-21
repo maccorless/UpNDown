@@ -11,10 +11,20 @@ export function buildDeck(settings: GameSettings): Card[] {
   return deck;
 }
 
-export function shuffle<T>(input: T[]): T[] {
+// A random number in [0, 1) from the platform's cryptographic source (Web Crypto, in browsers and in Node 20+). Deals and
+// trades use it: Math.random's generator can be worked out from enough of its outputs, which would tell a player the hidden
+// order of the draw pile.
+export function secureRandom(): number {
+  const words = new Uint32Array(2);
+  globalThis.crypto.getRandomValues(words);
+  // 53 random bits, as Math.random gives.
+  return ((words[0]! >>> 5) * 67_108_864 + (words[1]! >>> 6)) / 9_007_199_254_740_992;
+}
+
+export function shuffle<T>(input: T[], random: () => number = secureRandom): T[] {
   const out = [...input];
   for (let i = out.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     const tmp = out[i];
     out[i] = out[j] as T;
     out[j] = tmp as T;

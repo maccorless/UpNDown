@@ -47,7 +47,7 @@ describe('Play Again after a game has ended', () => {
   it('is not open to someone who is not at the table', () => {
     const l = table();
     playToTheLoss(l);
-    expect(() => l.manager.playAgain('outsider', l.gameId)).toThrow('Only a player at this table can play again');
+    expect(() => l.manager.playAgain('outsider', l.gameId)).toThrow('This game is not available');
   });
 });
 

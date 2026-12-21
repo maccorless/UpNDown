@@ -23,12 +23,13 @@ interface Options {
 
 const cardsLeftOf = (state: GameState): number => state.drawPile.length + state.players.reduce((sum, p) => sum + p.hand.length, 0);
 
-async function sendScore(date: string, score: number): Promise<boolean> {
+// Sends the day's plays; the server replays them and works out the score.
+async function sendPlays(date: string, plays: [string, number][]): Promise<boolean> {
   try {
     const response = await fetch('/api/me/daily', {
-      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, score })
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, plays })
     });
-    // 400 means the day is too old to take: keep it from being sent again.
+    // 400 means the day is too old to take (or the plays were refused): keep it from being sent again.
     return response.ok || response.status === 400;
   } catch {
     return false;
@@ -52,10 +53,10 @@ export function useDailyDeal({ signedIn, state, runId, nowMs = Date.now }: Optio
   const [spread, setSpread] = useState<number[] | null>(null);
   const today = dailyDateOf(nowMs());
 
-  const save = useCallback((date: string, score: number) => {
+  const save = useCallback((date: string, score: number, plays: [string, number][] | undefined) => {
     setRecord((now) => {
       if (now[date]) return now;
-      const next = { ...now, [date]: { score } };
+      const next = { ...now, [date]: { score, ...(plays ? { plays } : {}) } };
       writeDaily(next, nowMs());
       return next;
     });
@@ -67,25 +68,26 @@ export function useDailyDeal({ signedIn, state, runId, nowMs = Date.now }: Optio
   useEffect(() => {
     if (!playingDate || !state || (phase !== 'won' && phase !== 'lost')) return;
     const score = gameScore({ outcome: phase, cardsTotal: deckSizeOf(state.settings), cardsLeft: cardsLeftOf(state) });
-    if (score !== null) save(playingDate, score);
+    if (score !== null) save(playingDate, score, state.playLog);
   }, [playingDate, phase, state, save]);
 
   // Leaving the day's game before the end counts as finishing it, with the cards still left.
   const finishLeft = useCallback(() => {
     if (!playingDate || !state || state.gamePhase !== 'playing') return;
     const score = gameScore({ outcome: 'lost', cardsTotal: deckSizeOf(state.settings), cardsLeft: cardsLeftOf(state) });
-    if (score !== null) save(playingDate, score);
+    if (score !== null) save(playingDate, score, state.playLog);
   }, [playingDate, state, save]);
 
   // Signed in, scores not yet sent go to the server (today's and yesterday's: older days are not taken).
   useEffect(() => {
     if (!signedIn) return;
-    const unsent = Object.entries(record).filter(([date, entry]) => !entry.sent && date >= dailyDateOf(nowMs() - 86_400_000));
+    // A day saved before plays were kept cannot be checked, so it stays on this device only.
+    const unsent = Object.entries(record).filter(([date, entry]) => !entry.sent && entry.plays && date >= dailyDateOf(nowMs() - 86_400_000));
     if (unsent.length === 0) return;
     let cancelled = false;
     void (async () => {
       for (const [date, entry] of unsent) {
-        if (!(await sendScore(date, entry.score)) || cancelled) continue;
+        if (!(await sendPlays(date, entry.plays!)) || cancelled) continue;
         setRecord((now) => {
           const next = { ...now, [date]: { ...now[date]!, sent: true } };
           writeDaily(next, nowMs());

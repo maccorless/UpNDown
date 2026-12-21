@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
-import { badgesBeforeLatest, computeStats, evaluateAchievements, isValidTimeZone } from '@upndown/profile';
-import { accountNameSchema, dailyDateOf, dailyDayNumber, dailyResultPayloadSchema, randomPresidentName, resultRowSchema, solitaireResultPayloadSchema, storedSettingsSchema, type ResultRow } from '@upndown/shared-types';
+import { replayDaily } from '@upndown/engine';
+import { badgesBeforeLatest, computeStats, evaluateAchievements, gameScore, isValidTimeZone } from '@upndown/profile';
+import { accountNameSchema, dailyDateOf, dailyDayNumber, dailyResultPayloadSchema, deckSizeOf, randomPresidentName, resultRowSchema, solitaireResultPayloadSchema, storedSettingsSchema, type ResultRow } from '@upndown/shared-types';
 import { z } from 'zod';
 import { buildSolitaireRow } from '../profile/result-rows.js';
 import { toResultRow, toStoredRow } from '../profile/rows.js';
@@ -353,8 +354,20 @@ export function createAuthRouter(options: AuthRouterOptions): {
       res.status(400).json({ error: 'invalid result' });
       return;
     }
+    // The score is worked out here from the plays, replayed on the day's deck: a play that is not legal refuses the result.
+    // A game that is still going was left before the end, which counts as lost with the cards still left.
+    const played = replayDaily(body.data.date, body.data.plays);
+    const score = played && gameScore({
+      outcome: played.gamePhase === 'won' ? 'won' : 'lost',
+      cardsTotal: deckSizeOf(played.settings),
+      cardsLeft: played.drawPile.length + played.players.reduce((sum, p) => sum + p.hand.length, 0)
+    });
+    if (score === null) {
+      res.status(400).json({ error: 'invalid result' });
+      return;
+    }
     refreshSessionCookie(req, res, session, current.settings);
-    const outcome = await current.store.recordDaily(session.userId, body.data.date, body.data.score);
+    const outcome = await current.store.recordDaily(session.userId, body.data.date, score);
     if (outcome === 'user_missing') {
       res.status(401).json({});
       return;

@@ -1,5 +1,6 @@
 import { storedSettingsSchema, type StoredSettings } from '@upndown/shared-types';
 import { useCallback, useEffect, useState } from 'react';
+import { clearSignedInSeats } from '../saved-seat.js';
 
 export type LoginMessage = 'cancelled' | 'failed';
 
@@ -83,6 +84,8 @@ export function useAuth(navigate: (url: string) => void = (url) => window.locati
       body: '{}'
     });
     if (response.ok) {
+      // The seats this account saved in this browser go with it, so the next person here is not offered them.
+      clearSignedInSeats();
       setUserId(null);
       setPlayerName(null);
       setNameConfirmed(true);

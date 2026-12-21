@@ -6,6 +6,7 @@ Created: 09-Nov-2026 19:09 CST
 
 | Date | ID | Change |
 |------|----|--------|
+| 2026-12-21 | — | Security (Cloudflare security-audit run): engine.io 6.6.13 and ws 8.23 (a reset websocket upgrade could stop the server; an upgrade error listener as well); server-wide backstop on per-address rate limits (a padded X-Forwarded-For chose the address); time-zone cache bounded; saved seats tied to their account and cleared at sign-out; Daily Deal scores worked out on the server from replayed plays; one refusal for games a caller is not seated in; deals and trades shuffled with crypto random; filelock 4.7 in the training tools |
 | 2026-12-21 | — | Feat: guided first game, offered once on the landing screen: a short fixed deal with a coach that explains each step and suggests the next move. Counts for nothing but the new Graduate badge |
 | 2026-12-21 | — | Feat: Daily Deal, one solitaire deal a day, the same for everyone: Normal settings, no undo or cheats, one try. Shows the score, days in a row, the share of signed-in players beaten (no names), and Copy result |
 | 2026-12-21 | — | Feat: every finished game scores 0 to 100 (a win is 100; a loss on a curve where the last cards count most), on the end screens and in the profile (best, average of the last 10, last 20) |

@@ -290,7 +290,7 @@ export function App(): JSX.Element {
       return false;
     }
   };
-  const savedSeat = useSavedSeat(multiplayerState, playerId, rejoinTokenRef, mode === null, auth.status === 'signedIn', checkSeatLive);
+  const savedSeat = useSavedSeat(multiplayerState, playerId, rejoinTokenRef, mode === null, auth.status === 'signedIn' ? auth.userId : null, checkSeatLive);
   const forgetSeatRef = useRef(savedSeat.forget);
   forgetSeatRef.current = savedSeat.forget;
   const adoptSeat = (data: { gameState: GameState; playerId: string; rejoinToken: string }): void => {

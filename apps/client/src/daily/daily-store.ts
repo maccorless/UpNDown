@@ -1,11 +1,12 @@
-import { dailyDateOf, dailyDayNumber } from '@upndown/shared-types';
+import { dailyDateOf, dailyDayNumber, dailyResultPayloadSchema } from '@upndown/shared-types';
 
 // The Daily Deal scores this browser has played, by UTC date. A day is played once: a score here means the day is done.
-// `sent` is set once the server has the score (signed in only).
+// `sent` is set once the server has the score (signed in only). `plays` are the game's card plays, which is what is sent: the
+// server replays them and works out the score itself.
 export const DAILY_KEY = 'upndown.daily.v1';
 const KEEP_DAYS = 400;
 
-export interface DailyEntry { score: number; sent?: boolean }
+export interface DailyEntry { score: number; sent?: boolean; plays?: [string, number][] }
 export type DailyRecord = Record<string, DailyEntry>;
 
 export function readDaily(): DailyRecord {
@@ -16,7 +17,8 @@ export function readDaily(): DailyRecord {
     for (const [date, entry] of Object.entries(raw as Record<string, unknown>)) {
       const score = (entry as { score?: unknown } | null)?.score;
       if (dailyDayNumber(date) === null || typeof score !== 'number' || !Number.isInteger(score) || score < 0 || score > 100) continue;
-      out[date] = { score, ...((entry as { sent?: unknown }).sent === true ? { sent: true } : {}) };
+      const plays = dailyResultPayloadSchema.shape.plays.safeParse((entry as { plays?: unknown }).plays);
+      out[date] = { score, ...((entry as { sent?: unknown }).sent === true ? { sent: true } : {}), ...(plays.success ? { plays: plays.data } : {}) };
     }
     return out;
   } catch {
