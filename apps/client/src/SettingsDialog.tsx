@@ -1,5 +1,6 @@
-import { cheatLimitOf, deckFitMessage, maxPlayersFor, ROBOT_PAUSE_CHOICES_MS, ROBOT_PAUSE_DEFAULT_MS, withCheatLimits, type CheatKind, type CheatLimit, type GameSettings } from '@upndown/shared-types';
+import { cheatLimitOf, deckFitMessage, maxPlayersFor, ROBOT_PAUSE_CHOICES_MS, ROBOT_PAUSE_DEFAULT_MS, withCheatLimits, type CheatKind, type CheatLimit, type GameSettings, type ReactionType } from '@upndown/shared-types';
 import { useState, type KeyboardEvent } from 'react';
+import { AutoMarkChoices } from './AutoMarkChoices.js';
 import { Modal } from './Modal.js';
 import { APP_VERSION } from './version.js';
 
@@ -159,8 +160,8 @@ interface SettingsDialogProps {
   onToggleSounds: (val: boolean) => void;
   showArrows: boolean;
   onToggleArrows: (val: boolean) => void;
-  autoMark: boolean;
-  onToggleAutoMark: (val: boolean) => void;
+  autoMarks: ReactionType[];
+  onChangeAutoMarks: (levels: ReactionType[]) => void;
 }
 
 export function SettingsDialog(props: SettingsDialogProps): JSX.Element | null {
@@ -182,8 +183,8 @@ function OpenSettingsDialog({
   onToggleSounds,
   showArrows,
   onToggleArrows,
-  autoMark,
-  onToggleAutoMark
+  autoMarks,
+  onChangeAutoMarks
 }: SettingsDialogProps): JSX.Element {
   const isSolitaire = mode === 'solitaire';
   const [tab, setTab] = useState<SettingsTab>('rules');
@@ -451,13 +452,7 @@ function OpenSettingsDialog({
                 <section className="settings-section" aria-labelledby="settings-marking-title">
                   <h3 id="settings-marking-title">Marking piles <span className="settings-tag">tables only</span></h3>
                   <p className="settings-why">At a table, the others mark piles to say which ones they want. Marking yours is optional.</p>
-                  <Switch
-                    id="settings-auto-mark"
-                    label="Auto-mark piles"
-                    hint="While someone else is on turn, the game marks every pile for you as Like, Love or Really love, by the same rule the robots use. Nothing shows on your own turn."
-                    checked={autoMark}
-                    onChange={onToggleAutoMark}
-                  />
+                  <AutoMarkChoices levels={autoMarks} onChange={onChangeAutoMarks} />
                 </section>
               )}
             </div>

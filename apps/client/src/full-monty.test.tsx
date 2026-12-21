@@ -67,7 +67,7 @@ describe('the full Monty among the cheats', () => {
 
 describe('the full Monty row in Settings', () => {
   const dialog = (settings: GameSettings, mode: 'multiplayer' | 'solitaire') => (
-    <SettingsDialog mode={mode} open settings={settings} editable validationError={null} saveError={null} onClose={vi.fn()} onSave={vi.fn()} onChange={vi.fn()} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMark={false} onToggleAutoMark={vi.fn()} />
+    <SettingsDialog mode={mode} open settings={settings} editable validationError={null} saveError={null} onClose={vi.fn()} onSave={vi.fn()} onChange={vi.fn()} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMarks={[]} onChangeAutoMarks={vi.fn()} />
   );
 
   // Unlike the Nas check, it has no name to match, so it is offered in solitaire as well.

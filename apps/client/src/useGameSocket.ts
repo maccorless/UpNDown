@@ -1,6 +1,6 @@
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { Socket } from 'socket.io-client';
-import type { CheatUsedEvent, GameState, JoinResolvedEvent, ReactionState } from '@upndown/shared-types';
+import type { CheatUsedEvent, GameState, JoinResolvedEvent, ReactionNoticeEvent, ReactionState } from '@upndown/shared-types';
 import { cheatNoticeText } from './cheats.js';
 import { INVITE_QUERY_PARAM } from './game-url.js';
 
@@ -146,6 +146,13 @@ export function useGameSocket(options: GameSocketOptions): void {
     socket.on('game:specialPlay', onSpecialPlay);
     socket.on('game:kicked', onKicked);
     socket.on('game:cheatUsed', onCheatUsed);
+    // A person set a really love: the whole table is told, in the same place as a cheat notice.
+    const onReactionNotice = (event: ReactionNoticeEvent): void => {
+      if (cheatNoticeTimerRef.current) clearTimeout(cheatNoticeTimerRef.current);
+      setCheatNotice(`${event.playerName} really loves pile ${event.pileId + 1}`);
+      cheatNoticeTimerRef.current = setTimeout(() => setCheatNotice(null), 3500);
+    };
+    socket.on('game:reactionNotice', onReactionNotice);
     const onJoinRequest = (event: { requestId: string; playerName: string }): void => setJoinRequests((all) => (all.some((r) => r.requestId === event.requestId) ? all : [...all, event]));
     const onJoinRequestCancelled = (event: { requestId: string }): void => setJoinRequests((all) => all.filter((r) => r.requestId !== event.requestId));
     const onJoinResolved = (event: JoinResolvedEvent): void => {
@@ -178,6 +185,7 @@ export function useGameSocket(options: GameSocketOptions): void {
       socket.off('game:specialPlay', onSpecialPlay);
       socket.off('game:kicked', onKicked);
       socket.off('game:cheatUsed', onCheatUsed);
+      socket.off('game:reactionNotice', onReactionNotice);
       socket.off('game:joinRequest', onJoinRequest);
       socket.off('game:joinRequestCancelled', onJoinRequestCancelled);
       socket.off('game:joinResolved', onJoinResolved);

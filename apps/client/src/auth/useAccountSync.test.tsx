@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { defaultMultiplayerSettings, defaultSolitaireSettings, type GameSettings } from '@upndown/shared-types';
+import { defaultMultiplayerSettings, defaultSolitaireSettings, type GameSettings, type ReactionType } from '@upndown/shared-types';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAccountSync } from './useAccountSync.js';
@@ -22,8 +22,10 @@ function useHarness(auth: AuthState, initialName = 'Guest Person', seenBadges: R
   const [solitaire, setSolitaire] = useState(localSolitaire);
   const [multiplayer, setMultiplayer] = useState(localMultiplayer);
   const [enableSounds, setEnableSounds] = useState(true);
-  useAccountSync(auth, { playerName, setPlayerName, solitaire, setSolitaire, multiplayer, setMultiplayer, enableSounds, setEnableSounds, seenBadges });
-  return { playerName, setPlayerName, solitaire, multiplayer, enableSounds, setEnableSounds };
+  const [showArrows, setShowArrows] = useState(true);
+  const [autoMarks, setAutoMarks] = useState<ReactionType[]>([]);
+  useAccountSync(auth, { playerName, setPlayerName, solitaire, setSolitaire, multiplayer, setMultiplayer, enableSounds, setEnableSounds, showArrows, setShowArrows, autoMarks, setAutoMarks, seenBadges });
+  return { playerName, setPlayerName, solitaire, multiplayer, enableSounds, setEnableSounds, showArrows, setShowArrows, autoMarks, setAutoMarks };
 }
 
 const ok = () => new Response('{}', { status: 200 });
@@ -41,7 +43,7 @@ describe('useAccountSync', () => {
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
   it('replaces the local copy with the server settings, and uploads nothing', async () => {
-    const auth = makeAuth({ settings: { playerName: 'Abraham Lincoln', solitaire: serverSolitaire, enableSounds: false } });
+    const auth = makeAuth({ settings: { playerName: 'Abraham Lincoln', solitaire: serverSolitaire, enableSounds: false, showArrows: true, autoMarks: [] } });
     const { result } = renderHook(() => useHarness(auth));
     await settle(3000);
     expect(result.current.solitaire.handSize).toBe(9);
@@ -55,8 +57,17 @@ describe('useAccountSync', () => {
     const { result } = renderHook(() => useHarness(makeAuth()));
     await settle(3000);
     expect(puts()).toHaveLength(1);
-    expect(lastBody()).toEqual({ playerName: 'Abraham Lincoln', solitaire: localSolitaire, multiplayer: localMultiplayer, enableSounds: true });
+    expect(lastBody()).toEqual({ playerName: 'Abraham Lincoln', solitaire: localSolitaire, multiplayer: localMultiplayer, enableSounds: true, showArrows: true, autoMarks: [] });
     expect(result.current.solitaire.handSize).toBe(6);
+  });
+
+  it('takes the account\'s arrows and auto-mark choices over this device\'s, and uploads this device\'s only where the account has none', async () => {
+    const auth = makeAuth({ settings: { playerName: 'Abraham Lincoln', solitaire: localSolitaire, multiplayer: localMultiplayer, enableSounds: true, autoMarks: ['love'] } });
+    const { result } = renderHook(() => useHarness(auth));
+    await settle(3000);
+    expect(result.current.autoMarks).toEqual(['love']);
+    expect(lastBody()).toMatchObject({ autoMarks: ['love'], showArrows: true });
+    expect(puts()).toHaveLength(1);
   });
 
   it('sends the badges the player has been shown with the rest of the document, and sends none when there are none', async () => {
@@ -94,7 +105,7 @@ describe('useAccountSync', () => {
     expect(puts()).toHaveLength(0);
     expect(result.current.playerName).toBe('Guest Person');
 
-    auth = makeAuth({ settings: { playerName: 'Abraham Lincoln', solitaire: serverSolitaire } });
+    auth = makeAuth({ settings: { playerName: 'Abraham Lincoln', solitaire: serverSolitaire, showArrows: true, autoMarks: [] } });
     rerender();
     await settle(3000);
     auth = makeAuth({ status: 'guest', playerName: null, settings: null });
@@ -106,7 +117,7 @@ describe('useAccountSync', () => {
 
   describe('after the account is loaded', () => {
     const signedIn = async () => {
-      const hook = renderHook(() => useHarness(makeAuth({ settings: { playerName: 'Abraham Lincoln', solitaire: serverSolitaire } })));
+      const hook = renderHook(() => useHarness(makeAuth({ settings: { playerName: 'Abraham Lincoln', solitaire: serverSolitaire, showArrows: true, autoMarks: [] } })));
       await settle(3000);
       expect(puts()).toHaveLength(0);
       return hook;

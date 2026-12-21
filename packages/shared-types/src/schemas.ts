@@ -125,9 +125,12 @@ export const removeRobotPayloadSchema = z.object({
   playerId: z.string().min(1).max(100)
 });
 
+// The auto-mark levels a person chose: any of like, love, really love, each at most once.
+export const autoMarkLevelsSchema = z.array(z.enum(['like', 'love', 'really_love'])).max(3).refine((levels) => new Set(levels).size === levels.length, 'levels must be unique');
+
 export const setAutoMarkPayloadSchema = z.object({
   gameId: z.string().length(6).regex(/^[A-Z0-9]{6}$/),
-  enabled: z.boolean()
+  levels: autoMarkLevelsSchema
 });
 
 export const skipPayloadSchema = z.object({
@@ -184,6 +187,9 @@ export const storedSettingsSchema = z.object({
   solitaire: gameSettingsSchema.optional(),
   multiplayer: gameSettingsSchema.optional(),
   enableSounds: z.boolean().optional(),
+  // The player's own settings for the table (not the game rules), kept with the account when they are signed in.
+  showArrows: z.boolean().optional(),
+  autoMarks: autoMarkLevelsSchema.optional(),
   // The highest tier of each badge the player has been shown, by badge id, so a badge is announced once per tier.
   seenBadges: z.record(z.string().max(64), z.number().int().min(1).max(3)).refine((r) => Object.keys(r).length <= 100).optional()
 });
@@ -204,7 +210,7 @@ export const gameStateSchema = z.object({
     hand: z.array(cardSchema).max(200),
     isHost: z.boolean(),
     robot: z.boolean().optional(),
-    autoMark: z.boolean().optional(),
+    autoMarks: autoMarkLevelsSchema.optional(),
     color: z.enum(['red', 'orange', 'green', 'cyan', 'purple', 'pink']).optional()
   })).max(6),
   foundationPiles: z.array(z.object({

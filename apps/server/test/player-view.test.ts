@@ -43,9 +43,9 @@ describe('toPlayerView', () => {
 
   it('keeps a player\'s auto-mark choice private: only they get it back, nobody else sees the key', () => {
     const state = startedGame();
-    const withMark = { ...state, players: state.players.map((p) => (p.id === 'host' ? { ...p, autoMark: true } : p)) };
-    expect(toPlayerView(withMark, 'host').players.find((p) => p.id === 'host')!.autoMark).toBe(true);
+    const withMark = { ...state, players: state.players.map((p) => (p.id === 'host' ? { ...p, autoMarks: ['like', 'love', 'really_love'] as const } : p)) };
+    expect(toPlayerView(withMark, 'host').players.find((p) => p.id === 'host')!.autoMarks).toEqual(['like', 'love', 'really_love']);
     const seenByGuest = toPlayerView(withMark, 'guest').players.find((p) => p.id === 'host')!;
-    expect('autoMark' in seenByGuest).toBe(false);
+    expect('autoMarks' in seenByGuest).toBe(false);
   });
 });

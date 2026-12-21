@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { maxPlayersFor, type GameSettings, type GameState, type JoinableGameSummary, type JoinLookupSummary } from '@upndown/shared-types';
+import { maxPlayersFor, type GameSettings, type GameState, type JoinableGameSummary, type JoinLookupSummary, type ReactionType } from '@upndown/shared-types';
 import { PLAYER_COLOR_HEX } from './board-helpers.js';
 import { RejoinNotice } from './RejoinNotice.js';
 import { describeMultiplayerSettings, MySettingsSummary } from './setup-summary.js';
@@ -38,9 +38,9 @@ export function JoinPanel(props: {
   settings: GameSettings;
   enableSounds: boolean;
   showArrows: boolean;
-  autoMark: boolean;
+  autoMarks: ReactionType[];
 }): JSX.Element {
-  const { playerName, setPlayerName, confirmName, multiplayerInteractionDisabled, multiplayerFlow, setMultiplayerFlow, pendingAction, createSettingsError, handleCreateGame, setShowJoinById, setJoinLookup, setError, refreshJoinableGames, loadingJoinableGames, joinableGames, handleJoinGame, showJoinById, joinGameId, setJoinGameId, handleLookupGame, joinLookup, settings, enableSounds, showArrows, autoMark } = props;
+  const { playerName, setPlayerName, confirmName, multiplayerInteractionDisabled, multiplayerFlow, setMultiplayerFlow, pendingAction, createSettingsError, handleCreateGame, setShowJoinById, setJoinLookup, setError, refreshJoinableGames, loadingJoinableGames, joinableGames, handleJoinGame, showJoinById, joinGameId, setJoinGameId, handleLookupGame, joinLookup, settings, enableSounds, showArrows, autoMarks } = props;
   return (
     <section className="panel lobby" aria-label="multiplayer lobby">
       <h2>Multiplayer</h2>
@@ -70,7 +70,7 @@ export function JoinPanel(props: {
               {describeMultiplayerSettings(settings).map((line) => <li key={line}>{line}</li>)}
             </ul>
           </section>
-          <MySettingsSummary solitaire={false} enableSounds={enableSounds} showArrows={showArrows} autoMark={autoMark} />
+          <MySettingsSummary solitaire={false} enableSounds={enableSounds} showArrows={showArrows} autoMarks={autoMarks} />
         </>
       ) : null}
       {multiplayerFlow === 'choose' ? (

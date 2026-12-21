@@ -3379,3 +3379,68 @@ dialog.modal-dialog.confirm-dialog { padding: 16px; background: var(--surface); 
   font-size: 0.85rem;
   color: var(--muted);
 }
+
+/* Auto-mark: three boxes, each with a blue "i" that opens the rule for that level (AutoMarkChoices.tsx). */
+.auto-mark-choices {
+  border: 0;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.auto-mark-choices > legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+
+.auto-mark-choice + .auto-mark-choice {
+  margin-top: 6px;
+}
+
+.auto-mark-row {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.auto-mark-label {
+  align-items: center;
+  cursor: pointer;
+  display: inline-flex;
+  gap: 8px;
+}
+
+.auto-mark-info {
+  align-items: center;
+  background: #1565c0;
+  border: 0;
+  border-radius: 50%;
+  color: #ffffff;
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 14px;
+  font-style: italic;
+  font-weight: 700;
+  height: 22px;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  width: 22px;
+}
+
+.auto-mark-info:focus-visible {
+  outline: 2px solid #0d47a1;
+  outline-offset: 2px;
+}
+
+.auto-mark-rule {
+  background: #eef5fc;
+  border-left: 3px solid #1565c0;
+  border-radius: 4px;
+  color: #1f2d3d;
+  font-size: 0.9em;
+  margin: 6px 0 0;
+  padding: 6px 10px;
+}

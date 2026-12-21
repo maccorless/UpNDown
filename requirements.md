@@ -362,7 +362,7 @@ Client  ──Socket.IO event──►  Server
 | `game:skip`           | Skip your turn (cheat; before playing a card) |
 | `game:trade`          | Trade a hand card for the next draw card (cheat) |
 | `game:hint`           | Ask for a hint (cheat; the answer is private and counted) |
-| `game:setAutoMark`    | Switch auto-mark on or off (a player setting, not a cheat; tables only, while a game is being played; the server marks the piles for the player by the robots' rule) |
+| `game:setAutoMark`    | Choose the auto-mark levels (Like, Love, Really love; any of them, none to switch off) for the player (a player setting, not a cheat; tables only, while a game is being played; the server marks the piles at the chosen levels by the robots' rule) |
 | `game:createInvite`   | Host makes a single-use invitation to a game in progress |
 | `game:requestJoin`    | Ask to join a game in progress with an invitation (the host decides) |
 | `game:resolveJoin`    | Host lets a requester in, or declines |
@@ -381,6 +381,7 @@ Client  ──Socket.IO event──►  Server
 | `server:ready`          | Sent on connect with assigned socket ID  |
 | `game:updated`          | Per-recipient game state (own hand only; others' hands and draw pile are placeholders) |
 | `game:reactionsUpdated` | Updated reaction state                   |
+| `game:reactionNotice`   | A person set a really love: who and which pile, sent to the whole table (never for robots, likes or loves) |
 | `game:specialPlay`      | Backward-10 animation trigger            |
 | `game:cheatUsed`        | A player used a cheat: who and which kind, never what it found |
 | `game:kicked`           | Notifies a kicked player                 |

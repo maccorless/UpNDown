@@ -46,7 +46,7 @@ describe('the Nas check hotkey', () => {
 
 describe('the Nas check in Settings', () => {
   const dialog = (settingsForGame: GameSettings, mode: 'multiplayer' | 'solitaire') => (
-    <SettingsDialog mode={mode} open settings={settingsForGame} editable validationError={null} saveError={null} onClose={vi.fn()} onSave={vi.fn()} onChange={vi.fn()} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMark={false} onToggleAutoMark={vi.fn()} />
+    <SettingsDialog mode={mode} open settings={settingsForGame} editable validationError={null} saveError={null} onClose={vi.fn()} onSave={vi.fn()} onChange={vi.fn()} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMarks={[]} onChangeAutoMarks={vi.fn()} />
   );
 
   // The Nas check is an easter egg: it has no row, no hint and no name in Settings, whatever the game's cheats are.

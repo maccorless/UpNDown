@@ -3,7 +3,7 @@ import type { Card, GameSettings } from '@upndown/shared-types';
 import { buildDeck } from '../src/init.js';
 import { EngineError } from '../src/errors.js';
 import { isValidPlay } from '../src/rules.js';
-import { admitPlayer, createStartedGameState, endTurn, playCard, recordCheatUse, setAutoMark, settleAfterRemoval, skipTurn, tradeCard } from '../src/transitions.js';
+import { admitPlayer, createStartedGameState, endTurn, playCard, recordCheatUse, setAutoMarks, settleAfterRemoval, skipTurn, tradeCard } from '../src/transitions.js';
 
 const settings: GameSettings = {
   minCardValue: 2,
@@ -588,28 +588,40 @@ describe('admitPlayer', () => {
 });
 
 
-describe('setAutoMark', () => {
-  const autoMarkOf = (state: ReturnType<typeof table>, id: string) => state.players.find((p) => p.id === id)!.autoMark === true;
+describe('setAutoMarks', () => {
+  const levelsOf = (state: ReturnType<typeof table>, id: string) => state.players.find((p) => p.id === id)?.autoMarks ?? [];
 
-  it('turns marking on for that player only, and is not a cheat: nothing is counted and no cheat has to be allowed', () => {
+  it('chooses levels for that player only, and is not a cheat: nothing is counted and no cheat has to be allowed', () => {
     const before = table({});
-    const on = setAutoMark(before, 'p2', true);
-    expect(autoMarkOf(on, 'p2')).toBe(true);
-    expect(autoMarkOf(on, 'p1')).toBe(false);
+    const on = setAutoMarks(before, 'p2', ['really_love']);
+    expect(levelsOf(on, 'p2')).toEqual(['really_love']);
+    expect(levelsOf(on, 'p1')).toEqual([]);
     expect(on.statistics).toEqual(before.statistics);
   });
 
-  it('can be switched off and back on any number of times, because it is a preference and not a limited help', () => {
+  it('keeps the levels in a fixed order, whatever order they are given in', () => {
+    const state = setAutoMarks(table({}), 'p2', ['really_love', 'like', 'really_love']);
+    expect(levelsOf(state, 'p2')).toEqual(['like', 'really_love']);
+    expect(setAutoMarks(table({}), 'p2', ['like', 'really_love'])).toEqual(state);
+  });
+
+  it('removes the key when no level is chosen, so a player with none looks as before', () => {
+    const on = setAutoMarks(table({}), 'p2', ['love']);
+    const off = setAutoMarks(on, 'p2', []);
+    expect(off.players.find((p) => p.id === 'p2')).not.toHaveProperty('autoMarks');
+  });
+
+  it('can be changed any number of times, because it is a preference and not a limited help', () => {
     let state = table({});
-    for (let i = 0; i < 3; i += 1) state = setAutoMark(setAutoMark(state, 'p2', true), 'p2', false);
-    expect(autoMarkOf(setAutoMark(state, 'p2', true), 'p2')).toBe(true);
+    for (let i = 0; i < 3; i += 1) state = setAutoMarks(setAutoMarks(state, 'p2', ['like', 'love', 'really_love']), 'p2', []);
+    expect(levelsOf(setAutoMarks(state, 'p2', ['love']), 'p2')).toEqual(['love']);
   });
 
   it('is for tables only: reactions need other players', () => {
-    expect(() => setAutoMark({ ...table({}), isSolitaire: true }, 'p1', true)).toThrow('tables');
+    expect(() => setAutoMarks({ ...table({}), isSolitaire: true }, 'p1', ['like'])).toThrow('tables');
   });
 
   it('refuses a player who is not in the game', () => {
-    expect(() => setAutoMark(table({}), 'nobody', true)).toThrow('not found');
+    expect(() => setAutoMarks(table({}), 'nobody', ['like'])).toThrow('not found');
   });
 });

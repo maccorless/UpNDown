@@ -43,7 +43,7 @@ describe('the flash over a pile', () => {
 describe('the cheats section in Settings, for a phone', () => {
   it('says where the cheat panel opens from on a phone, since the keyboard shortcuts do not apply there', () => {
     render(
-      <SettingsDialog mode="multiplayer" open settings={defaultMultiplayerSettings} editable validationError={null} saveError={null} onClose={vi.fn()} onSave={vi.fn()} onChange={vi.fn()} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMark={false} onToggleAutoMark={vi.fn()} />
+      <SettingsDialog mode="multiplayer" open settings={defaultMultiplayerSettings} editable validationError={null} saveError={null} onClose={vi.fn()} onSave={vi.fn()} onChange={vi.fn()} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMarks={[]} onChangeAutoMarks={vi.fn()} />
     );
     const line = screen.getByTestId('settings-cheats-phone').textContent ?? '';
     expect(line).toMatch(/Cheats button/);

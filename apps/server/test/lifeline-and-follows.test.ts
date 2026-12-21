@@ -47,7 +47,7 @@ describe('Called It on the server', () => {
     l.manager.startGame('p1', l.gameId);
     // A backward 10 on pile 0 is the strongest signal the server would send for a player, so auto-mark puts a mark there.
     playerOneCanGoOnPileZero(l, 20);
-    rig(l.room, (state) => { state.players.find((p) => p.id === 'p2')!.autoMark = true; });
+    rig(l.room, (state) => { state.players.find((p) => p.id === 'p2')!.autoMarks = ['like', 'love', 'really_love']; });
     l.manager.syncRobotReactions(l.gameId);
     expect(l.manager.getReactions(l.gameId).p2?.[0]).toBe('really_love');
     l.manager.playCard('p1', { gameId: l.gameId, cardId: 'c-31', pileId: 0 });

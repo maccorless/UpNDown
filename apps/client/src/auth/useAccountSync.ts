@@ -1,4 +1,4 @@
-import { cleanPlayerName, type GameSettings, type StoredSettings } from '@upndown/shared-types';
+import { cleanPlayerName, type GameSettings, type ReactionType, type StoredSettings } from '@upndown/shared-types';
 import { useEffect, useRef } from 'react';
 import type { AuthState } from './useAuth.js';
 
@@ -11,6 +11,11 @@ export interface SyncState {
   setMultiplayer: (settings: GameSettings) => void;
   enableSounds: boolean;
   setEnableSounds: (on: boolean) => void;
+  // This person's own table settings (pile arrows, auto-mark levels).
+  showArrows: boolean;
+  setShowArrows: (on: boolean) => void;
+  autoMarks: ReactionType[];
+  setAutoMarks: (levels: ReactionType[]) => void;
   // Badges the player has been shown. Sent with the rest of the document when there are any.
   seenBadges?: Record<string, number>;
 }
@@ -18,11 +23,13 @@ export interface SyncState {
 const DEBOUNCE_MS = 800;
 
 // Fixed key order, so two equal documents always stringify equal and "unchanged" can be a string compare.
-const documentOf = (name: string, s: Pick<SyncState, 'solitaire' | 'multiplayer' | 'enableSounds' | 'seenBadges'>): StoredSettings => ({
+const documentOf = (name: string, s: Pick<SyncState, 'solitaire' | 'multiplayer' | 'enableSounds' | 'showArrows' | 'autoMarks' | 'seenBadges'>): StoredSettings => ({
   playerName: name,
   solitaire: s.solitaire,
   multiplayer: s.multiplayer,
   enableSounds: s.enableSounds,
+  showArrows: s.showArrows,
+  autoMarks: s.autoMarks,
   ...(s.seenBadges && Object.keys(s.seenBadges).length > 0 ? { seenBadges: s.seenBadges as Record<string, 1 | 2 | 3> } : {})
 });
 
@@ -75,11 +82,13 @@ export function useAccountSync(auth: AuthState, state: SyncState): void {
       const server = auth.settings;
       accountSeen.current = server?.seenBadges ?? {};
       const accountName = auth.playerName ?? name;
-      const hasServerSettings = !!server && (server.solitaire !== undefined || server.multiplayer !== undefined || server.enableSounds !== undefined);
+      const hasServerSettings = !!server && (server.solitaire !== undefined || server.multiplayer !== undefined || server.enableSounds !== undefined || server.showArrows !== undefined || server.autoMarks !== undefined);
       const merged = documentOf(accountName, {
         solitaire: server?.solitaire ?? latest.current.solitaire,
         multiplayer: server?.multiplayer ?? latest.current.multiplayer,
         enableSounds: server?.enableSounds ?? latest.current.enableSounds,
+        showArrows: server?.showArrows ?? latest.current.showArrows,
+        autoMarks: server?.autoMarks ?? latest.current.autoMarks,
         // What the account already says wins at the start, so the first save cannot wipe it.
         seenBadges: mergeSeen(server?.seenBadges ?? {}, latest.current.seenBadges)
       });
@@ -91,6 +100,12 @@ export function useAccountSync(auth: AuthState, state: SyncState): void {
         if (server.solitaire) latest.current.setSolitaire(server.solitaire);
         if (server.multiplayer) latest.current.setMultiplayer(server.multiplayer);
         if (server.enableSounds !== undefined) latest.current.setEnableSounds(server.enableSounds);
+        if (server.showArrows !== undefined) latest.current.setShowArrows(server.showArrows);
+        if (server.autoMarks !== undefined) latest.current.setAutoMarks(server.autoMarks);
+        // The account is the master for these choices. An account that has none yet takes this device's, once.
+        if (server.showArrows === undefined || server.autoMarks === undefined) {
+          void putSettings(merged).then((ok) => { if (!ok) lastSent.current = null; });
+        }
       } else {
         void putSettings(merged).then((ok) => { if (!ok) lastSent.current = null; });
       }

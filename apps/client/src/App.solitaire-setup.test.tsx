@@ -70,7 +70,7 @@ describe('starting solitaire', () => {
     expect(screen.queryByTestId('mode-solitaire')).toBeNull();
     expect(screen.getByTestId('flow-choice')).toBeTruthy();
     expect(screen.getByTestId('multiplayer-summary').textContent).toContain('Cards 2 to 99');
-    expect(screen.getByTestId('my-settings-summary').textContent).toContain('Auto-mark piles: Off');
+    expect(screen.getByTestId('my-settings-summary').textContent).toContain('Auto-mark: Off');
     await user.click(screen.getByRole('button', { name: 'Change to Solitaire' }));
     expect(screen.getByTestId('solitaire-setup')).toBeTruthy();
   });

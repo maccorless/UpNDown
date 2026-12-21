@@ -156,7 +156,9 @@ export function App(): JSX.Element {
     setEnableSounds(val);
     try { window.localStorage.setItem(SOUNDS_STORAGE_KEY, String(val)); } catch { /* ignore */ }
   };
-  useAccountSync(auth, { playerName, setPlayerName, solitaire: solitaireConfig, setSolitaire: setSolitaireConfig, multiplayer: multiplayerCreateSettings, setMultiplayer: setMultiplayerCreateSettings, enableSounds, setEnableSounds: changeSounds, seenBadges: seenBadges.seen });
+  // This person's own settings (arrows, auto-mark): kept on this device, and with the account when signed in.
+  const prefs = usePlayerPrefs();
+  useAccountSync(auth, { playerName, setPlayerName, solitaire: solitaireConfig, setSolitaire: setSolitaireConfig, multiplayer: multiplayerCreateSettings, setMultiplayer: setMultiplayerCreateSettings, enableSounds, setEnableSounds: changeSounds, showArrows: prefs.showArrows, setShowArrows: prefs.changeShowArrows, autoMarks: prefs.autoMarks, setAutoMarks: prefs.changeAutoMarks, seenBadges: seenBadges.seen });
   const [cardLookupOpen, setCardLookupOpen] = useState(false);
   const [cardLookupValue, setCardLookupValue] = useState('');
   // Which cheat the open check is made under: the card seeker, or the Nas check.
@@ -479,14 +481,13 @@ export function App(): JSX.Element {
   };
 
   // This person's own settings (arrows, auto-mark), and telling the server what they chose for auto-mark.
-  const prefs = usePlayerPrefs();
   useAutoMarkSync({
-    autoMark: prefs.autoMark,
+    autoMarks: prefs.autoMarks,
     state: multiplayerState,
     playerId,
     connected: connectionState === 'connected',
-    send: async (gameId, enabled) => {
-      const ack = await requestSocketAck<{ gameState: GameState }>('game:setAutoMark', { gameId, enabled });
+    send: async (gameId, levels) => {
+      const ack = await requestSocketAck<{ gameState: GameState }>('game:setAutoMark', { gameId, levels });
       if (ack.ok) setMultiplayerState(ack.data.gameState);
       return ack.ok;
     }
@@ -1500,7 +1501,7 @@ export function App(): JSX.Element {
               settings={multiplayerCreateSettings}
               enableSounds={enableSounds}
               showArrows={prefs.showArrows}
-              autoMark={prefs.autoMark}
+              autoMarks={prefs.autoMarks}
             />
           ) : multiplayerState.gamePhase === 'lobby' ? (
             <WaitingRoom
@@ -1607,8 +1608,8 @@ export function App(): JSX.Element {
           onToggleSounds={changeSounds}
           showArrows={prefs.showArrows}
           onToggleArrows={prefs.changeShowArrows}
-          autoMark={prefs.autoMark}
-          onToggleAutoMark={prefs.changeAutoMark}
+          autoMarks={prefs.autoMarks}
+          onChangeAutoMarks={prefs.changeAutoMarks}
         />
       ) : null}
 

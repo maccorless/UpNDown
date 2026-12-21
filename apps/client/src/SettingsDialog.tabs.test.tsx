@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { SettingsDialog } from './SettingsDialog.js';
 
 function open(settings: GameSettings, { mode = 'multiplayer', editable = true }: { mode?: 'solitaire' | 'multiplayer'; editable?: boolean } = {}) {
-  const fns = { onChange: vi.fn(), onSave: vi.fn(), onClose: vi.fn(), onToggleSounds: vi.fn(), onToggleArrows: vi.fn(), onToggleAutoMark: vi.fn() };
-  render(<SettingsDialog mode={mode} open settings={settings} editable={editable} validationError={null} {...fns} enableSounds showArrows autoMark={false} />);
+  const fns = { onChange: vi.fn(), onSave: vi.fn(), onClose: vi.fn(), onToggleSounds: vi.fn(), onToggleArrows: vi.fn(), onChangeAutoMarks: vi.fn() };
+  render(<SettingsDialog mode={mode} open settings={settings} editable={editable} validationError={null} {...fns} enableSounds showArrows autoMarks={[]} />);
   return fns;
 }
 const mineTab = () => screen.getByRole('tab', { name: /My settings/ });
@@ -23,7 +23,8 @@ describe('settings are split by who they affect', () => {
     expect(screen.queryByRole('switch', { name: /Sound effects/ })).toBeNull();
     await userEvent.click(mineTab());
     expect(screen.getByRole('tabpanel').textContent).toContain('Only you see and hear these');
-    for (const name of [/Sound effects/, /Pile arrows/, /Auto-mark piles/]) expect(screen.getByRole('switch', { name })).toBeTruthy();
+    for (const name of [/Sound effects/, /Pile arrows/]) expect(screen.getByRole('switch', { name })).toBeTruthy();
+    for (const name of [/Auto-mark Like/, /Auto-mark Love/, /Auto-mark Really love/]) expect(screen.getByRole('checkbox', { name })).toBeTruthy();
   });
 
   it('moves between the tabs with the arrow keys, as tabs do', async () => {
@@ -43,8 +44,8 @@ describe('settings are split by who they affect', () => {
     const fns = open(defaultMultiplayerSettings, { editable: false });
     expect(screen.getByText('View only')).toBeTruthy();
     await userEvent.click(mineTab());
-    await userEvent.click(screen.getByRole('switch', { name: /Auto-mark piles/ }));
-    expect(fns.onToggleAutoMark).toHaveBeenCalledWith(true);
+    await userEvent.click(screen.getByRole('checkbox', { name: /Auto-mark Really love/ }));
+    expect(fns.onChangeAutoMarks).toHaveBeenCalledWith(['really_love']);
     await userEvent.click(screen.getByRole('switch', { name: /Pile arrows/ }));
     expect(fns.onToggleArrows).toHaveBeenCalledWith(false);
     await userEvent.click(screen.getByRole('switch', { name: /Sound effects/ }));
@@ -54,7 +55,7 @@ describe('settings are split by who they affect', () => {
   it('has no auto-mark in solitaire, where nobody can react to you', async () => {
     open({ ...defaultSolitaireSettings }, { mode: 'solitaire' });
     await userEvent.click(mineTab());
-    expect(screen.queryByRole('switch', { name: /Auto-mark piles/ })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: /Auto-mark/ })).toBeNull();
     expect(screen.getByRole('switch', { name: /Pile arrows/ })).toBeTruthy();
   });
 
@@ -68,8 +69,8 @@ describe('settings are split by who they affect', () => {
 
   it('warns on the other tab when game rules have unsaved changes, so closing is never a surprise', async () => {
     const settings = defaultMultiplayerSettings;
-    const { rerender } = render(<SettingsDialog mode="multiplayer" open settings={settings} editable validationError={null} onClose={vi.fn()} onChange={vi.fn()} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMark={false} onToggleAutoMark={vi.fn()} />);
-    rerender(<SettingsDialog mode="multiplayer" open settings={{ ...settings, privateGame: true }} editable validationError={null} onClose={vi.fn()} onChange={vi.fn()} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMark={false} onToggleAutoMark={vi.fn()} />);
+    const { rerender } = render(<SettingsDialog mode="multiplayer" open settings={settings} editable validationError={null} onClose={vi.fn()} onChange={vi.fn()} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMarks={[]} onChangeAutoMarks={vi.fn()} />);
+    rerender(<SettingsDialog mode="multiplayer" open settings={{ ...settings, privateGame: true }} editable validationError={null} onClose={vi.fn()} onChange={vi.fn()} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMarks={[]} onChangeAutoMarks={vi.fn()} />);
     await userEvent.click(mineTab());
     expect(screen.getByText(/Game rules have unsaved changes/)).toBeTruthy();
   });
@@ -89,7 +90,7 @@ describe('game rules, learned in order', () => {
   });
 
   it('keeps the fine-tuning folded for a standard level but open for a custom one, where the numbers are the point', () => {
-    const { unmount } = render(<SettingsDialog mode="multiplayer" open settings={defaultMultiplayerSettings} editable validationError={null} onClose={vi.fn()} onChange={vi.fn()} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMark={false} onToggleAutoMark={vi.fn()} />);
+    const { unmount } = render(<SettingsDialog mode="multiplayer" open settings={defaultMultiplayerSettings} editable validationError={null} onClose={vi.fn()} onChange={vi.fn()} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMarks={[]} onChangeAutoMarks={vi.fn()} />);
     expect(document.querySelector('details.settings-adv')!.hasAttribute('open')).toBe(false);
     unmount();
     open({ ...defaultMultiplayerSettings, handSize: 10 });

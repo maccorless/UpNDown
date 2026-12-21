@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SettingsDialog } from './SettingsDialog.js';
 
 const show = (opts: { mode: 'multiplayer' | 'solitaire'; editable: boolean; robotPauseMs?: number; onChange?: () => void }) => render(
-  <SettingsDialog mode={opts.mode} open settings={{ ...(opts.mode === 'solitaire' ? defaultSolitaireSettings : defaultMultiplayerSettings), ...(opts.robotPauseMs === undefined ? {} : { robotPauseMs: opts.robotPauseMs }) }} editable={opts.editable} validationError={null} saveError={null} onClose={vi.fn()} onSave={vi.fn()} onChange={opts.onChange ?? vi.fn()} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMark={false} onToggleAutoMark={vi.fn()} />
+  <SettingsDialog mode={opts.mode} open settings={{ ...(opts.mode === 'solitaire' ? defaultSolitaireSettings : defaultMultiplayerSettings), ...(opts.robotPauseMs === undefined ? {} : { robotPauseMs: opts.robotPauseMs }) }} editable={opts.editable} validationError={null} saveError={null} onClose={vi.fn()} onSave={vi.fn()} onChange={opts.onChange ?? vi.fn()} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMarks={[]} onChangeAutoMarks={vi.fn()} />
 );
 
 describe('the robot pause setting in the dialog', () => {

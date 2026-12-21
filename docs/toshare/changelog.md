@@ -2,6 +2,12 @@ Created: 09-Nov-2026 19:09 CST
 
 # Changelog
 
+## Week of 2026-12-20
+
+| Date | ID | Change |
+|------|----|--------|
+| 2026-12-20 | — | Feat: auto-mark is three boxes, Like, Love and Really love, each with a blue i that explains its rule; the old single switch becomes all three ticked. Only really loves are announced to the table ("Ann really loves pile 3"), and only for people. Auto-mark choices, pile arrows and the account's settings sync with the account when signed in |
+
 ## Week of 2026-11-23
 
 | Date | ID | Change |

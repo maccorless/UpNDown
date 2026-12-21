@@ -6,7 +6,7 @@ import { SettingsDialog } from './SettingsDialog.js';
 
 const open = (settings: GameSettings, mode: 'solitaire' | 'multiplayer' = 'multiplayer', editable = true) => {
   const onChange = vi.fn();
-  render(<SettingsDialog mode={mode} open settings={settings} editable={editable} validationError={null} onClose={vi.fn()} onSave={vi.fn()} onChange={onChange} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMark={false} onToggleAutoMark={vi.fn()} />);
+  render(<SettingsDialog mode={mode} open settings={settings} editable={editable} validationError={null} onClose={vi.fn()} onSave={vi.fn()} onChange={onChange} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMarks={[]} onChangeAutoMarks={vi.fn()} />);
   return onChange;
 };
 const group = (label: string) => within(screen.getByRole('radiogroup', { name: label }));

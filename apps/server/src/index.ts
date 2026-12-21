@@ -21,7 +21,7 @@ import {
   setReactionPayloadSchema,
   updateSettingsPayloadSchema
 } from '@upndown/shared-types';
-import type { CheatUsedEvent, JoinRequestEvent, JoinResolvedEvent, MontyCell } from '@upndown/shared-types';
+import type { CheatUsedEvent, JoinRequestEvent, JoinResolvedEvent, MontyCell, ReactionNoticeEvent } from '@upndown/shared-types';
 import { createAuthRuntime, type AuthTestOverrides } from './auth/runtime.js';
 import { createIpRateLimiter } from './auth/http-rate-limit.js';
 import { resolveClientIp } from './client-ip.js';
@@ -319,8 +319,19 @@ export function createRealtimeServer(
     for (const socketId of io.sockets.adapter.rooms.get(gameId) ?? []) {
       io.to(socketId).emit('game:updated', viewOf(state, socketId));
     }
-    if (manager.syncRobotReactions(gameId)) io.to(gameId).emit('game:reactionsUpdated', manager.getReactions(gameId));
+    applyReactionSync(gameId);
     scheduleRobot(gameId);
+  };
+
+  // Robots' and auto-marks' marks change without anyone asking: the table is told when the board moved, and when a person's really love is new.
+  const applyReactionSync = (gameId: string): void => {
+    const sync = manager.syncRobotReactions(gameId);
+    if (sync.changed) io.to(gameId).emit('game:reactionsUpdated', manager.getReactions(gameId));
+    for (const { playerId, pileId } of sync.reallyLoved) announceReallyLove(gameId, playerId, pileId);
+  };
+  const announceReallyLove = (gameId: string, playerId: string, pileId: number): void => {
+    const playerName = manager.playerNameOf(gameId, playerId);
+    io.to(gameId).emit('game:reactionNotice', { playerId, playerName, pileId } satisfies ReactionNoticeEvent);
   };
 
   // Robots. When it is a robot's turn and a person is at the table, one step is planned a human-feeling moment ahead. The
@@ -850,7 +861,7 @@ export function createRealtimeServer(
       }
     });
 
-    // Auto-mark is a player setting: nobody is told. The marks go out with the next state broadcast (or, when it is switched off, now).
+    // Auto-mark is a player setting: the choice is not announced. Marks at levels left out go out now; new ones go out with the next state broadcast.
     socket.on('game:setAutoMark', (payload, ack?: Ack<{ gameState: unknown }>) => {
       if (!passesRateLimit(socket.id, 'game:setAutoMark')) {
         reply(ack, { ok: false, error: 'Too many attempts. Please wait a moment and try again.' });
@@ -858,8 +869,9 @@ export function createRealtimeServer(
       }
       try {
         const parsed = setAutoMarkPayloadSchema.parse(payload);
-        const gameState = manager.setAutoMark(socket.id, parsed.gameId, parsed.enabled);
-        if (!parsed.enabled) io.to(gameState.gameId).emit('game:reactionsUpdated', manager.getReactions(gameState.gameId));
+        const gameState = manager.setAutoMark(socket.id, parsed.gameId, parsed.levels);
+        // Marks at levels left out, or all of them when none are chosen, go now rather than at the next play.
+        applyReactionSync(gameState.gameId);
         broadcastState(gameState.gameId, gameState);
         reply(ack, { ok: true, data: { gameState: viewOf(gameState, socket.id) } });
       } catch (err) {
@@ -1025,9 +1037,14 @@ export function createRealtimeServer(
       }
       try {
         const parsed = setReactionPayloadSchema.parse(payload);
+        const before = manager.getReactions(parsed.gameId)[socket.id]?.[parsed.pileId];
         manager.setReaction(parsed.gameId, socket.id, parsed.pileId, parsed.reactionType);
         const reactions = manager.getReactions(parsed.gameId);
         io.to(parsed.gameId).emit('game:reactionsUpdated', reactions);
+        if (parsed.reactionType === 'really_love' && before !== 'really_love') {
+          manager.noteReallyLoveAnnounced(parsed.gameId, socket.id, parsed.pileId);
+          announceReallyLove(parsed.gameId, socket.id, parsed.pileId);
+        }
         reply(ack, { ok: true, data: {} });
       } catch (err) {
         const message = normalizeError(err, 'Unable to set reaction');

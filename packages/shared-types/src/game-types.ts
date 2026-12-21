@@ -23,8 +23,9 @@ export interface Player {
   color?: PlayerColor;
   // A seat played by the server, not by a person: no connection, no account, no result recorded.
   robot?: boolean | undefined;
-  // A person who has turned on auto-mark (a player setting, not a cheat): the server marks the piles for them, by the robots' rule, while they are off turn.
-  autoMark?: boolean | undefined;
+  // The levels a person has chosen to be marked at automatically (a player setting, not a cheat). The server marks each pile at a chosen level
+  // by the robots' rule while they are off turn. Absent or empty means none. Really love is the only level that is announced to the table.
+  autoMarks?: ReactionType[] | undefined;
 }
 
 export interface GameSettings {
@@ -139,6 +140,13 @@ export type ReactionType = 'like' | 'love' | 'really_love';
 
 export type PileReactions = Partial<Record<number, ReactionType>>;
 export type ReactionState = Record<string, PileReactions>;
+
+// Sent to the whole table when a person sets a really love (a pile they want a backward 10 on). Robots' marks are not announced.
+export interface ReactionNoticeEvent {
+  playerId: string;
+  playerName: string;
+  pileId: number;
+}
 
 export interface SetReactionPayload {
   gameId: string;

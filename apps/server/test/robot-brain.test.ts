@@ -100,7 +100,7 @@ describe('robots at a table (reactions and fallback)', () => {
     l.manager.addRobot('h', l.gameId);
     l.manager.addRobot('h', l.gameId);
     const state = l.manager.startGame('h', l.gameId);
-    expect(l.manager.syncRobotReactions(l.gameId)).toBe(state.players.some((p) => p.robot && state.players[state.currentPlayerIndex]!.id !== p.id && state.foundationPiles.some((pile) => senderLevel(p.hand, pile, state.settings) !== null)));
+    expect(l.manager.syncRobotReactions(l.gameId).changed).toBe(state.players.some((p) => p.robot && state.players[state.currentPlayerIndex]!.id !== p.id && state.foundationPiles.some((pile) => senderLevel(p.hand, pile, state.settings) !== null)));
     const board = l.manager.getReactions(l.gameId);
     const onTurn = state.players[state.currentPlayerIndex]!.id;
     for (const p of state.players) {
@@ -108,11 +108,11 @@ describe('robots at a table (reactions and fallback)', () => {
       if (p.id === onTurn) { expect(board[p.id]).toBeUndefined(); continue; }
       for (const pile of state.foundationPiles) expect(board[p.id]?.[pile.id]).toBe(senderLevel(p.hand, pile, state.settings) ?? undefined);
     }
-    expect(l.manager.syncRobotReactions(l.gameId)).toBe(false); // nothing moved, nothing changed
+    expect(l.manager.syncRobotReactions(l.gameId).changed).toBe(false); // nothing moved, nothing changed
   });
 
   it('is silent before a game starts', () => {
     const l = table();
-    expect(l.manager.syncRobotReactions(l.gameId)).toBe(false);
+    expect(l.manager.syncRobotReactions(l.gameId).changed).toBe(false);
   });
 });

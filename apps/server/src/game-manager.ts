@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Action } from '@upndown/engine';
-import { assertCheatAvailable, buildDeck, carryAfterUndo, createStartedGameState, emptyPlayerStats, endTurn, chooseAction, fullMontyCells, observe, admitPlayer, playCard, recordCheatUse, senderLevel, setAutoMark, settleAfterRemoval, shuffle, skipTurn, tradeCard } from '@upndown/engine';
+import { assertCheatAvailable, buildDeck, carryAfterUndo, createStartedGameState, emptyPlayerStats, endTurn, chooseAction, fullMontyCells, observe, admitPlayer, playCard, recordCheatUse, autoMarkLevel, setAutoMarks, settleAfterRemoval, shuffle, skipTurn, tradeCard } from '@upndown/engine';
 import type { HintAdvisor, RobotBrain } from './robot-brain.js';
 import { pickRobotName } from './robot-names.js';
 import type {
@@ -171,6 +171,12 @@ export function everyPersonSignedIn(room: { gameState: GameState; userIdByPlayer
 // the new seat taken), so the caller stops trying.
 export type RejoinRefusal = 'gone' | 'kicked';
 
+// What one pass of the robots' and auto-marks changed: whether the board moved, and which people's really loves are new.
+export interface ReactionSync {
+  changed: boolean;
+  reallyLoved: Array<{ playerId: string; pileId: number }>;
+}
+
 export class RejoinRefused extends Error {
   readonly reason: RejoinRefusal;
   constructor(reason: RejoinRefusal) {
@@ -191,6 +197,12 @@ export class GameManager {
 
   private readonly rooms = new Map<string, GameRoom>();
   private readonly reactions = new Map<string, Map<string, Map<number, ReactionType>>>();
+  // Really loves already announced to the table, per game, as `playerId:pileId`. A person's really love is announced once when it
+  // first holds, and again only after it has stopped holding; the board (cleared at each turn) does not decide that.
+  private readonly announcedReallyLoves = new Map<string, Set<string>>();
+  // Which marks the server itself put on each pile, per game and person: a level (an auto-mark or robot mark), or 'hand' once the person
+  // has set or cleared that pile by hand this turn. The server changes only the piles it placed itself; a hand decision stands.
+  private readonly markClaims = new Map<string, Map<string, Map<number, ReactionType | 'hand'>>>();
 
   getReactions(gameId: string): ReactionState {
     const gameReactions = this.reactions.get(gameId);
@@ -230,6 +242,8 @@ export class GameManager {
       this.reactions.set(gameId, new Map());
     }
     const gameReactions = this.reactions.get(gameId)!;
+    // A hand decision (set or clear) is the person's: the server will not place or change a mark on this pile until their turn comes round.
+    this.claimsOf(gameId, playerId).set(pileId, 'hand');
 
     if (reactionType === null) {
       const playerPiles = gameReactions.get(playerId);
@@ -245,10 +259,27 @@ export class GameManager {
 
   clearPlayerReactions(gameId: string, playerId: string): void {
     this.reactions.get(gameId)?.delete(playerId);
+    this.markClaims.get(gameId)?.delete(playerId);
   }
 
   clearAllReactions(gameId: string): void {
+    this.dropReactions(gameId);
+  }
+
+  // Everything about a game's marks, when the game's marks are gone for good.
+  private dropReactions(gameId: string): void {
     this.reactions.delete(gameId);
+    this.announcedReallyLoves.delete(gameId);
+    this.markClaims.delete(gameId);
+  }
+
+  // The piles a person's marks are claimed for, created when first needed.
+  private claimsOf(gameId: string, playerId: string): Map<number, ReactionType | 'hand'> {
+    const byPlayer = this.markClaims.get(gameId) ?? new Map<string, Map<number, ReactionType | 'hand'>>();
+    this.markClaims.set(gameId, byPlayer);
+    const claims = byPlayer.get(playerId) ?? new Map<number, ReactionType | 'hand'>();
+    byPlayer.set(playerId, claims);
+    return claims;
   }
 
   getRejoinToken(gameId: string, playerId: string): string {
@@ -335,6 +366,18 @@ export class GameManager {
     if (gameReactions?.has(oldPlayerId)) {
       gameReactions.set(newPlayerId, gameReactions.get(oldPlayerId)!);
       gameReactions.delete(oldPlayerId);
+    }
+    const claims = this.markClaims.get(gameId);
+    if (claims?.has(oldPlayerId)) {
+      claims.set(newPlayerId, claims.get(oldPlayerId)!);
+      claims.delete(oldPlayerId);
+    }
+    const announced = this.announcedReallyLoves.get(gameId);
+    for (const key of [...(announced ?? [])]) {
+      if (key.startsWith(`${oldPlayerId}:`)) {
+        announced!.delete(key);
+        announced!.add(`${newPlayerId}:${key.slice(oldPlayerId.length + 1)}`);
+      }
     }
 
     room.updatedAtMs = Date.now();
@@ -591,10 +634,15 @@ export class GameManager {
 
   // The seated people whose own hand-placed mark is up on this pile. Auto-mark and robot marks are the server's doing, so
   // they earn no follow for anyone.
+  // Credit goes to a seated person whose own hand decision is the mark up on this pile. Auto-marks and robot marks earn none.
   private handMarkersOn(room: GameRoom, pileId: number): string[] {
-    const board = this.reactions.get(room.gameState.gameId);
+    const gameId = room.gameState.gameId;
+    const board = this.reactions.get(gameId);
     if (!board) return [];
-    return room.gameState.players.filter((p) => !p.robot && !p.autoMark && board.get(p.id)?.has(pileId)).map((p) => p.id);
+    const claims = this.markClaims.get(gameId);
+    return room.gameState.players
+      .filter((p) => !p.robot && board.get(p.id)?.has(pileId) && claims?.get(p.id)?.get(pileId) === 'hand')
+      .map((p) => p.id);
   }
 
   playCard(playerId: string, payload: PlayCardPayload): GameState {
@@ -675,14 +723,19 @@ export class GameManager {
     return nextState;
   }
 
-  // Auto-mark (a player setting): the server marks the piles for this person, by the robots' rule, while they are off turn. Turning it off takes their marks down.
-  setAutoMark(playerId: string, gameId: string, enabled: boolean): GameState {
+  // Auto-mark (a player setting): the server marks the piles for this person at the levels they chose, by the robots' rule, while they are off turn.
+  // Choosing no level takes all their marks down; choosing fewer takes down the ones at the levels left out (syncRobotReactions does that).
+  setAutoMark(playerId: string, gameId: string, levels: readonly ReactionType[]): GameState {
     const room = this.requireRoom(gameId);
     if (room.gameState.gamePhase !== 'playing') throw new Error('Auto-mark can be changed while a game is being played');
-    room.gameState = setAutoMark(room.gameState, playerId, enabled);
-    if (!enabled) this.clearPlayerReactions(gameId, playerId);
+    room.gameState = setAutoMarks(room.gameState, playerId, levels);
     room.updatedAtMs = Date.now();
     return room.gameState;
+  }
+
+  // The name a seat was given, for the table's notices.
+  playerNameOf(gameId: string, playerId: string): string {
+    return this.requireRoom(gameId).gameState.players.find((p) => p.id === playerId)?.name ?? 'A player';
   }
 
   trade(playerId: string, payload: TradePayload): GameState {
@@ -821,7 +874,7 @@ export class GameManager {
     // A table of only robots has no one to host it or watch it.
     if (players.every((player) => player.robot)) {
       this.rooms.delete(gameId);
-      this.reactions.delete(gameId);
+      this.dropReactions(gameId);
       return null;
     }
 
@@ -1166,32 +1219,89 @@ export class GameManager {
 
   // Robots show honest reactions, as a diligent player would: after every play, each robot not on turn marks every pile by how good its best card for
   // it is (the rule in How to Play), and a robot on turn shows none. A person with auto-mark on is marked the same way. Returns whether anything changed, so the caller can tell the table.
-  syncRobotReactions(gameId: string): boolean {
+  // Records a really love a person has just set by hand, so the next sync does not announce it a second time.
+  noteReallyLoveAnnounced(gameId: string, playerId: string, pileId: number): void {
+    const announced = this.announcedReallyLoves.get(gameId) ?? new Set<string>();
+    announced.add(`${playerId}:${pileId}`);
+    this.announcedReallyLoves.set(gameId, announced);
+  }
+
+  // The table's marks, brought up to date after every change. The server marks each pile for a robot, and for a person with auto-mark,
+  // at the level the rule gives (only the levels chosen), while that player is off turn. It changes only the marks it placed itself:
+  // a mark a person set or cleared by hand stands until their turn comes round. Returns what changed, and which people's really loves
+  // the server has just placed (for the table's notice). Robots' marks are never in the notice.
+  syncRobotReactions(gameId: string): ReactionSync {
+    const none: ReactionSync = { changed: false, reallyLoved: [] };
     const room = this.rooms.get(gameId);
-    if (!room || room.gameState.gamePhase !== 'playing' || room.gameState.isSolitaire) return false;
+    if (!room || room.gameState.gamePhase !== 'playing' || room.gameState.isSolitaire) return none;
     const state = room.gameState;
     const onTurn = state.players[state.currentPlayerIndex]?.id;
     const board = this.reactions.get(gameId) ?? new Map<string, Map<number, ReactionType>>();
+    const claimsByPlayer = this.markClaims.get(gameId) ?? new Map<string, Map<number, ReactionType | 'hand'>>();
+    const announced = this.announcedReallyLoves.get(gameId) ?? new Set<string>();
     let changed = false;
+    const reallyLoved: ReactionSync['reallyLoved'] = [];
+    const allLevels: ReactionType[] = ['like', 'love', 'really_love'];
+
     for (const player of state.players) {
-      if (!player.robot && !player.autoMark) continue;
+      const onTurnHere = player.id === onTurn;
+      const chosen = player.robot ? allLevels : (player.autoMarks ?? []);
       const want = new Map<number, ReactionType>();
-      if (player.id !== onTurn) {
+      if (!onTurnHere) {
         for (const pile of state.foundationPiles) {
-          const level = senderLevel(player.hand, pile, state.settings);
+          const level = autoMarkLevel(player.hand, pile, state.settings, chosen);
           if (level) want.set(pile.id, level);
         }
       }
-      const have = board.get(player.id);
-      const same = have ? have.size === want.size && [...want].every(([pile, level]) => have.get(pile) === level) : want.size === 0;
-      if (same) continue;
-      changed = true;
-      if (want.size === 0) board.delete(player.id);
-      else board.set(player.id, want);
+
+      // Bring the marks on the board up to date, touching only the piles the server placed (a 'hand' pile is left as it is).
+      const claims = claimsByPlayer.get(player.id) ?? new Map<number, ReactionType | 'hand'>();
+      const before = board.get(player.id) ?? new Map<number, ReactionType>();
+      const row = new Map(before);
+      const nextClaims = new Map(claims);
+      for (const pileId of new Set([...claims.keys(), ...want.keys()])) {
+        const claim = claims.get(pileId);
+        if (claim === 'hand') continue;
+        const wanted = want.get(pileId);
+        if (claim !== undefined) {
+          if (wanted === undefined) { row.delete(pileId); nextClaims.delete(pileId); }
+          else if (wanted !== claim) { row.set(pileId, wanted); nextClaims.set(pileId, wanted); }
+        } else if (wanted !== undefined && !row.has(pileId)) {
+          row.set(pileId, wanted);
+          nextClaims.set(pileId, wanted);
+        }
+      }
+      const same = before.size === row.size && [...row].every(([pileId, level]) => before.get(pileId) === level);
+      if (!same) {
+        changed = true;
+        if (row.size === 0) board.delete(player.id);
+        else board.set(player.id, row);
+      }
+      if (nextClaims.size === 0) claimsByPlayer.delete(player.id);
+      else claimsByPlayer.set(player.id, nextClaims);
+
+      // A really love the server has placed for a person is announced once, while they are off turn. On their turn, leave it as it is.
+      if (!player.robot && !onTurnHere) {
+        const holding = new Set<string>();
+        for (const [pileId, level] of nextClaims) if (level === 'really_love') holding.add(`${player.id}:${pileId}`);
+        for (const key of [...announced]) {
+          if (key.startsWith(`${player.id}:`) && !holding.has(key)) announced.delete(key);
+        }
+        for (const key of holding) {
+          if (announced.has(key)) continue;
+          announced.add(key);
+          reallyLoved.push({ playerId: player.id, pileId: Number(key.slice(key.indexOf(':') + 1)) });
+        }
+      }
     }
+
+    if (announced.size > 0) this.announcedReallyLoves.set(gameId, announced);
+    else this.announcedReallyLoves.delete(gameId);
+    if (claimsByPlayer.size > 0) this.markClaims.set(gameId, claimsByPlayer);
+    else this.markClaims.delete(gameId);
     if (board.size > 0) this.reactions.set(gameId, board);
     else this.reactions.delete(gameId);
-    return changed;
+    return { changed, reallyLoved };
   }
 
   // Whether any seat is a person (connected or not): a table of robots alone has nobody slow to wait for.
@@ -1272,7 +1382,7 @@ export class GameManager {
       }
     }
     this.rooms.delete(gameId);
-    this.reactions.delete(gameId);
+    this.dropReactions(gameId);
     return true;
   }
 
@@ -1442,7 +1552,7 @@ export class GameManager {
       const ttlMs = room.gameState.gamePhase === 'lobby' ? lobbyTtlMs : activeTtlMs;
       if (ageMs >= ttlMs) {
         this.rooms.delete(gameId);
-        this.reactions.delete(gameId);
+        this.dropReactions(gameId);
         deleted.push(gameId);
       }
     }

@@ -50,6 +50,12 @@ export function senderLevel(hand: readonly Card[], pile: FoundationPile, setting
   return null;
 }
 
+// The level a person's auto-mark gives a pile: the sender's level, but only if that level is one they chose. Null when none applies.
+export function autoMarkLevel(hand: readonly Card[], pile: FoundationPile, settings: GameSettings, chosen: readonly ReactionType[], t: SenderThresholds = DEFAULT_SENDER): ReactionType | null {
+  const level = senderLevel(hand, pile, settings, t);
+  return level && chosen.includes(level) ? level : null;
+}
+
 // Every player not on turn sets their honest level on every pile; the player on turn holds none.
 export function honestBoard(state: GameState, t: SenderThresholds = DEFAULT_SENDER): ReactionState {
   const board: ReactionState = {};

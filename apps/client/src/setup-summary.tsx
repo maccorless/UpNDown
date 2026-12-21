@@ -1,6 +1,7 @@
-import { CHEAT_KINDS, cheatLimitOf, deckSizeOf, ROBOT_PAUSE_DEFAULT_MS, type GameSettings } from '@upndown/shared-types';
+import { CHEAT_KINDS, cheatLimitOf, deckSizeOf, ROBOT_PAUSE_DEFAULT_MS, type GameSettings, type ReactionType } from '@upndown/shared-types';
 import type { JSX } from 'react';
 import { CHEAT_TITLES } from './cheats.js';
+import { AUTO_MARK_NAMES } from './playerPrefs.js';
 
 const yesNo = (value: boolean): string => (value ? 'On' : 'Off');
 
@@ -19,10 +20,10 @@ export function describeMultiplayerSettings(settings: GameSettings): string[] {
   ];
 }
 
-// The settings that belong to one person. Solitaire has no marking, so Auto-mark is listed only at a table.
-export function MySettingsSummary({ solitaire, enableSounds, showArrows, autoMark = false }: { solitaire: boolean; enableSounds: boolean; showArrows: boolean; autoMark?: boolean }): JSX.Element {
+// The settings that belong to one person. Solitaire has no marking, so auto-mark is listed only at a table.
+export function MySettingsSummary({ solitaire, enableSounds, showArrows, autoMarks = [] }: { solitaire: boolean; enableSounds: boolean; showArrows: boolean; autoMarks?: readonly ReactionType[] }): JSX.Element {
   const lines = [`Sound effects: ${yesNo(enableSounds)}`, `Pile arrows: ${yesNo(showArrows)}`];
-  if (!solitaire) lines.push(`Auto-mark piles: ${yesNo(autoMark)}`);
+  if (!solitaire) lines.push(`Auto-mark: ${autoMarks.length ? autoMarks.map((level) => AUTO_MARK_NAMES[level]).join(', ') : 'Off'}`);
   return (
     <section aria-labelledby="my-settings-title" data-testid="my-settings-summary">
       <h3 id="my-settings-title">My settings</h3>

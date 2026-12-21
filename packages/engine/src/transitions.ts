@@ -6,7 +6,8 @@ import type {
   GameSettings,
   Player,
   PlayerColor,
-  PlayerStatistics
+  PlayerStatistics,
+  ReactionType
 } from '@upndown/shared-types';
 import { cheatLimitOf, isNasName, PLAYER_COLORS } from '@upndown/shared-types';
 import { createFoundationPiles } from './init.js';
@@ -386,10 +387,10 @@ export function playCard(state: GameState, playerId: string, cardId: string, pil
 export function carryAfterUndo(restored: GameState, current: GameState, undoingPlayerId: string): GameState {
   return {
     ...restored,
-    // Switching auto-mark on or off is not a play, so the snapshot's setting must not win over the player's latest choice.
+    // Choosing auto-mark levels is not a play, so the snapshot's choice must not win over the player's latest one.
     players: restored.players.map((p) => {
-      const on = current.players.find((c) => c.id === p.id)?.autoMark === true;
-      return on ? { ...p, autoMark: true } : Object.fromEntries(Object.entries(p).filter(([key]) => key !== 'autoMark')) as typeof p;
+      const levels = current.players.find((c) => c.id === p.id)?.autoMarks;
+      return levels?.length ? { ...p, autoMarks: levels } : Object.fromEntries(Object.entries(p).filter(([key]) => key !== 'autoMarks')) as typeof p;
     }),
     statistics: {
       ...restored.statistics,
@@ -529,9 +530,12 @@ export function recordCheatUse(state: GameState, playerId: string, kind: CheatKi
   return withCheatCounted(state, playerId, kind);
 }
 
-// Turns auto-mark on or off for one person at a table. It is a player setting, not a cheat: no limit, nothing counted.
+// The order the levels are kept in, so two equal choices are always the same array.
+const AUTO_MARK_ORDER = ['like', 'love', 'really_love'] as const;
+
+// Sets the levels one person is auto-marked at (none, some or all three). It is a player setting, not a cheat: no limit, nothing counted.
 // Solitaire has no one to react to the player, so it is refused there.
-export function setAutoMark(state: GameState, playerId: string, enabled: boolean): GameState {
+export function setAutoMarks(state: GameState, playerId: string, levels: readonly ReactionType[]): GameState {
   if (state.isSolitaire) {
     throw new EngineError('INVALID_PLAY', 'Auto-mark is for tables with other players');
   }
@@ -539,8 +543,17 @@ export function setAutoMark(state: GameState, playerId: string, enabled: boolean
   if (!player) {
     throw new EngineError('NOT_PLAYER_TURN', 'Player not found in game');
   }
-  if (!!player.autoMark === enabled) return state;
-  return { ...state, players: state.players.map((p) => (p.id === playerId ? { ...p, autoMark: enabled } : p)) };
+  const next = AUTO_MARK_ORDER.filter((level) => levels.includes(level));
+  const current = player.autoMarks ?? [];
+  if (current.length === next.length && current.every((level, i) => level === next[i])) return state;
+  return {
+    ...state,
+    players: state.players.map((p) => {
+      if (p.id !== playerId) return p;
+      if (next.length === 0) return Object.fromEntries(Object.entries(p).filter(([key]) => key !== 'autoMarks')) as typeof p;
+      return { ...p, autoMarks: next };
+    })
+  };
 }
 
 // Deals a new player into a game being played. They are given a hand from the BOTTOM of the draw pile: refills come off the
