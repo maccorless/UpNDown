@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": false,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "types": ["node"],
+    "customConditions": ["browser"],
+    "typeRoots": ["./node_modules/@types"],
+    "paths": {
+      "@last-ten/*": ["../apps/client/src/last-ten/*"],
+      "@upndown/engine": ["../packages/engine/src/index.ts"],
+      "@upndown/shared-types/last-ten": ["../packages/shared-types/src/last-ten.ts"],
+      "@upndown/shared-types": ["../packages/shared-types/src/index.ts"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "zod": ["./node_modules/zod"]
+    }
+  },
+  "include": ["src/client", "src/shared"]
+}

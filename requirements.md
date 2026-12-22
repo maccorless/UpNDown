@@ -339,6 +339,7 @@ End-game statistics modal shows:
 43. Daily Deal: one seeded solitaire deal a day (UTC), Normal settings, no undo or cheats, played once; score, streak, share of signed-in players beaten (`POST /api/me/daily` takes the game's card plays and the server replays them to work out the score, `GET /api/daily/<date>`, counts in bins, no names), Copy result
 44. Guided first game with a coach panel, offered once; counts only for the Graduate badge
 45. Cards 10 apart in the hand share a shading; cards playable now as a backward 10 are on fire
+46. Last Ten: a daily two-minute puzzle with exactly one answer (`/last-ten`), graded Monday to Sunday, made in advance to March 2037; result picture with a link, link previews, an embeddable page (`/last-ten/embed`), a JSON feed for other sites (`/feed/last-ten.json`), a Reddit app (`reddit/`), a printable book (`tools/last-ten-book`), and anonymous totals that are off unless switched on
 
 ### Planned Features 🔄
 

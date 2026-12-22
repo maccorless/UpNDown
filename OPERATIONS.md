@@ -24,6 +24,8 @@
   - `auth.enabled`, `auth.disabled` (with the reason), `auth.*_failed`
   - `live.loaded`, `live.active`, `live.write_failed`, `live.lock_lost` (saving games in progress)
   - `robots.brain`, `hints.brain` (which strategy robots and hints use)
+  - `last_ten.ready` (how many puzzles), `last_ten.first_weeks_only` (`LAST_TEN_KEY` missing or wrong), `last_ten.off` (no puzzle files), `last_ten.picture_failed`, `last_ten.counts_not_saved`
+  - `last_ten.feed` (which partner took the feed), `last_ten.feed_key_ignored`, `last_ten.stats_key_ignored`
   - `cors.origin_rejected` (names the refused origin)
 
 ## Common Operational Checks
@@ -36,6 +38,18 @@
    - `DEPLOY_TARGET` is set (`skiff` or `railway`). The client address is deliberately not logged; `test/deploy-target.test.ts` covers how each target counts proxies.
 4. Validate multiplayer smoke path:
    - create -> join -> start -> play -> end turn.
+
+## Is Last Ten working as a business?
+
+With `LAST_TEN_COUNTING=on` and `LAST_TEN_STATS_KEY` set:
+
+```bash
+curl -H "Authorization: Bearer $LAST_TEN_STATS_KEY" "https://<server-domain>/api/last-ten/counts?days=30"
+```
+
+- **Visits per share** (goal 0.5): opened result links divided by results shared. Copying the picture or the address by hand is not seen.
+- **Back the next day** (goal 0.33): of those who finished day d, the share whose browser came back on day d+1. A browser remembers its own last day; the server is told only that somebody returned. **Back the next week** is the same with d+7.
+- **Finish rate**, and solving times per puzzle in bands, which test the predicted difficulty.
 
 ## Incident Response
 

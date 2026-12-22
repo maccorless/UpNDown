@@ -127,5 +127,26 @@ create table daily_results (
   primary key (day, user_id)
 );
 `
+  },
+  {
+    // Last Ten, the daily puzzle: totals per day and finishing times per puzzle. Nothing in them is about a person.
+    id: '008_last_ten_counts',
+    sql: `
+create table last_ten_counts (
+  day date not null,
+  puzzle_no int not null check (puzzle_no > 0),
+  event text not null check (event in ('start','finish','share','visit','nextDay','nextWeek')),
+  place text not null check (place in ('site','embed','reddit')),
+  n bigint not null,
+  primary key (day, puzzle_no, event, place)
+);
+
+create table last_ten_times (
+  puzzle_no int not null check (puzzle_no > 0),
+  band smallint not null check (band between 0 and 7),
+  n bigint not null,
+  primary key (puzzle_no, band)
+);
+`
   }
 ];

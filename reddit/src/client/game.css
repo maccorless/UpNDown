@@ -1,0 +1,18 @@
+@font-face { font-family: Outfit; src: url('@last-ten/outfit.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+html { background: #0c1f3f; }
+body { margin: 0; overflow-x: clip; }
+.rd-after { display: grid; justify-items: center; gap: 4px; margin-top: 14px; }
+.lt .rd-second { min-height: 52px; min-width: min(300px, 100%); padding: 0 24px; border: 2px solid rgb(255 255 255 / 0.6); border-radius: 26px; background: none; font-size: 19px; font-weight: 600; }
+.lt .rd-second:hover:enabled { border-color: #fff; }
+.lt .rd-second:disabled { border-color: transparent; cursor: default; }
+.lt-done .rd-said { min-height: 1.4em; margin: 4px 0; }
+.rd-times { width: 100%; padding-top: 6px; text-align: start; }
+.rd-times h3 { margin: 0 0 12px; font-size: 19px; font-weight: 700; text-align: center; }
+.rd-times ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rd-times li { display: grid; grid-template-columns: 96px 1fr 88px; align-items: center; gap: 10px; font-size: 16px; font-variant-numeric: tabular-nums; }
+.rd-times i { height: 18px; border-radius: 4px; background: rgb(255 255 255 / 0.12); overflow: hidden; }
+.rd-times b { display: block; height: 100%; background: #c9d3e6; }
+.rd-times .rd-mine { font-weight: 700; }
+.rd-times .rd-mine b { background: #ffc247; }
+.rd-times em { color: #ffc247; font-style: normal; }
+.rd-times p { text-align: center; }

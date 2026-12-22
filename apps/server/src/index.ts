@@ -32,6 +32,7 @@ import { toPlayerView } from './player-view.js';
 import { AdvisoryLock, type WriterLock } from './live/advisory-lock.js';
 import { PgGameStore, type GameStore } from './live/game-store.js';
 import { LivePersistence } from './live/persistence.js';
+import { mountLastTen } from './last-ten/mount.js';
 
 const gameIdSchema = z.object({ gameId: z.string().length(6).regex(/^[A-Z0-9]{6}$/) });
 const runtimeEnvSchema = z.object({
@@ -234,7 +235,13 @@ export function createRealtimeServer(
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     next();
   });
-  app.use(cors({ origin: corsOriginHandler }));
+  const appCors = cors({ origin: corsOriginHandler });
+  // Before the app-wide CORS rule: its feed, pictures and embed are for other sites. The login runtime is made below.
+  const lastTen = mountLastTen(app, {
+    env: process.env, log, trustedProxyHops: config.trustedProxyHops, allowedOrigins: config.allowedOrigins, clientDistDir: config.clientDistDir,
+    cors: appCors, legacyRedirect: (req, res, next) => auth.legacyRedirect(req, res, next), pool: () => auth.pool()
+  });
+  app.use(appCors);
   app.use(express.json());
 
   app.get('/health', (_req, res) => {
@@ -262,10 +269,9 @@ export function createRealtimeServer(
   // Single-container deploys (Skiff) serve the built client from the socket server's origin.
   const { clientDistDir } = config;
   if (clientDistDir) {
-    app.use(express.static(clientDistDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(clientDistDir, 'index.html'));
-    });
+    app.get('/index.html', lastTen.sendIndex);
+    app.use(express.static(clientDistDir, { index: false }));
+    app.get('*', lastTen.sendIndex);
   }
 
   const httpServer = createServer(app);
@@ -1134,6 +1140,7 @@ export function createRealtimeServer(
     await persistence?.stop();
     for (const timer of reconnectionTimers) clearTimeout(timer);
     for (const timer of robotTimers) clearTimeout(timer);
+    await lastTen.stop();
     await auth.stop();
     await new Promise<void>((resolve, reject) => {
       io.close(() => {

@@ -23,9 +23,13 @@ UpNDown/
     client/          React + Vite + TypeScript UI
     server/          Node.js + Express + Socket.IO game server
   packages/
-    engine/          Pure game rules & state transitions (no I/O)
+    engine/          Pure game rules & state transitions (no I/O); puzzles/ holds Last Ten's (mostly locked)
     profile/         Pure statistics & achievements over saved game rows (client & server)
     shared-types/    DTOs, Zod schemas, default settings (shared by client & server)
+  reddit/            Last Ten as a Reddit app (own package.json, not a workspace)
+  tools/
+    last-ten-check/  Second solver, written separately in Python; confirms one answer per puzzle
+    last-ten-book/   Printable puzzle book
   tests/
     e2e/             Playwright smoke + accessibility tests
 ```
@@ -144,6 +148,9 @@ All interfaces shared between client and server belong here:
 | `packages/engine/src/init.ts` | Game initialisation (deck, hands, piles) |
 | `packages/shared-types/src/game-types.ts` | All shared interfaces + default settings |
 | `packages/shared-types/src/schemas.ts` | Zod validation schemas for socket payloads |
+| `apps/client/src/last-ten/` | Last Ten, the daily puzzle: one component, a `LastTenHost` per place (site, embed, Reddit). Its own page (`last-ten.html`) |
+| `apps/server/src/last-ten/` | Its API, link previews, pictures, embed, feed and anonymous totals (`mountLastTen`) |
+| `packages/engine/src/last-ten.ts` | Its rules, solver and play; `last-ten-grade.ts` predicts difficulty |
 | `APP_DECOMPOSITION_PLAN.md` | 8-phase plan to break up App.tsx — **plan only, no code** |
 | `GAME_MECHANICS.md` | Full game rules reference — keep in sync with code |
 | `requirements.md` | Feature requirements — keep in sync with implemented behaviour |
@@ -193,14 +200,20 @@ Server-push events (no ack): `server:ready`, `game:updated`, `game:reactionsUpda
 ## Test Baseline
 
 ```
-apps/client:          542 tests across 63 files — must all pass
-apps/server:          505 tests across 57 files (39 skipped: Postgres-only) — must all pass
-packages/engine:      202 tests across 20 files — must all pass
+apps/client:          552 tests across 64 files — must all pass
+apps/server:          549 tests across 60 files (40 skipped: Postgres-only) — must all pass
+packages/engine:      213 tests across 21 files — must all pass
 packages/profile:     80 tests across 6 files — must all pass
-packages/shared-types: 52 tests across 5 files — must all pass
+packages/shared-types: 61 tests across 6 files — must all pass
 ```
 
 If a test is non-trivially broken and cannot be fixed in the same PR, leave a `// TODO:` comment explaining why — never delete a test silently.
+
+---
+
+## Last Ten: never publish the coming puzzles
+
+This repository is public. The coming years' puzzles are here only locked (`packages/engine/puzzles/last-ten-bank.enc`), and `LAST_TEN_KEY` is never committed. No route, page, feed (except to a partner, 14 days ahead) or log may show a puzzle before its day. Changing the bank changes the days people have already been promised: only ever replace puzzles whose day is well ahead.
 
 ---
 

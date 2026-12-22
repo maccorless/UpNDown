@@ -6,6 +6,7 @@ Created: 09-Nov-2026 19:09 CST
 
 | Date | ID | Change |
 |------|----|--------|
+| 2026-12-22 | — | Feat: Last Ten, a daily two-minute puzzle at /last-ten: ten face-up cards, an Up pile and a Down pile, exactly one answer, ten years made in advance. Results are shared as a picture with a link that previews everywhere; other sites can embed it or take it as a feed; there is a Reddit app and a printable book |
 | 2026-12-22 | — | Fix: rules the host changes in the waiting room (such as wild cards) are remembered for their next table; before, they lasted for that table only |
 | 2026-12-22 | — | Feat: on your turn, a card you can play right now as a backward 10 has flames on it; cards 10 apart are linked by shading alone (the arcs are gone) |
 | 2026-12-22 | — | Fix: after a game ends and the results are closed, the board offers Results/play again and Leave table, and the Victory banner can be hidden by tap (it needed Escape) |

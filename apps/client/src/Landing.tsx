@@ -81,6 +81,12 @@ export function Landing({ auth, firstVisit, onSolitaire, solitaireSaves, onResum
         </p>
       ) : null}
 
+      {/* A page of its own (last-ten.html), so a link, not a screen of this app. */}
+      <a className="daily-card last-ten-card" href="/last-ten" data-testid="last-ten-link">
+        <span className="daily-card-title">Last Ten · today&apos;s puzzle</span>
+        <span className="daily-card-desc">Ten cards, two piles, one answer. About two minutes.</span>
+      </a>
+
       {daily && onDaily ? (
         <DailyCard daily={daily} inProgress={solitaireSaves.some((save) => save.runId === dailyRunId(daily.date))} onPlay={onDaily} />
       ) : null}

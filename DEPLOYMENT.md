@@ -19,6 +19,10 @@ The platform is chosen with env vars on the service, not in code.
 | `AUTH_STATE_SECRET` | with login | 32+ random characters, e.g. `openssl rand -base64 32`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | with login | From the Google Cloud OAuth client. Treat the secret like a password. |
 | `LEGACY_HOST` | no | Old address whose page loads redirect (302) to `PUBLIC_BASE_URL`, keeping the path and query so invite links survive. Defaults to Railway's `RAILWAY_PUBLIC_DOMAIN`, but on this project that variable is `upndown.cloud` itself (the canonical host never redirects to itself), so the redirect stays off until you set `LEGACY_HOST=upndown-server-production.up.railway.app`. |
+| `LAST_TEN_KEY` | for Last Ten after its first six weeks | Unlocks the ten years of daily puzzles in `packages/engine/puzzles/last-ten-bank.enc` (they are locked because this repository is public). Without it only the 42 open puzzles run, until 31 January 2027, and the log says `last_ten.first_weeks_only`. Never commit it. If it is lost, a new bank must be made. |
+| `LAST_TEN_COUNTING` | no | Exactly `on` counts Last Ten visits, starts, finishes, shares and returns as daily totals, with nothing about who. Off by default. Totals survive a restart only where the login database is connected. |
+| `LAST_TEN_STATS_KEY` | no | 20+ characters. Opens `GET /api/last-ten/counts?days=90` with `Authorization: Bearer <key>`. Unset, that address does not exist. |
+| `LAST_TEN_FEED_KEYS` | no | Partner sites that may take the feed, `name:key,name2:key2`, each key 20+ characters. See `docs/last-ten-feed.md`. |
 
 `TRUSTED_PROXY_HOPS` matters more with login: the sign-in routes are rate limited per client address. Measured 14-Nov-2026 (when the address was still logged): with the Railway default of 1 the logged address was Railway's edge, and with 2 to 5 it was Cloudflare's, on both `upndown.cloud` and the `.up.railway.app` address, so unrelated players share a limit bucket. A value too low fails safe (a shared bucket). A value higher than the real number of proxies lets a client pad `X-Forwarded-For` so the entry picked is one it wrote (security audit, 21-Dec-2026): set it to the measured number. As a backstop, every per-address limit also has a server-wide limit of ten times it, which holds however the address is spoofed: see `apps/server/src/client-ip.ts`. The code accepts 0 to 5, so a larger value stops the service from starting. Decision: leave it at 5 for now. The address is no longer written to the logs.
 
@@ -58,7 +62,8 @@ To point a production build at a different server, set `VITE_SOCKET_URL` at buil
 3. Open a second browser or tab and join.
 4. Start the game and play cards.
 5. Confirm `/health` returns `ok: true`.
-6. Confirm server logs show structured events (`game.created`, `game.joined`, etc.) (the client address is deliberately not logged).
+6. Open `/last-ten`, and check the log says `last_ten.ready` with 3752 puzzles.
+7. Confirm server logs show structured events (`game.created`, `game.joined`, etc.) (the client address is deliberately not logged).
 
 ## 6. Migrating an existing two-service Railway project
 

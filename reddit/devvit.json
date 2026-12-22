@@ -1,0 +1,39 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "last-ten",
+  "post": {
+    "dir": "dist/client",
+    "entrypoints": {
+      "default": { "entry": "splash.html", "height": "regular" },
+      "game": { "entry": "game.html", "height": "tall" },
+      "_direct_launch": { "entry": "game.html", "height": "tall" }
+    }
+  },
+  "server": { "dir": "dist/server", "entry": "index.cjs" },
+  "permissions": {
+    "redis": true,
+    "media": true,
+    "reddit": { "enable": true, "asUser": ["SUBMIT_COMMENT"] }
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "Last Ten: put up today's puzzle",
+        "description": "Opens today's post, or makes it if it is missing.",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-create"
+      }
+    ]
+  },
+  "scheduler": {
+    "tasks": {
+      "daily-post": { "endpoint": "/internal/cron/daily-post", "cron": "5 * * * *" }
+    }
+  },
+  "triggers": { "onAppInstall": "/internal/triggers/on-app-install" },
+  "scripts": { "dev": "npm run dev", "build": "npm run release" },
+  "marketingAssets": { "icon": "assets/icon.png" },
+  "additionalSourceRoots": ["../apps/client/src/last-ten", "../apps/server/fonts", "../packages/engine/src", "../packages/shared-types/src"],
+  "sourceIgnores": ["generated/", "dist/", "preview/shots/", "OWNER.md", "web-host.tsx", "/main.tsx", "*.test.tsx"]
+}

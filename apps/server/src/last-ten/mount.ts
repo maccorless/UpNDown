@@ -1,0 +1,192 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import express, { type Express, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
+import type { Pool } from 'pg';
+import { dailyDateOf, lastTenCardSvg, lastTenCountSchema, packLastTen, packLastTenResult, unpackLastTenResult, type LastTenDay } from '@upndown/shared-types';
+import { createIpRateLimiter } from '../auth/http-rate-limit.js';
+import { lastTenToday, loadLastTenBank, nextUtcMidnight, playable } from './bank.js';
+import { LastTenCounts, summarise } from './counts.js';
+import { EMBED_SCRIPT } from './embed-script.js';
+import { feedBody, parsePartners, partnerOf } from './feed.js';
+import type { Log } from './log.js';
+import { PicturesBusy, PictureStore, siteCardSvg } from './pictures.js';
+import { fillPreview, lastTenPreview, printedAddress, resultPreview, siteBase, sitePreview, type Preview } from './previews.js';
+import { bearerOf, sameSecret } from './secrets.js';
+
+const MINUTE = 60_000;
+const DAY_MS = 86_400_000;
+const MIN_STATS_KEY = 20;
+
+export interface LastTenOptions {
+  env: NodeJS.ProcessEnv;
+  log: Log;
+  trustedProxyHops: number;
+  allowedOrigins: readonly string[];
+  clientDistDir: string | undefined;
+  /** The app's own CORS rule, for /api/last-ten. The feed, the pictures and the embed script are open to every site. */
+  cors: RequestHandler;
+  /** Sends page loads on the old address to the current one. */
+  legacyRedirect: RequestHandler;
+  pool: () => Pool | undefined;
+}
+
+// Last Ten's routes: the API, the pages with their link previews, the pictures, the embed and the partner feed. Mount before the
+// app-wide cors(), which refuses other sites. `sendIndex` answers with the main site's page, its link preview filled in.
+export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex: RequestHandler; stop: () => Promise<void> } {
+  const { env, log, clientDistDir, pool } = options;
+  const bank = loadLastTenBank(env, log);
+  const base = siteBase(env.PUBLIC_BASE_URL, options.allowedOrigins);
+  const address = printedAddress(base);
+  const partners = parsePartners(env.LAST_TEN_FEED_KEYS, log);
+  const statsKey = env.LAST_TEN_STATS_KEY?.trim() || undefined;
+  if (statsKey && statsKey.length < MIN_STATS_KEY) log('warn', 'last_ten.stats_key_ignored', { reason: `needs at least ${MIN_STATS_KEY} characters` });
+  const statsOn = statsKey !== undefined && statsKey.length >= MIN_STATS_KEY;
+  const counting = env.LAST_TEN_COUNTING === 'on';
+  const counts = counting || statsOn ? new LastTenCounts(pool, log) : null;
+  const pictures = new PictureStore();
+  const limiter = createIpRateLimiter(options.trustedProxyHops);
+
+  const run = (handler: (req: Request, res: Response) => Promise<void>): RequestHandler => (req, res, next) => { handler(req, res).catch(next); };
+  const tooMany = (res: Response): void => { res.set({ 'Retry-After': '60', 'Cache-Control': 'no-store' }).status(429).json({ error: 'Too many requests. Try again in a minute.' }); };
+  const limit = (name: string, perMinute: number): RequestHandler => (req, res, next) => {
+    if (limiter.allow(req, name, perMinute, MINUTE)) next(); else tooMany(res);
+  };
+  const untilMidnight = (scope: 'public' | 'private', atMost: number, now: number): string =>
+    `${scope}, max-age=${Math.min(atMost, Math.floor((nextUtcMidnight(now) - now) / 1000))}`;
+  // One answer for every puzzle that cannot be had, so nothing tells a coming one from one that will never be.
+  const notFound = (res: Response): void => { res.set('Cache-Control', 'no-store').status(404).json({}); };
+  const shown = (day: LastTenDay) => ({ no: day.no, date: day.date, grade: day.grade, puzzle: packLastTen(day) });
+  const todays = (now: number): LastTenDay | null => playable(bank, lastTenToday(now), now);
+
+  // ---- API ----
+  // Reading a puzzle has no rate limit: it costs less than checking one, and a server-wide limit would shut players out on a busy day.
+  const api = express.Router();
+  api.use(options.cors);
+  api.get('/today', (_req, res) => {
+    const now = Date.now();
+    const today = todays(now);
+    if (!today) {
+      res.set('Cache-Control', 'no-store').status(503).json({ error: 'Last Ten is not available on this server right now.' });
+      return;
+    }
+    res.set('Cache-Control', untilMidnight('public', 300, now)).json({ today: shown(today), counting, nextAt: nextUtcMidnight(now) });
+  });
+  if (statsOn) {
+    api.get('/counts', limit('last-ten.counts', 30), run(async (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      if (!sameSecret(bearerOf(req) ?? '', statsKey)) { res.set('WWW-Authenticate', 'Bearer').status(401).json({ error: 'Wrong or missing key.' }); return; }
+      const asked = Number(req.query.days ?? 90);
+      const days = Number.isInteger(asked) ? Math.max(1, Math.min(400, asked)) : 90;
+      const now = Date.now();
+      const from = dailyDateOf(now - (days - 1) * DAY_MS);
+      const read = await counts!.read(from).catch(() => null);
+      if (!read) { res.status(503).json({ error: 'The database is not answering. Nothing is lost; try again later.' }); return; }
+      const today = dailyDateOf(now);
+      res.json({ counting, storage: counts!.storage(), from, to: today, ...summarise(read.counts, read.times, today) });
+    }));
+  }
+  api.post('/count', (_req, res, next) => { if (counting) next(); else res.status(204).end(); },
+    limit('last-ten.count', 300), express.json({ limit: '1kb' }), (req, res) => {
+      const now = Date.now();
+      const count = lastTenCountSchema.safeParse(req.body);
+      if (!count.success || count.data.no > lastTenToday(now)) { res.status(400).json({ error: 'Not a count.' }); return; }
+      counts!.record(count.data, now);
+      res.status(204).end();
+    });
+  api.get('/:no', (req, res) => {
+    const now = Date.now();
+    const no = String(req.params.no);
+    const day = /^[1-9]\d{0,4}$/.test(no) ? playable(bank, Number(no), now) : null;
+    if (!day) { notFound(res); return; }
+    res.set('Cache-Control', untilMidnight('public', 86_400, now)).json({ puzzle: shown(day) });
+  });
+  api.use((_req, res) => { notFound(res); });
+  // A body that is not JSON, or too big. Anything else goes to the app.
+  api.use((err: { status?: unknown }, _req: Request, res: Response, next: NextFunction) => {
+    if (typeof err.status === 'number' && err.status >= 400 && err.status < 500 && !res.headersSent) res.status(err.status).json({ error: 'Not a count.' });
+    else next(err);
+  });
+  app.use('/api/last-ten', api);
+
+  // ---- The feed, for any site ----
+  app.options('/feed/last-ten.json', (_req, res) => {
+    res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Allow-Headers': 'Authorization, If-None-Match', 'Access-Control-Max-Age': '86400' }).status(204).end();
+  });
+  app.get('/feed/last-ten.json', (_req, res, next) => {
+    res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'ETag' });
+    res.vary('Authorization');
+    next();
+  }, (req, res) => {
+    const now = Date.now();
+    const asked = req.headers.authorization !== undefined || req.query.key !== undefined;
+    const key = bearerOf(req) ?? (typeof req.query.key === 'string' ? req.query.key : '');
+    const partner = asked ? partnerOf(partners, key) : null;
+    // A partner's limit is its own, so nobody else can use it up.
+    if (!(partner ? limiter.allowUser(partner.name, 'last-ten.feed', 60, MINUTE) : limiter.allow(req, 'last-ten.feed', 60, MINUTE))) { tooMany(res); return; }
+    if (asked && !partner) {
+      res.set({ 'WWW-Authenticate': 'Bearer', 'Cache-Control': 'no-store' }).status(401).json({ error: 'Unknown key. Leave it out for the free sample.' });
+      return;
+    }
+    if (!bank) { res.set('Cache-Control', 'no-store').status(503).json({ error: 'The feed is not available right now.' }); return; }
+    if (partner) log('info', 'last_ten.feed', { partner: partner.name });
+    res.set('Cache-Control', partner ? untilMidnight('private', 300, now) : untilMidnight('public', 3600, now)).json(feedBody(bank, partner !== null, now, base));
+  });
+
+  // ---- Pictures ----
+  app.get('/last-ten/card/:file', run(async (req, res) => {
+    const now = Date.now();
+    const name = /^(.+)\.png$/.exec(String(req.params.file))?.[1] ?? '';
+    const dayNo = /^day-([1-9]\d{0,4})$/.exec(name)?.[1];
+    const result = unpackLastTenResult(name);
+    const day = playable(bank, result ? result.no : Number(dayNo ?? 0), now);
+    let id: string;
+    let svg: () => string;
+    if (name === 'site') [id, svg] = ['site', siteCardSvg];
+    else if (day) [id, svg] = [result ? packLastTenResult(result) : `day-${day.no}`, () => lastTenCardSvg(day, result, address)];
+    else { notFound(res); return; }
+    if (!pictures.has(id) && !limiter.allow(req, 'last-ten.card', 60, MINUTE)) {
+      tooMany(res);
+      return;
+    }
+    try {
+      const png = await pictures.get(id, svg);
+      // A picture of a day never changes. The site's own may, with a release.
+      res.set({ 'Cache-Control': id === 'site' ? 'public, max-age=86400' : 'public, max-age=31536000, immutable', 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' })
+        .type('png').send(png);
+    } catch (err) {
+      if (!(err instanceof PicturesBusy)) log('error', 'last_ten.picture_failed', { error: err instanceof Error ? err.message : 'unknown' });
+      res.set({ 'Retry-After': '5', 'Cache-Control': 'no-store' }).status(503).end();
+    }
+  }));
+
+  // ---- Pages ----
+  const sendPage = async (res: Response, file: string, preview: Preview): Promise<void> => {
+    let html: string | null = null;
+    if (clientDistDir) html = await readFile(path.join(clientDistDir, file), 'utf8').catch(() => null);
+    if (html === null) { res.set('Cache-Control', 'no-store').status(404).type('text').send('This page is not available on this server.'); return; }
+    // Always asked for again (cheaply, by ETag): the preview changes every day and the page's scripts with every release.
+    res.set('Cache-Control', 'no-cache').type('html').send(fillPreview(html, preview));
+  };
+  app.get('/last-ten/embed.js', (_req, res) => {
+    res.set({ 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' }).type('js').send(EMBED_SCRIPT);
+  });
+  app.get('/last-ten/embed', run(async (_req, res) => {
+    // The one page other sites may frame.
+    res.removeHeader('X-Frame-Options');
+    res.set('Content-Security-Policy', 'frame-ancestors *');
+    await sendPage(res, 'last-ten.html', lastTenPreview(base, todays(Date.now()), true));
+  }));
+  app.get(['/last-ten', '/last-ten/r/:code'], options.legacyRedirect, run(async (req, res) => {
+    const now = Date.now();
+    const result = unpackLastTenResult(String(req.params.code));
+    const known = result && playable(bank, result.no, now);
+    await sendPage(res, 'last-ten.html', known ? resultPreview(base, result) : lastTenPreview(base, todays(now)));
+  }));
+  // The built file under its own name would show the mark instead of a preview.
+  app.get(['/last-ten.html', '/last-ten/*'], (_req, res) => { res.redirect(302, '/last-ten'); });
+
+  return {
+    sendIndex: run(async (_req, res) => { await sendPage(res, 'index.html', sitePreview(base)); }),
+    stop: async () => { limiter.stop(); await counts?.stop(); }
+  };
+}

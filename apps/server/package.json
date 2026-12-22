@@ -15,6 +15,7 @@
     "test:integration": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@resvg/resvg-js": "2.6.2",
     "@upndown/engine": "0.1.0",
     "@upndown/profile": "0.1.0",
     "@upndown/shared-types": "0.1.0",

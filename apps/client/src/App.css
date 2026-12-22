@@ -3580,6 +3580,20 @@ button.daily-card:focus-visible {
   background: rgba(201, 162, 39, 0.16);
 }
 
+.last-ten-card {
+  text-decoration: none;
+  border: 0;
+  background: #0c1f3f;
+  color: #ffffff;
+  border-left: 10px solid #087f72;
+  border-right: 10px solid #d43a30;
+}
+
+.last-ten-card:hover,
+.last-ten-card:focus-visible {
+  background: #17305c;
+}
+
 .daily-card-title {
   font-weight: 700;
 }
