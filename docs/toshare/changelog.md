@@ -6,6 +6,11 @@ Created: 09-Nov-2026 19:09 CST
 
 | Date | ID | Change |
 |------|----|--------|
+| 2026-12-22 | — | Fix: after a game ends and the results are closed, the board offers Results/play again and Leave table, and the Victory banner can be hidden by tap (it needed Escape) |
+| 2026-12-22 | — | Fix: Settings shows Save game rules on the My settings tab too when the rules have changes, and says My settings save as you change them |
+| 2026-12-22 | — | Feat: playing the last card in your hand ends your turn; an auto-mark on the pile you play on is refreshed at once from the cards you still hold |
+| 2026-12-21 | — | Feat: cards 10 apart in your hand are linked: each run of two or more has its own color and an arc joining the cards |
+| 2026-12-21 | — | Feat: playing a card on a pile takes down your own mark on that pile at once; your other marks still stay until your turn is over |
 | 2026-12-21 | — | Security (Cloudflare security-audit run): engine.io 6.6.13 and ws 8.23 (a reset websocket upgrade could stop the server; an upgrade error listener as well); server-wide backstop on per-address rate limits (a padded X-Forwarded-For chose the address); time-zone cache bounded; saved seats tied to their account and cleared at sign-out; Daily Deal scores worked out on the server from replayed plays; one refusal for games a caller is not seated in; deals and trades shuffled with crypto random; filelock 4.7 in the training tools |
 | 2026-12-21 | — | Feat: guided first game, offered once on the landing screen: a short fixed deal with a coach that explains each step and suggests the next move. Counts for nothing but the new Graduate badge |
 | 2026-12-21 | — | Feat: Daily Deal, one solitaire deal a day, the same for everyone: Normal settings, no undo or cheats, one try. Shows the score, days in a row, the share of signed-in players beaten (no names), and Copy result |

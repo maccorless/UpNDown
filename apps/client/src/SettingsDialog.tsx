@@ -509,14 +509,17 @@ function OpenSettingsDialog({
 
         <footer className="settings-foot">
           <span className="settings-dirty" aria-live="polite">
-            {editable && dirty ? (tab === 'rules' ? 'Unsaved changes' : 'Game rules have unsaved changes. Closing discards them.') : (tab === 'mine' ? 'Nothing to save on this tab.' : '')}
+            {tab === 'mine'
+              ? (editable && dirty ? 'Your settings are saved as you change them. The game rules have unsaved changes.' : 'Your settings are saved as you change them.')
+              : (editable && dirty ? 'Unsaved changes' : '')}
           </span>
           <span className="settings-version">
             <img className="brand-logo settings-logo" src="/logo.png" alt="" width={28} height={26} />
             v{APP_VERSION}
           </span>
-          <button type="button" className="secondary" onClick={onClose}>{editable && dirty ? 'Discard' : 'Close'}</button>
-          {editable && tab === 'rules' ? (
+          <button type="button" className="secondary" onClick={onClose}>{editable && dirty ? 'Discard rule changes' : (tab === 'mine' ? 'Done' : 'Close')}</button>
+          {/* Shown on both tabs: rule changes made on one tab can be saved from the other. */}
+          {editable && (tab === 'rules' || dirty) ? (
             <button type="button" className="primary" onClick={onSave} disabled={saveDisabled}>
               Save game rules
             </button>

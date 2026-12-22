@@ -26,7 +26,8 @@ const CONFETTI = Array.from({ length: 36 }, (_, i) => ({
   color: CONFETTI_COLORS[i % CONFETTI_COLORS.length]
 }));
 
-export function EndGameSplash({ phase, state }: { phase: 'won' | 'lost'; state: GameState }): JSX.Element {
+// Tapping the banner (or Escape) hides it, so it never sits over the board for good.
+export function EndGameSplash({ phase, state, onDismiss }: { phase: 'won' | 'lost'; state: GameState; onDismiss?: () => void }): JSX.Element {
   const progress = deckProgress(state);
   const won = phase === 'won';
   return (
@@ -41,7 +42,8 @@ export function EndGameSplash({ phase, state }: { phase: 'won' | 'lost'; state: 
           ))}
         </div>
       ) : null}
-      <section className={`phase-splash ${phase}`} data-testid="phase-splash" aria-live="assertive">
+      <section className={`phase-splash ${phase}`} data-testid="phase-splash" aria-live="assertive" onClick={onDismiss}>
+        {onDismiss ? <button type="button" className="phase-splash-close" onClick={onDismiss} aria-label="Hide this banner">×</button> : null}
         <div className="phase-splash-label">{won ? 'Victory' : 'Defeat'}</div>
         <div className="phase-splash-title">{won ? 'Game Won' : 'Game Lost'}</div>
         <div className="phase-splash-subtitle">

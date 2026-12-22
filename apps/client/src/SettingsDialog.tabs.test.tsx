@@ -59,12 +59,13 @@ describe('settings are split by who they affect', () => {
     expect(screen.getByRole('switch', { name: /Pile arrows/ })).toBeTruthy();
   });
 
-  it('offers Save only for the game rules, since the other tab saves as you go', async () => {
+  it('says My settings save as you go, and offers Save there only when the game rules have changes', async () => {
     open(defaultMultiplayerSettings);
     expect(screen.getByRole('button', { name: 'Save game rules' })).toBeTruthy();
     await userEvent.click(mineTab());
     expect(screen.queryByRole('button', { name: 'Save game rules' })).toBeNull();
-    expect(screen.getByText('Nothing to save on this tab.')).toBeTruthy();
+    expect(screen.getByText('Your settings are saved as you change them.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
   });
 
   it('warns on the other tab when game rules have unsaved changes, so closing is never a surprise', async () => {
@@ -72,7 +73,10 @@ describe('settings are split by who they affect', () => {
     const { rerender } = render(<SettingsDialog mode="multiplayer" open settings={settings} editable validationError={null} onClose={vi.fn()} onChange={vi.fn()} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMarks={[]} onChangeAutoMarks={vi.fn()} />);
     rerender(<SettingsDialog mode="multiplayer" open settings={{ ...settings, privateGame: true }} editable validationError={null} onClose={vi.fn()} onChange={vi.fn()} enableSounds onToggleSounds={vi.fn()} showArrows onToggleArrows={vi.fn()} autoMarks={[]} onChangeAutoMarks={vi.fn()} />);
     await userEvent.click(mineTab());
-    expect(screen.getByText(/Game rules have unsaved changes/)).toBeTruthy();
+    expect(screen.getByText(/game rules have unsaved changes/)).toBeTruthy();
+    // The rule changes can be saved from this tab too, and the other button says plainly what it throws away.
+    expect(screen.getByRole('button', { name: 'Save game rules' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Discard rule changes' })).toBeTruthy();
   });
 });
 

@@ -3626,3 +3626,78 @@ button.daily-card:focus-visible {
   margin: 12px auto 0;
   text-align: center;
 }
+
+/* Cards 10 apart in the hand are linked: each chain has its own color, on the cards' border and in arcs drawn above them
+   (HandLinks). The arcs are a shape as well as a color, and each card's label names the cards it is linked with. */
+.cards-fan.has-links {
+  position: relative;
+  padding-top: 26px;
+}
+
+.hand-links {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 4;
+}
+
+.hand-link {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.hand-link-end {
+  stroke: none;
+}
+.hand-link-end.linked-0 { fill: #9b5de5; }
+.hand-link-end.linked-1 { fill: #e0479e; }
+.hand-link-end.linked-2 { fill: #f3722c; }
+.hand-link-end.linked-3 { fill: #00a6a6; }
+
+.card.linked {
+  border-color: var(--link);
+  background: color-mix(in srgb, var(--link) 16%, var(--card));
+  box-shadow: 0 0 0 2px var(--link), 0 4px 10px rgba(0, 0, 0, 0.18);
+  z-index: 2;
+}
+.card.linked.selected { box-shadow: 0 0 0 2px var(--link), 0 0 0 5px var(--accent), 0 4px 10px rgba(0, 0, 0, 0.18); }
+.linked-0 { --link: #9b5de5; stroke: #9b5de5; }
+.linked-1 { --link: #e0479e; stroke: #e0479e; }
+.linked-2 { --link: #f3722c; stroke: #f3722c; }
+.linked-3 { --link: #00a6a6; stroke: #00a6a6; }
+
+/* Once a game is over, the hand panel says so and offers the way on (results and play again; leave the table). */
+.game-over-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--line-strong);
+  background: var(--surface);
+  font-weight: 700;
+}
+.game-over-bar.won { border-color: var(--good); }
+.game-over-bar span { flex: 1 1 auto; }
+
+.phase-splash { cursor: pointer; }
+.phase-splash-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}

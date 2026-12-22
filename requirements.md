@@ -67,6 +67,7 @@ A cooperative multiplayer card game where players work together to play all thei
 #### Undo Functionality
 - Players can undo card plays within their current turn, one at a time, back to the start of turn
 - "End Turn" clears the undo stack — no cross-turn undo
+- Playing the last card in hand ends the turn automatically (at a table, while the game is still on)
 - Multiplayer undo is server-authoritative (snapshot stack in `GameRoom`, recorded only for accepted plays, capped at 100)
 - Solitaire undo is client-side
 - The Undo setting (`cheatLimits.undo`) is Off, Once or Unlimited. Absent, it follows `allowUndo` (Unlimited when on) at a table and is Unlimited in solitaire. Once allows one undo for the whole game, refused after that (`undoRefusal`). `allowUndo` is kept in step (on unless Off). The Undo button is shown only when undo is allowed and a card has been played this turn, and is greyed out once the one undo is used
@@ -103,7 +104,7 @@ A cooperative multiplayer card game where players work together to play all thei
 - Purely communicative — no mechanical effect
 - Click your indicator slot to cycle: off → like → love → really love → off
 - Each player has a fixed slot per pile (players 1–3 in the top row, 4–6 in the bottom row, above and below the card)
-- A player's own reactions stay up through their turn and clear when it is over: hand reactions clear; auto-marks are brought up to date
+- A player's own reactions stay up through their turn and clear when it is over: hand reactions clear; auto-marks are brought up to date. Playing a card on a pile takes down the player's own mark on that pile at once; with auto-mark on it is marked again from the cards left
 - Cannot set reactions during your own turn
 - **Auto-mark piles** (My settings, tables only): three boxes, Like, Love and Really love; the server marks the player's piles at the ticked levels by the robots' rule below (none ticked switches it off)
 - When a person newly marks a pile really love (by hand or by auto-mark), the whole table gets a notice naming them and the pile (`game:reactionNotice`); never for robots, likes or loves
@@ -215,14 +216,14 @@ Settings dialog: two tabs, split by who a setting affects, each with a one-line 
 - **Desktop-focused design** (mobile planned for future)
 - **Visual Pile Differentiation**: Ascending = green tones, Descending = red/pink tones
 - **Game State Displays**:
-  - ✅ Player's own cards (full visibility)
+  - ✅ Player's own cards (full visibility). Cards exactly 10 apart are linked: each run of two or more (14, 24, 34) has its own color on the cards and an arc joining each to the next; a gap breaks a run, wild cards are never in one, and each card's label names the cards it is linked with
   - ✅ Number of cards in other players' hands (count only)
   - ✅ Current game phase and turn indicator
   - ✅ Draw pile count
   - ✅ Game ID with one-click invite link copy
   - ✅ Turn sequence display (dot strip + "Your turn in X" label)
   - ✅ When the turn is yours: a "Your turn: play at least N cards" banner over the hand and a highlighted hand panel
-  - ✅ A won or lost game shows no End Game button; a Results button reopens the results (Play Again, for any player at the table; Back to Lobby, for the host)
+  - ✅ A won or lost game shows no End Game button; a Results button reopens the results (Play Again, for any player at the table; Back to Lobby, for the host). Once the results are closed, the hand panel says the game is over and offers "Results, play again" and, at a table, "Leave table"; the Victory/Defeat banner hides with its × or a tap (or Escape)
   - ✅ Pile reaction indicators (👍 ❤️ 🔥 per player per pile)
   - ✅ Backward-10 special play animation (golden flash + floating label)
   - ✅ End-game confirmation modal (prevents accidental game termination)
@@ -337,6 +338,7 @@ End-game statistics modal shows:
 42. Game score 0 to 100 on the end screens and in the profile
 43. Daily Deal: one seeded solitaire deal a day (UTC), Normal settings, no undo or cheats, played once; score, streak, share of signed-in players beaten (`POST /api/me/daily` takes the game's card plays and the server replays them to work out the score, `GET /api/daily/<date>`, counts in bins, no names), Copy result
 44. Guided first game with a coach panel, offered once; counts only for the Graduate badge
+45. Cards 10 apart in the hand are linked by color and an arc
 
 ### Planned Features 🔄
 

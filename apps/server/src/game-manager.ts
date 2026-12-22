@@ -201,6 +201,8 @@ export class GameManager {
   private readonly announcedReallyLoves = new Map<string, Set<string>>();
   // Which marks the server itself put on each pile, per game and person: a level (an auto-mark or robot mark), or 'hand' once the person
   // has set or cleared that pile by hand this turn. The server changes only the piles it placed itself; a hand decision stands.
+  // Games whose marks changed outside the sync (a person's mark taken down by their own play): the next sync reports a change.
+  private readonly marksTouched = new Set<string>();
   private readonly markClaims = new Map<string, Map<string, Map<number, ReactionType | 'hand'>>>();
   // Who was on turn at the last sync, per game: when the turn moves on, that person's own marks clear.
   private readonly lastOnTurn = new Map<string, string>();
@@ -292,6 +294,7 @@ export class GameManager {
   // Everything about a game's marks, when the game's marks are gone for good.
   private dropReactions(gameId: string): void {
     this.reactions.delete(gameId);
+    this.marksTouched.delete(gameId);
     this.announcedReallyLoves.delete(gameId);
     this.markClaims.delete(gameId);
     this.lastOnTurn.delete(gameId);
@@ -681,8 +684,56 @@ export class GameManager {
     }
     room.gameState = nextState;
     room.updatedAtMs = Date.now();
+    this.refreshMarkOnPlayedPile(nextState, playerId, payload.pileId);
     this.recordIfFinished(room, previous, nextState);
-    return nextState;
+    return this.endTurnIfHandEmpty(room, playerId) ?? nextState;
+  }
+
+  // A player who has just played the last card in their hand has nothing left to do this turn, so the turn ends by itself.
+  // Only at a table (a solitaire turn never ends), and only while the game is still on.
+  private endTurnIfHandEmpty(room: GameRoom, playerId: string): GameState | null {
+    const state = room.gameState;
+    if (state.isSolitaire || state.gamePhase !== 'playing') return null;
+    const onTurn = state.players[state.currentPlayerIndex];
+    if (onTurn?.id !== playerId || onTurn.hand.length > 0) return null;
+    let ended: GameState;
+    try {
+      ended = endTurn(state, playerId);
+    } catch {
+      return null;
+    }
+    room.gameState = ended;
+    room.turnUndoStack = [];
+    this.recordIfFinished(room, state, ended);
+    return ended;
+  }
+
+  // Playing on a pile takes down the player's own mark on it (set by hand or by auto-mark): they have acted on it. With
+  // auto-mark on, the pile is marked again at once from the cards they still hold, so the mark says whether they have another
+  // good card for it. Their marks on the other piles stay until their turn is over.
+  private refreshMarkOnPlayedPile(state: GameState, playerId: string, pileId: number): void {
+    const gameId = state.gameId;
+    const before = this.reactions.get(gameId)?.get(playerId)?.get(pileId);
+    const row = this.reactions.get(gameId)?.get(playerId);
+    row?.delete(pileId);
+    if (row && row.size === 0) this.reactions.get(gameId)?.delete(playerId);
+    const claims = this.markClaims.get(gameId)?.get(playerId);
+    if (claims?.delete(pileId) && claims.size === 0) this.markClaims.get(gameId)?.delete(playerId);
+
+    const player = state.players.find((p) => p.id === playerId);
+    const pile = state.foundationPiles.find((p) => p.id === pileId);
+    const level = player && pile && !player.robot && !state.settings.silentTable && (player.autoMarks?.length ?? 0) > 0
+      ? autoMarkLevel(player.hand, pile, state.settings, player.autoMarks ?? [])
+      : null;
+    if (level) {
+      const board = this.reactions.get(gameId) ?? new Map<string, Map<number, ReactionType>>();
+      this.reactions.set(gameId, board);
+      board.set(playerId, (board.get(playerId) ?? new Map<number, ReactionType>()).set(pileId, level));
+      const byPlayer = this.markClaims.get(gameId) ?? new Map<string, Map<number, ReactionType | 'hand'>>();
+      this.markClaims.set(gameId, byPlayer);
+      byPlayer.set(playerId, (byPlayer.get(playerId) ?? new Map<number, ReactionType | 'hand'>()).set(pileId, level));
+    }
+    if ((level ?? undefined) !== before) this.marksTouched.add(gameId);
   }
 
   undoLastPlay(playerId: string, gameId: string): GameState {
@@ -1268,7 +1319,7 @@ export class GameManager {
     const board = this.reactions.get(gameId) ?? new Map<string, Map<number, ReactionType>>();
     const claimsByPlayer = this.markClaims.get(gameId) ?? new Map<string, Map<number, ReactionType | 'hand'>>();
     const announced = this.announcedReallyLoves.get(gameId) ?? new Set<string>();
-    let changed = false;
+    let changed = this.marksTouched.delete(gameId);
     const reallyLoved: ReactionSync['reallyLoved'] = [];
     const allLevels: ReactionType[] = ['like', 'love', 'really_love'];
 

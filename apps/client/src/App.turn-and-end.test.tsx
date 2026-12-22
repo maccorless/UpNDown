@@ -105,4 +105,17 @@ describe('App: a multiplayer turn and the end of a game', () => {
     await user.click(screen.getByTestId('show-results'));
     expect(screen.getByRole('button', { name: 'Back to Lobby' })).toBeTruthy();
   });
+
+  // After the results are closed the board itself says the game is over and offers the way on, so nobody is left stuck.
+  it('offers the results and leaving on the board once the results are closed, and the banner can be hidden', async () => {
+    const user = await hostGame();
+    act(() => mock.serverEmit('game:updated', { ...playing(), gamePhase: 'won', drawPile: [], players: playing().players.map((p) => ({ ...p, hand: [] })) }));
+    await user.click(await screen.findByRole('button', { name: 'Close' }));
+    expect(screen.getByTestId('game-over-bar').textContent).toContain('Game won.');
+    expect(screen.getByTestId('game-over-leave')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Hide this banner' }));
+    expect(screen.queryByTestId('phase-splash')).toBeNull();
+    await user.click(screen.getByTestId('game-over-results'));
+    expect(screen.getByRole('button', { name: 'Back to Lobby' })).toBeTruthy();
+  });
 });

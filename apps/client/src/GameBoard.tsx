@@ -8,6 +8,8 @@ import { ConnectionNotices, hasConnectionNotices } from './ConnectionNotices.js'
 import { EndGameSplash } from './EndGame.js';
 import { buildInviteLink } from './game-url.js';
 import { RobotLastTurn } from './RobotLastTurn.js';
+import { HandLinks } from './HandLinks.js';
+import { linksByCard, tenChains } from './hand-links.js';
 
 function sortByValue(cards: Card[]): Card[] {
   return [...cards].sort((a, b) => a.value - b.value);
@@ -51,6 +53,9 @@ interface GameBoardProps {
   canUndo?: boolean | undefined;
   onKickPlayer?: ((targetPlayerId: string) => void) | undefined;
   onTakeOverHost?: ((hostId: string) => void) | undefined;
+  // Once the game is over: reopen the results (absent while they are open), and leave the table (multiplayer).
+  onShowResults?: (() => void) | undefined;
+  onLeave?: (() => void) | undefined;
   isHost?: boolean | undefined;
   // The guided first game's coach panel, shown above the hand.
   coach?: ReactNode | undefined;
@@ -92,6 +97,8 @@ export function GameBoard(props: GameBoardProps): JSX.Element {
     canUndo,
     onKickPlayer,
     onTakeOverHost,
+    onShowResults,
+    onLeave,
     isHost: isHostProp
   } = props;
 
@@ -107,6 +114,9 @@ export function GameBoard(props: GameBoardProps): JSX.Element {
   const progress = deckProgress(gameState);
   const selectedCard = sortedHand.find((card) => card.id === selectedCardId) ?? null;
   const isCompactHand = sortedHand.length >= 8;
+  // Cards 10 apart are shown linked, each chain in its own color (see hand-links.ts).
+  const chains = tenChains(sortedHand);
+  const links = linksByCard(chains);
 
   const unplayableIds = gameState.gamePhase === 'playing'
     ? new Set(
@@ -151,7 +161,7 @@ export function GameBoard(props: GameBoardProps): JSX.Element {
   return (
     <div className={`gameboard ${mode === 'multiplayer' ? 'gameboard-multi' : 'gameboard-solo'}${mode === 'multiplayer' && hasConnectionNotices(gameState.reconnection, playerId ?? '') ? ' has-notices' : ''}`}>
       {(gameState.gamePhase === 'won' || gameState.gamePhase === 'lost') && !dismissedPhaseSplash ? (
-        <EndGameSplash phase={gameState.gamePhase} state={gameState} />
+        <EndGameSplash phase={gameState.gamePhase} state={gameState} onDismiss={() => setDismissedPhaseSplash(true)} />
       ) : null}
 
       {mode === 'multiplayer' ? <ConnectionNotices reconnection={gameState.reconnection} viewerId={playerId ?? ''} players={gameState.players} onKick={(id) => onKickPlayer?.(id)} onTakeOver={(id) => onTakeOverHost?.(id)} /> : null}
@@ -386,6 +396,14 @@ export function GameBoard(props: GameBoardProps): JSX.Element {
           </div>
         ) : null}
         {props.coach ?? null}
+        {gameState.gamePhase === 'won' || gameState.gamePhase === 'lost' ? (
+          // The game is over: the way on is always on the board, not only in the header, so nobody is left with nothing to press.
+          <div className={`game-over-bar ${gameState.gamePhase}`} data-testid="game-over-bar">
+            <span>{gameState.gamePhase === 'won' ? 'Game won.' : 'Game over.'} What next?</span>
+            {onShowResults ? <button type="button" className="primary" onClick={onShowResults} data-testid="game-over-results">Results, play again</button> : null}
+            {onLeave ? <button type="button" className="secondary" onClick={onLeave} data-testid="game-over-leave">Leave table</button> : null}
+          </div>
+        ) : null}
         <div className="hand-header">
           <div className="hand-title">
             <h2>Your Hand</h2>
@@ -433,23 +451,27 @@ export function GameBoard(props: GameBoardProps): JSX.Element {
             ) : null}
           </div>
         </div>
-        <div className={`cards-fan ${isCompactHand ? 'compact' : ''}`} style={{ '--hand-n': Math.max(1, sortedHand.length), '--hand-gaps': Math.max(1, sortedHand.length - 1) } as React.CSSProperties}>
-          {sortedHand.map((card) => (
+        <div className={`cards-fan ${isCompactHand ? 'compact' : ''}${chains.length > 0 ? ' has-links' : ''}`} style={{ '--hand-n': Math.max(1, sortedHand.length), '--hand-gaps': Math.max(1, sortedHand.length - 1) } as React.CSSProperties}>
+          {sortedHand.map((card) => {
+            const link = links.get(card.id);
+            return (
             <button
               key={card.id}
               type="button"
-              className={`card${card.wild ? ' wild' : ''} ${selectedCardId === card.id ? 'selected' : ''} ${unplayableIds.has(card.id) ? 'card-unplayable' : ''}${hintCardId === card.id ? ' hinted' : ''}`}
+              className={`card${card.wild ? ' wild' : ''} ${selectedCardId === card.id ? 'selected' : ''} ${unplayableIds.has(card.id) ? 'card-unplayable' : ''}${hintCardId === card.id ? ' hinted' : ''}${link ? ` linked linked-${link.chain}` : ''}`}
               onClick={() => {
                 if (inputsDisabled) return;
                 setSelectedCardId(card.id);
               }}
               data-testid={`hand-card-${card.id}`}
-              aria-label={card.wild ? 'Wild card: a backward 10 on any pile' : `Card ${card.value}`}
+              aria-label={card.wild ? 'Wild card: a backward 10 on any pile' : `Card ${card.value}${link ? `, linked by tens with ${link.others.join(' and ')}` : ''}`}
               disabled={inputsDisabled}
             >
               {card.wild ? <span className="wild-star" aria-hidden="true">★</span> : card.value}
             </button>
-          ))}
+            );
+          })}
+          <HandLinks chains={chains} />
         </div>
       </section>
 

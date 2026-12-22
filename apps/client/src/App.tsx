@@ -1472,7 +1472,7 @@ export function App(): JSX.Element {
           canUndo={solitaireUndoStack.length > 0 && !undoRefusal(solitaireState, SOLO_PLAYER_ID)}
           {...(cheatStatusList.length > 0 ? { onOpenCheats: () => setCheatsOpen('panel') } : {})}
           hintCardId={hint?.cardId}
-          hintPileId={hint?.pileId}
+          hintPileId={hint?.pileId} onShowResults={statsModalOpen ? undefined : () => setDismissedStatsModalKey(null)}
           {...(isGuidedRun(solitaireRunId) ? { coach: <GuidedCoach state={solitaireState} playerId={SOLO_PLAYER_ID} /> } : {})}
         />
         ) : (
@@ -1533,12 +1533,10 @@ export function App(): JSX.Element {
                 gameState={multiplayerState}
                 selectedCardId={multiplayerSelectedCardId}
                 setSelectedCardId={setMultiplayerSelectedCardId}
-                onPlayPile={(pileId) => {
-                  void handleMultiplayerPlayCard(pileId);
-                }}
-                onEndTurn={() => {
-                  void handleMultiplayerEndTurn();
-                }}
+                onPlayPile={(pileId) => { void handleMultiplayerPlayCard(pileId); }}
+                onEndTurn={() => { void handleMultiplayerEndTurn(); }}
+                onShowResults={statsModalOpen ? undefined : () => setDismissedStatsModalKey(null)}
+                onLeave={() => { void handleLeaveMultiplayer(); }}
                 playerId={playerId}
                 interactionDisabled={multiplayerInteractionDisabled}
                 onSetReaction={sendSetReaction}
