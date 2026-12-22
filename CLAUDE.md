@@ -201,7 +201,7 @@ Server-push events (no ack): `server:ready`, `game:updated`, `game:reactionsUpda
 
 ```
 apps/client:          559 tests across 64 files — must all pass
-apps/server:          550 tests across 60 files (40 skipped: Postgres-only) — must all pass
+apps/server:          551 tests across 60 files (40 skipped: Postgres-only) — must all pass
 packages/engine:      213 tests across 21 files — must all pass
 packages/profile:     80 tests across 6 files — must all pass
 packages/shared-types: 61 tests across 6 files — must all pass

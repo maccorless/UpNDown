@@ -62,6 +62,15 @@ describe('what the page is told about saving', () => {
     await new Promise((resolve) => { setTimeout(resolve, 100); });
     expect(logs.length).toBe(after); // and stops trying once stopped
   });
+  it('says nothing about an attempt it was stopped in the middle of', async () => {
+    logs.length = 0;
+    const auth = createAuthRuntime({ ...configured, DATABASE_URL: 'postgres://u:p@127.0.0.1:1/none' }, log as never, { retryMs: 1 });
+    const started = auth.start();
+    await auth.stop();
+    await started;
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    expect(logs.filter((entry) => entry.event === 'auth.disabled')).toEqual([]);
+  });
 
   it('turns "ok" into "down" while saved games cannot be written, and back when they can', async () => {
     const auth = createAuthRuntime({}, log as never, { overrides: { settings: {} as never, store: {} as never, provider: { id: 'fake' } as never } });

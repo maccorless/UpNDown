@@ -143,13 +143,13 @@ export function createAuthRuntime(
           enabledListeners.forEach((listener) => listener());
         } catch (err) {
           await candidate.end().catch(() => undefined);
+          // Stopped while it was trying: nothing to report, and nothing to try again.
+          if (stopping) return;
           log('error', 'auth.disabled', { reason: 'database unavailable', error: err instanceof Error ? err.message : 'unknown' });
           // The database is configured but not answering. Try again, so a boot while it is down does not leave sign-in and
           // saving off until the next restart.
-          if (!stopping) {
-            retryTimer = setTimeout(() => { void attempt(); }, retryMs);
-            retryTimer.unref();
-          }
+          retryTimer = setTimeout(() => { void attempt(); }, retryMs);
+          retryTimer.unref();
         }
       };
       await attempt();
