@@ -54,7 +54,7 @@ export interface LastTenResult {
   seconds: number;
   /** For each of the ten steps, how many times a play there led off the one answer. */
   wrong: readonly number[];
-  /** How many times the player asked to be put back on track. */
+  /** How many times the player pressed Check, which undoes any wrong plays. */
   nudges: number;
 }
 export const LAST_TEN_MAX_SECONDS = 5999;
@@ -72,7 +72,7 @@ export const lastTenWrongTurns = (r: LastTenResult): number => r.wrong.reduce((s
 export const lastTenClock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 export function lastTenVerdict(r: LastTenResult): string {
   const turns = lastTenWrongTurns(r);
-  if (r.nudges > 0) return `Solved with ${r.nudges === 1 ? 'a nudge' : `${r.nudges} nudges`}`;
+  if (r.nudges > 0) return `Solved with ${r.nudges === 1 ? 'a check' : `${r.nudges} checks`}`;
   return turns === 0 ? 'Not one wrong turn' : `${turns} wrong turn${turns === 1 ? '' : 's'}`;
 }
 

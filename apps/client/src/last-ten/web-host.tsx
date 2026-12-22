@@ -1,28 +1,63 @@
 import { lastTenClock, lastTenVerdict, packLastTenResult, unpackLastTen, unpackLastTenResult, type LastTenDay, type LastTenResult } from '@upndown/shared-types';
+import { useState } from 'react';
 import type { LastTenHost } from './host.js';
-import { reminderCalendar } from './save.js';
+import { LAST_TEN_KEY, reminderCalendar } from './save.js';
 
 // Last Ten on our own site, and in a frame on somebody else's.
-export const LAST_TEN_KEY = 'upndown.last-ten.v1';
 
 export function linkedResult(path: string): LastTenResult | null {
   const code = /^\/last-ten\/r\/([\d-]+)$/.exec(path)?.[1];
   return code ? unpackLastTenResult(code) : null;
 }
+// The friend's result this page was opened with. The address becomes the plain one, so passing it on or keeping it as a bookmark
+// does not pass on somebody else's result; the history entry remembers the friend for a reload.
+export function takeFriend(): LastTenResult | null {
+  const linked = linkedResult(location.pathname);
+  if (linked) {
+    history.replaceState({ lastTenFriend: packLastTenResult(linked) }, '', '/last-ten');
+    return linked;
+  }
+  const kept = (history.state as { lastTenFriend?: unknown } | null)?.lastTenFriend;
+  return typeof kept === 'string' ? unpackLastTenResult(kept) : null;
+}
 const site = (): string => `${location.origin}/last-ten`;
 export const shareLink = (result: LastTenResult): string => `${site()}/r/${packLastTenResult(result)}`;
-export const shareText = (result: LastTenResult): string => `Last Ten No. ${result.no}: ${lastTenClock(result.seconds)}. ${lastTenVerdict(result)}.\n${shareLink(result)}`;
+export const shareText = (result: LastTenResult): string => `I solved Last Ten No. ${result.no} in ${lastTenClock(result.seconds)}. ${lastTenVerdict(result)}. Can you beat it? Ten cards, two minutes, free:\n${shareLink(result)}`;
 
 // The PNG the link preview shows, fetched as soon as the puzzle is solved: a phone lets a page share only right after a tap.
-let picture: File | null = null;
+let picture: { code: string; file: File } | null = null;
 const pictureUrl = (result: LastTenResult): string => `/last-ten/card/${packLastTenResult(result)}.png`;
 async function fetchPicture(result: LastTenResult): Promise<void> {
-  try {
-    const response = await fetch(pictureUrl(result));
-    if (response.ok) picture = new File([await response.blob()], `last-ten-${result.no}.png`, { type: 'image/png' });
-  } catch {
-    picture = null;
+  const code = packLastTenResult(result);
+  if (picture?.code === code) return;
+  picture = null;
+  for (let left = 1; left >= 0; left -= 1) {
+    try {
+      const response = await fetch(pictureUrl(result));
+      // A busy server sends the day's plain picture instead; this one is worth asking for again.
+      if (response.ok && response.headers.get('X-Last-Ten-Picture') !== 'plain') {
+        picture = { code, file: new File([await response.blob()], `last-ten-${result.no}.png`, { type: 'image/png' }) };
+        return;
+      }
+    } catch { /* Offline: the text and link can still be shared. */ }
+    if (left > 0) await new Promise((resolve) => { setTimeout(resolve, 3000); });
   }
+}
+
+// Copying the old way still works in a frame that may not use the clipboard.
+function copyOldWay(text: string): boolean {
+  const focused = document.activeElement;
+  const field = document.createElement('textarea');
+  field.value = text;
+  field.readOnly = true;
+  field.style.cssText = 'position:fixed;top:0;opacity:0';
+  document.body.append(field);
+  field.select();
+  let copied = false;
+  try { copied = document.execCommand('copy'); } catch { /* Not here. */ }
+  field.remove();
+  if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+  return copied;
 }
 
 async function share(_day: LastTenDay, result: LastTenResult): ReturnType<LastTenHost['share']> {
@@ -30,7 +65,7 @@ async function share(_day: LastTenDay, result: LastTenResult): ReturnType<LastTe
   // On a computer the share sheet is a detour: copying is what people expect.
   const touch = matchMedia('(pointer: coarse)').matches;
   if (touch && typeof navigator.share === 'function') {
-    const files = picture ? [picture] : [];
+    const files = picture?.code === packLastTenResult(result) ? [picture.file] : [];
     const withPicture = files.length > 0 && navigator.canShare?.({ files, text });
     try {
       await navigator.share(withPicture ? { files, text } : { text });
@@ -43,7 +78,7 @@ async function share(_day: LastTenDay, result: LastTenResult): ReturnType<LastTe
     await navigator.clipboard.writeText(text);
     return 'copied';
   } catch {
-    return 'failed';
+    return copyOldWay(text) ? 'copied' : 'failed';
   }
 }
 
@@ -55,19 +90,40 @@ function remind(no: number): void {
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
 
+function Reminder({ no }: { no: number }): JSX.Element {
+  const [saved, setSaved] = useState(false);
+  return (
+    <>
+      <button type="button" className="lt-second" onClick={() => { remind(no); setSaved(true); }}>Add a daily reminder</button>
+      <p className="lt-small" role="status">{saved ? 'Open the downloaded file to add it to your calendar.' : 'For your own calendar. No email needed.'}</p>
+    </>
+  );
+}
+
+const stored = (): string | null => {
+  try { return localStorage.getItem(LAST_TEN_KEY); } catch { return null; /* Storage blocked: play without it. */ }
+};
+
 export function webHost(place: 'site' | 'embed'): LastTenHost {
   return {
     place,
-    friend: linkedResult(location.pathname),
+    friend: place === 'site' ? takeFriend() : null,
+    renews: true,
     async load() {
-      const response = await fetch('/api/last-ten/today');
+      const response = await fetch('/api/last-ten/today', { cache: 'no-store' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const { today, counting, nextAt } = await response.json() as { today: { no: number; date: string; grade: number; puzzle: string }; counting: boolean; nextAt: number };
+      const { today, counting, now, nextAt } = await response.json() as { today: { no: number; date: string; grade: number; puzzle: string }; counting: boolean; now: number; nextAt: number };
       const puzzle = unpackLastTen(today.puzzle);
       if (!puzzle) throw new Error('Unreadable puzzle');
-      let saved: string | null = null;
-      try { saved = localStorage.getItem(LAST_TEN_KEY); } catch { /* Storage blocked: play without it. */ }
-      return { today: { no: today.no, date: today.date, grade: today.grade, ...puzzle }, counting, nextAt, saved };
+      // By this device's clock, which may be wrong.
+      const here = Date.now() + (nextAt - now);
+      return { today: { no: today.no, date: today.date, grade: today.grade, ...puzzle }, counting, nextAt: here, saved: stored() };
+    },
+    stored,
+    watch(changed) {
+      const heard = (event: StorageEvent): void => { if (event.key === LAST_TEN_KEY) changed(); };
+      window.addEventListener('storage', heard);
+      return () => window.removeEventListener('storage', heard);
     },
     save(text) {
       try { localStorage.setItem(LAST_TEN_KEY, text); } catch { /* Full or blocked: today's game still goes on in this page. */ }
@@ -77,12 +133,13 @@ export function webHost(place: 'site' | 'embed'): LastTenHost {
     },
     shareLabel: 'Share your result',
     share,
+    shareText,
     prepare: (_day, result) => { void fetchPicture(result); },
     after: (day, result) => (
-      <p className="lt-links">
-        <a href={pictureUrl(result)} download={`last-ten-${result.no}.png`}>Save the picture</a>
-        {place === 'site' ? <button type="button" className="lt-link" onClick={() => remind(day.no)}>Remind me daily</button> : null}
-      </p>
+      <>
+        {place === 'site' ? <Reminder no={day.no} /> : null}
+        <p className="lt-links"><a href={pictureUrl(result)} download={`last-ten-${result.no}.png`}>Save the picture</a></p>
+      </>
     ),
     foot: place === 'site' ? <a href="/">Play the full game, UpNDown</a> : <a href="/last-ten" target="_blank" rel="noopener">Last Ten by UpNDown</a>
   };

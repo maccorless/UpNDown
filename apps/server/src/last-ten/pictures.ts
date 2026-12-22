@@ -41,7 +41,8 @@ export class PictureStore {
   /** True when asking for it costs no drawing. */
   has(name: string): boolean { return this.kept.has(name) || this.drawing.has(name); }
 
-  async get(name: string, svg: () => string): Promise<Buffer> {
+  /** `always`: waits however long the queue is, for the few pictures everything else falls back on (one a day, and the site's). */
+  async get(name: string, svg: () => string, always = false): Promise<Buffer> {
     const kept = this.kept.get(name);
     if (kept) {
       this.kept.delete(name);
@@ -50,16 +51,16 @@ export class PictureStore {
     }
     const underway = this.drawing.get(name);
     if (underway) return underway;
-    const job = this.draw(name, svg).finally(() => { this.drawing.delete(name); });
+    const job = this.draw(name, svg, always).finally(() => { this.drawing.delete(name); });
     this.drawing.set(name, job);
     return job;
   }
 
-  private async draw(name: string, svg: () => string): Promise<Buffer> {
+  private async draw(name: string, svg: () => string, always: boolean): Promise<Buffer> {
     if (this.active >= AT_ONCE) {
-      if (this.waiting.length >= MAX_WAITING) throw new PicturesBusy('Too many pictures being drawn');
+      if (!always && this.waiting.length >= MAX_WAITING) throw new PicturesBusy('Too many pictures being drawn');
       // The one that finishes hands its place over, so `active` stays as it is.
-      await new Promise<void>((resolve) => { this.waiting.push(resolve); });
+      await new Promise<void>((resolve) => { if (always) this.waiting.unshift(resolve); else this.waiting.push(resolve); });
     } else this.active += 1;
     try {
       const png = await this.render(svg());

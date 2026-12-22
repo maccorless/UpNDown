@@ -11,7 +11,7 @@ There are two piles, Up and Down, and ten cards in three stacks. All cards are f
 - Only the front card of each stack can move.
 - **Up** takes a higher card. **Down** takes a lower one.
 - Either pile also takes a card exactly 10 back: on Up, 47 can go on 57.
-- **Take back** undoes a card, **Start over** undoes all of them, and **Nudge** takes back every card since the first wrong turn.
+- **Take back** undoes a card, **Start over** undoes all of them, and **Check** takes back every card since the first wrong turn.
 
 Puzzles are easiest on Monday and hardest on Sunday. A new one starts each day at midnight UTC.
 

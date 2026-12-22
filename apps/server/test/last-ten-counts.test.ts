@@ -47,7 +47,7 @@ describe('counting over HTTP', () => {
   it('refuses what is not a count, including one of a coming puzzle or with anything extra', async () => {
     rig = await lastTenRig({ day: 40, env: { LAST_TEN_COUNTING: 'on', LAST_TEN_STATS_KEY: STATS } });
     const good = { event: 'start', place: 'site', no: 40 };
-    for (const bad of ['{', {}, { ...good, no: 41 }, { ...good, no: 0 }, { ...good, event: 'login' }, { ...good, place: 'elsewhere' }, { ...good, id: 'someone' }, { ...good, event: 'finish', seconds: 99_999 }]) {
+    for (const bad of ['{', {}, { ...good, no: 41 }, { ...good, no: 38 }, { ...good, place: 'reddit' }, { ...good, no: 0 }, { ...good, event: 'login' }, { ...good, place: 'elsewhere' }, { ...good, id: 'someone' }, { ...good, event: 'finish', seconds: 99_999 }]) {
       const reply = await rig.send('POST', '/api/last-ten/count', bad);
       expect(reply.status).toBe(400);
       expect(reply.text).not.toMatch(/ at |node_modules/);
@@ -55,6 +55,18 @@ describe('counting over HTTP', () => {
     expect((await rig.send('POST', '/api/last-ten/count', { ...good, event: 'x'.repeat(2000) })).status).toBe(413);
     expect((await rig.send('POST', '/api/last-ten/count', good, { origin: 'https://someone.example' })).status).toBe(500);
     expect((await rig.get('/api/last-ten/counts', bearer)).json().totals.start).toBe(0);
+  });
+
+  it('takes a count of yesterday\'s puzzle, says how many came too fast, and never locks the owner out', async () => {
+    rig = await lastTenRig({ day: 40, env: { LAST_TEN_COUNTING: 'on', LAST_TEN_STATS_KEY: STATS } });
+    const post = () => rig.send('POST', '/api/last-ten/count', { event: 'finish', place: 'site', no: 39, seconds: 9 });
+    const said: number[] = [];
+    for (let i = 0; i < 21; i += 1) said.push(...(await Promise.all(Array.from({ length: 50 }, post))).map((r) => r.status));
+    expect([said.filter((s) => s === 204).length, said.filter((s) => s === 429).length]).toEqual([1000, 50]);
+    let wrong = 0;
+    for (let i = 0; i < 40; i += 1) wrong = (await rig.get('/api/last-ten/counts', { authorization: 'Bearer nope' })).status;
+    expect(wrong).toBe(429);
+    expect((await rig.get('/api/last-ten/counts', bearer)).json()).toMatchObject({ refused: 50, totals: { finish: 1000 } });
   });
 
   it('shows the totals only to someone with the key, and hides the page when there is none', async () => {

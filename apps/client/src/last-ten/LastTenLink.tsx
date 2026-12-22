@@ -1,0 +1,26 @@
+import { useState } from 'react';
+import { dailyDateOf, lastTenClock, lastTenNumber } from '@upndown/shared-types';
+import { LAST_TEN_KEY, lastTenStreak, readSave, resultOf } from './save.js';
+
+// The way to Last Ten from the front page. It is a page of its own (last-ten.html), so a link, not a screen of this app.
+export function LastTenLink(): JSX.Element {
+  const [said] = useState(() => {
+    const now = Date.now();
+    const no = lastTenNumber(dailyDateOf(now));
+    let save = readSave(null);
+    try { save = readSave(localStorage.getItem(LAST_TEN_KEY)); } catch { /* Storage blocked: as on a first visit. */ }
+    const result = no === null ? null : resultOf(save, no);
+    if (result) {
+      const hours = Math.ceil((86_400_000 - (now % 86_400_000)) / 3_600_000);
+      return { title: `Last Ten · solved in ${lastTenClock(result.seconds)}`, more: `The next one opens in ${hours === 1 ? 'less than an hour' : `about ${hours} hours`}.` };
+    }
+    const streak = no === null ? 0 : lastTenStreak(save, no);
+    return { title: 'Last Ten · today\'s puzzle', more: streak > 1 ? `Keep your ${streak}-day run going.` : 'Ten cards, two piles, one answer. About two minutes.' };
+  });
+  return (
+    <a className="daily-card last-ten-card" href="/last-ten" data-testid="last-ten-link">
+      <span className="daily-card-title">{said.title}</span>
+      <span className="daily-card-desc">{said.more}</span>
+    </a>
+  );
+}

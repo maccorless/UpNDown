@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { lastTenCardSvg, lastTenClock, lastTenVerdict, type LastTenDay, type LastTenResult } from '@upndown/shared-types';
-import { lastTenIsBackTen, lastTenPosition, lastTenStranded, lastTenStuck, type LastTenPile } from '@upndown/engine';
+import { afterLastTenPlay, lastTenIsBackTen, lastTenPosition, lastTenStranded, lastTenStuck, type LastTenPile } from '@upndown/engine';
 import type { LastTenHost } from './host.js';
 import { useLastTen } from './useLastTen.js';
 import './last-ten.css';
@@ -19,6 +19,7 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
   const { view, reload, start, play, takeBack, restart, nudge, share } = useLastTen(host);
   const [picked, setPicked] = useState<number | null>(null);
   const [note, setNote] = useState('');
+  const [asked, setAsked] = useState(false);
   const [refused, setRefused] = useState<LastTenPile | null>(null);
   const [drag, setDrag] = useState<{ card: number; x: number; y: number; moved: boolean } | null>(null);
   const from = useRef({ x: 0, y: 0 });
@@ -30,7 +31,7 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
     return (
       <main className="lt lt-wait">
         <p>Today&apos;s puzzle did not load.</p>
-        <button type="button" className="lt-main" onClick={() => { void reload(); }}>Try again</button>
+        <button type="button" className="lt-main" onClick={reload}>Try again</button>
       </main>
     );
   }
@@ -39,9 +40,9 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
   const at = lastTenPosition(game);
   const stuck = playing && lastTenStuck(game);
   const stranded = playing ? lastTenStranded(at) : [];
-  const warning = stranded.length > 0
-    ? `${stranded.length === 1 ? `${stranded[0]} has` : `${stranded.slice(0, -1).join(', ')} and ${stranded.at(-1)} have`} no way onto a pile now.`
-    : stuck ? 'Nothing fits. Take some back, or ask for a nudge.' : '';
+  // When nothing fits, that is the news. Before then, the reply to what was just tried comes ahead of the standing warning.
+  const said = stuck ? 'No card fits now. Take some back, or press Check to undo the wrong plays.'
+    : note || (stranded.length > 0 ? `${stranded.length === 1 ? stranded[0] : `${stranded.slice(0, -1).join(', ')} and ${stranded.at(-1)}`} can't be played any more. Take back to save ${stranded.length === 1 ? 'it' : 'them'}.` : '');
 
   const drop = (card: number, pile: LastTenPile): void => {
     const top = at[pile];
@@ -53,7 +54,9 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
       return;
     }
     setPicked(null);
-    setNote(lastTenIsBackTen(pile, top, card) ? `Back ten on ${NAMES[pile]}!` : step === 1 ? '' : `${step - 1} to go.`);
+    const next = afterLastTenPlay(at, { card, pile });
+    // A play that strands a card says so instead.
+    setNote(lastTenStranded(next).length > 0 ? '' : lastTenIsBackTen(pile, top, card) ? `10-back on ${NAMES[pile]}!` : step === 1 ? '' : `${step - 1} to go.`);
   };
   const pileUnder = (x: number, y: number): LastTenPile | null =>
     (['up', 'down'] as const).find((p) => {
@@ -79,10 +82,10 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
     if (pile) drop(drag.card, pile);
     setDrag(null);
   };
-  // A tap (or Enter) picks the card up; the click that ends a drag does not.
+  // A tap (or Enter) picks the card up; the click that ends a drag does not, and the second of a double click does not put it back.
   const pick = (card: number): void => {
     setPicked(picked === card ? null : card);
-    setNote(picked === card ? '' : `${card}: Up or Down?`);
+    setNote(picked === card ? '' : `Where does ${card} go?`);
   };
 
   const pileButton = (pile: LastTenPile): JSX.Element => {
@@ -106,7 +109,7 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
   };
 
   return (
-    <main className="lt">
+    <main className={`lt${status === 'done' ? '' : ` lt-${status}`}`}>
       <header className="lt-head">
         <h1>Last Ten</h1>
         <p>No. {day.no} <span aria-hidden="true">·</span> {GRADES[day.grade]}</p>
@@ -117,14 +120,14 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
 
       {status === 'ready' ? (
         <section className="lt-cover">
-          {host.friend ? <p className="lt-friend">A friend {host.friend.no === day.no ? 'solved this' : `solved No. ${host.friend.no}`} in <strong>{lastTenClock(host.friend.seconds)}</strong>. {host.friend.no === day.no ? 'Beat that.' : 'Today\'s is new.'}</p> : null}
+          {host.friend ? <p className="lt-friend">Your friend solved {host.friend.no === day.no ? 'today\'s card puzzle' : `card puzzle No. ${host.friend.no}`} in <strong>{lastTenClock(host.friend.seconds)}</strong>. {host.friend.no === day.no ? 'Can you beat it?' : 'Today\'s is new. Can you solve it?'} No sign-up.</p> : null}
           <ul>
-            <li>Play all ten cards. Only the front card of each stack can move.</li>
-            <li><b>Up</b> takes a higher card. <b>Down</b> takes a lower one.</li>
-            <li>Either pile also takes a card <b>exactly 10 back</b>: 57 on Up can go to 47.</li>
-            <li>There is exactly one answer, and no luck: weigh what each play leaves you.</li>
+            <li>Play all ten cards onto the two piles. Only the front card of each stack can move.</li>
+            <li><b>Up</b> takes any higher card. <b>Down</b> takes any lower card.</li>
+            <li><b>One exception, the 10-back:</b> Up at 57 also takes 47. Down at 30 also takes 40.</li>
+            <li>One answer, no luck: look at what each play leaves you.</li>
           </ul>
-          <button type="button" className="lt-main" onClick={start} data-testid="lt-start">{view.begun ? 'Carry on' : 'Start'}</button>
+          <button type="button" className="lt-main" onClick={() => { start(); window.scrollTo(0, 0); }} data-testid="lt-start">{view.begun ? 'Carry on' : 'Start'}</button>
           {view.streak > 0 ? <p className="lt-small">{view.streak === 1 ? 'You solved yesterday\'s. Make it two in a row.' : `${view.streak} days in a row so far.`}</p> : null}
         </section>
       ) : null}
@@ -147,26 +150,32 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
                     onPointerMove={moveTo}
                     onPointerUp={up}
                     onPointerCancel={() => setDrag(null)}
-                    onClick={(e) => { if (e.detail === 0 || Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) <= 8) pick(stack[0]!); }}
+                    onClick={(e) => { if (e.detail > 1) return; if (e.detail === 0 || Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) <= 8) pick(stack[0]!); }}
                   >{stack[0]}</button>
                 ) : <span className="lt-gone" aria-label="Empty stack" />}
               </div>
             ))}
           </section>
-          <p className="lt-note" role="status">{warning || note}</p>
+          <p className="lt-note" role="status">{said}</p>
           <div className="lt-tools">
             <button type="button" disabled={game.plays.length === 0} onClick={() => { takeBack(); setPicked(null); setNote(''); }}>Take back</button>
             <button type="button" disabled={game.plays.length === 0} onClick={() => { restart(); setPicked(null); setNote(''); }}>Start over</button>
             <button type="button" disabled={game.plays.length === 0} onClick={() => {
-              const back = nudge();
               setPicked(null);
-              setNote(back === 0 ? 'You\'re on the right track.' : `Took back ${back}. Everything left is right.`);
-            }}>Nudge</button>
+              if (game.nudges === 0 && !asked) {
+                setAsked(true);
+                setNote('This undoes any wrong plays, and your result will say you checked. Press again to check.');
+                return;
+              }
+              const back = nudge();
+              setNote(back === 0 ? `All right so far. ${game.wrong.length - game.plays.length} to go.` : `Undid ${back} play${back === 1 ? '' : 's'}. The rest ${game.plays.length - back === 1 ? 'is' : 'are'} right.`);
+            }}>{asked && game.nudges === 0 ? 'Check now' : 'Check'}</button>
           </div>
+          <p className="lt-rules"><b>Up:</b> higher, or exactly 10 lower. <b>Down:</b> lower, or exactly 10 higher.</p>
         </>
       ) : null}
 
-      {status === 'done' && view.result ? <Done host={host} day={day} result={view.result} streak={view.streak} nextAt={view.nextAt} share={share} onNew={() => { void reload(); }} /> : null}
+      {status === 'done' && view.result ? <Done host={host} day={day} result={view.result} streak={view.streak} nextAt={view.nextAt} share={share} onNew={reload} /> : null}
       {host.foot ? <footer className="lt-foot">{host.foot}</footer> : null}
     </main>
   );
@@ -177,6 +186,7 @@ function Done({ host, day, result, streak, nextAt, share, onNew }: {
   share: () => Promise<'shared' | 'copied' | 'failed' | 'cancelled'>; onNew: () => void;
 }): JSX.Element {
   const [said, setSaid] = useState('');
+  const [byHand, setByHand] = useState(false);
   const [left, setLeft] = useState(() => nextAt - Date.now());
   const main = useRef<HTMLButtonElement>(null);
   useEffect(() => { main.current?.focus({ preventScroll: true }); }, []);
@@ -195,12 +205,17 @@ function Done({ host, day, result, streak, nextAt, share, onNew }: {
       {/* Numbers and fixed phrases only: see lastTenCardSvg. */}
       <div className="lt-picture" role="img" aria-label={`Your result: ${lastTenClock(result.seconds)}, ${lastTenVerdict(result)}`} dangerouslySetInnerHTML={{ __html: lastTenCardSvg(day, result, host.where) }} />
       <button type="button" ref={main} className="lt-main" data-testid="lt-share" onClick={() => {
-        void share().then((how) => setSaid({ copied: 'Copied, with the link. Paste it anywhere.', shared: '', cancelled: '', failed: 'That did not work here. Try again.' }[how]));
+        void share().then((how) => {
+          const field = how === 'failed' && host.shareText !== undefined;
+          setByHand(field);
+          setSaid({ copied: 'Copied, with the link. Paste it anywhere.', shared: '', cancelled: '', failed: field ? 'This page may not copy here. Copy it yourself:' : 'That did not work here. Try again.' }[how]);
+        });
       }}>{host.shareLabel}</button>
       <p className="lt-note" role="status">{said}</p>
+      {byHand && host.shareText ? <textarea className="lt-by-hand" readOnly rows={3} aria-label="Your result, to copy" value={host.shareText(result)} ref={(el) => el?.select()} onFocus={(e) => e.currentTarget.select()} /> : null}
       {host.next ?? <p className="lt-next">
         {streak > 1 ? <strong>{streak} days in a row. </strong> : null}
-        {left > 0 ? `Next puzzle in ${hours > 0 ? `${hours} h ` : ''}${minutes} min.` : <button type="button" className="lt-link" onClick={onNew}>The next puzzle is here. Play it</button>}
+        {left > 0 ? `${streak > 1 ? `No. ${day.no + 1} keeps it going, in` : `Solve tomorrow's to start a run. No. ${day.no + 1} opens in`} ${hours > 0 ? `${hours} h ` : ''}${minutes} min.` : <button type="button" className="lt-link" onClick={onNew}>The next puzzle is here. Play it</button>}
       </p>}
       {host.after?.(day, result)}
     </section>

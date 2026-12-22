@@ -9,9 +9,14 @@ export interface LastTenSave {
   now: { no: number; plays: LastTenPlay[]; wrong: number[]; nudges: number; seconds: number } | null;
   /** The last puzzle for which each once-a-day count was sent. */
   counted: Record<string, number>;
+  /** Friends' results whose links were opened, latest last, so opening one again is not another visit. */
+  seen: string[];
 }
-export const emptySave = (): LastTenSave => ({ done: {}, now: null, counted: {} });
+export const emptySave = (): LastTenSave => ({ done: {}, now: null, counted: {}, seen: [] });
+export const LAST_TEN_KEY = 'upndown.last-ten.v1';
 const KEEP = 400;
+const KEEP_SEEN = 30;
+const isPlay = (p: LastTenPlay | null): boolean => Boolean(p) && Number.isInteger(p!.card) && (p!.pile === 'up' || p!.pile === 'down');
 
 export function readSave(text: string | null): LastTenSave {
   try {
@@ -19,16 +24,27 @@ export function readSave(text: string | null): LastTenSave {
     if (!raw || typeof raw !== 'object') return emptySave();
     const done = Object.fromEntries(Object.entries(raw.done ?? {}).filter(([no, code]) => typeof code === 'string' && unpackLastTenResult(code)?.no === Number(no)));
     const now = raw.now;
-    const nowOk = now && Number.isInteger(now.no) && Array.isArray(now.plays) && Number.isFinite(now.seconds) && Number.isInteger(now.nudges)
+    const nowOk = now && Number.isInteger(now.no) && Array.isArray(now.plays) && now.plays.every(isPlay) && Number.isFinite(now.seconds) && now.seconds >= 0 && Number.isInteger(now.nudges)
       && Array.isArray(now.wrong) && now.wrong.length === 10 && now.wrong.every(Number.isInteger);
-    return { done, now: nowOk ? now : null, counted: raw.counted && typeof raw.counted === 'object' ? raw.counted : {} };
+    const counted = Object.fromEntries(Object.entries(raw.counted ?? {}).filter(([, no]) => Number.isInteger(no)));
+    const seen = Array.isArray(raw.seen) ? raw.seen.filter((code) => typeof code === 'string') : [];
+    return { done, now: nowOk ? now : null, counted, seen };
   } catch {
     return emptySave();
   }
 }
 export function writeSave(save: LastTenSave): string {
   const done = Object.fromEntries(Object.entries(save.done).sort(([a], [b]) => Number(b) - Number(a)).slice(0, KEEP));
-  return JSON.stringify({ ...save, done });
+  return JSON.stringify({ ...save, done, seen: save.seen.slice(-KEEP_SEEN) });
+}
+// What this page knows joined with what is stored: another tab may have written since. The first result of a puzzle stands, and
+// the game being played is this page's only while it is being played here.
+export function mergeSaves(mine: LastTenSave, stored: LastTenSave, playingHere: boolean): LastTenSave {
+  const done = { ...mine.done, ...stored.done };
+  const now = playingHere ? mine.now : stored.now;
+  const counted = { ...stored.counted };
+  for (const [event, no] of Object.entries(mine.counted)) counted[event] = Math.max(no, counted[event] ?? 0);
+  return { done, now: now && done[now.no] ? null : now, counted, seen: [...new Set([...stored.seen, ...mine.seen])] };
 }
 export const savedGame = (no: number, game: LastTenGame, seconds: number): LastTenSave['now'] =>
   ({ no, plays: [...game.plays], wrong: [...game.wrong], nudges: game.nudges, seconds });

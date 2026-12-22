@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Modal } from './Modal.js';
 import { RejoinNotice } from './RejoinNotice.js';
 import { SignInCard } from './auth/SignInCard.js';
+import { LastTenLink } from './last-ten/LastTenLink.js';
 import { describeAge, type SaveSummary } from './solitaire-save.js';
 import { dailyRunId } from '@upndown/shared-types';
 import { dailyShareText } from './daily/daily-store.js';
@@ -60,6 +61,8 @@ export function Landing({ auth, firstVisit, onSolitaire, solitaireSaves, onResum
 
       <RejoinNotice seats={rejoinSeats} onRejoin={onRejoin} />
 
+      <LastTenLink />
+
       <div className="mode-cards">
         <button type="button" className="mode-card" onClick={onSolitaire} data-testid="mode-solitaire">
           <Chips values={[1, 34, 67]} direction="up" />
@@ -80,12 +83,6 @@ export function Landing({ auth, firstVisit, onSolitaire, solitaireSaves, onResum
           {onDismissGuided ? <>{' '}<button type="button" className="link-action" onClick={onDismissGuided}>No thanks</button></> : null}
         </p>
       ) : null}
-
-      {/* A page of its own (last-ten.html), so a link, not a screen of this app. */}
-      <a className="daily-card last-ten-card" href="/last-ten" data-testid="last-ten-link">
-        <span className="daily-card-title">Last Ten · today&apos;s puzzle</span>
-        <span className="daily-card-desc">Ten cards, two piles, one answer. About two minutes.</span>
-      </a>
 
       {daily && onDaily ? (
         <DailyCard daily={daily} inProgress={solitaireSaves.some((save) => save.runId === dailyRunId(daily.date))} onPlay={onDaily} />

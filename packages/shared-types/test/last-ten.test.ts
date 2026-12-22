@@ -45,8 +45,8 @@ describe('the picture and its words', () => {
     const r = unpackLastTenResult('12-102-0000000000-0')!;
     expect(lastTenVerdict(r)).toBe('Not one wrong turn');
     expect(lastTenVerdict({ ...r, wrong: [1, ...r.wrong.slice(1)] })).toBe('1 wrong turn');
-    expect(lastTenVerdict({ ...r, nudges: 1 })).toBe('Solved with a nudge');
-    expect(lastTenVerdict({ ...r, nudges: 2 })).toBe('Solved with 2 nudges');
+    expect(lastTenVerdict({ ...r, nudges: 1 })).toBe('Solved with a check');
+    expect(lastTenVerdict({ ...r, nudges: 2 })).toBe('Solved with 2 checks');
   });
   it('shows every number of the board, and the result only when there is one', () => {
     const plain = lastTenCardSvg(day, null);

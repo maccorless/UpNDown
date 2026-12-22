@@ -104,11 +104,18 @@ describe('pages and their link previews', () => {
     for (const bad of ['day-0.png', 'day-1.svg', 'x.png', 'day-1.png.png', '..%2f..%2fpackage.png']) expect((await rig.get(`/last-ten/card/${bad}`)).status).toBe(404);
   });
 
-  it('limits new pictures per visitor, not ones already drawn', async () => {
-    rig = await lastTenRig({ day: 90 });
-    for (let no = 1; no <= 60; no += 1) await rig.get(`/last-ten/card/day-${no}.png`);
-    expect((await rig.get('/last-ten/card/day-61.png')).status).toBe(429);
-    expect((await rig.get('/last-ten/card/day-60.png')).status).toBe(200);
+  it('answers a result with the day\'s picture when too many are being drawn, and nobody keeps it as the result\'s', async () => {
+    rig = await lastTenRig({ day: 40 });
+    const replies = await Promise.all(Array.from({ length: 40 }, (_, i) => rig.get(`/last-ten/card/12-${100 + i}-0000000000-0.png`)));
+    expect(replies.map((r) => r.status)).toEqual(Array(40).fill(200));
+    const plain = replies.filter((r) => r.headers['x-last-ten-picture'] === 'plain');
+    expect(plain.length).toBeGreaterThan(0);
+    const day = await rig.get('/last-ten/card/day-12.png');
+    for (const reply of plain) {
+      expect(reply.headers['cache-control']).toBe('no-store');
+      expect(reply.body.equals(day.body)).toBe(true);
+    }
+    for (const reply of replies.filter((r) => !plain.includes(r))) expect(reply.headers['cache-control']).toMatch(/immutable/);
   }, 60_000);
 
   it('leaves a page without the mark as it is', async () => {
@@ -153,11 +160,13 @@ describe('PictureStore', () => {
     const all = Array.from({ length: 22 }, (_, i) => store.get(`p${i}`, () => (i === 3 ? 'fails' : `p${i}`)).then((b) => b.toString(), () => 'failed'));
     const same = store.get('p0', () => 'other');
     await expect(store.get('one too many', () => 'x')).rejects.toBeInstanceOf(PicturesBusy);
-    while (drawn < 22 || finish.length > 0) { finish.shift()?.(); await new Promise((resolve) => { setImmediate(resolve); }); }
+    const urgent = store.get('day', () => 'day', true);
+    while (drawn < 23 || finish.length > 0) { finish.shift()?.(); await new Promise((resolve) => { setImmediate(resolve); }); }
     expect((await Promise.all(all)).filter((r) => r === 'failed')).toHaveLength(1);
     expect((await same).toString()).toBe('p0');
     expect(most).toBe(2);
-    expect(drawn).toBe(22);
+    expect(drawn).toBe(23);
+    expect((await urgent).toString()).toBe('day');
     // Five kept: the oldest are gone, and a failure is not kept.
     expect([store.has('p21'), store.has('p17'), store.has('p16'), store.has('p3')]).toEqual([true, true, false, false]);
   });

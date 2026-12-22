@@ -49,6 +49,7 @@ curl -H "Authorization: Bearer $LAST_TEN_STATS_KEY" "https://<server-domain>/api
 
 - **Visits per share** (goal 0.5): opened result links divided by results shared. Copying the picture or the address by hand is not seen.
 - **Back the next day** (goal 0.33): of those who finished day d, the share whose browser came back on day d+1. A browser remembers its own last day; the server is told only that somebody returned. **Back the next week** is the same with d+7.
+- These are what browsers report, and anyone can send a report, so they are indicative, not an audit. `refused` is how many were turned away for coming too fast since the server started; if it grows on an ordinary day, treat that day's numbers with care.
 - **Finish rate**, and solving times per puzzle in bands, which test the predicted difficulty.
 
 ## Incident Response

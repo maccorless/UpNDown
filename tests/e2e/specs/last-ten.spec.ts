@@ -21,7 +21,7 @@ function solve(packed: string): Play[] {
 test('@smoke Last Ten: open a shared result, solve today\'s puzzle, come back to it solved', async ({ page, request }) => {
   const { today } = await (await request.get('/api/last-ten/today')).json() as { today: { no: number; puzzle: string } };
   await page.goto(`/last-ten/r/${today.no}-600-0010000000-0`);
-  await expect(page.getByText(/A friend solved this in 10:00/)).toBeVisible();
+  await expect(page.getByText(/Your friend solved today's card puzzle in 10:00/)).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByTestId('lt-start').click();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);

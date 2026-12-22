@@ -48,9 +48,6 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
 
   const run = (handler: (req: Request, res: Response) => Promise<void>): RequestHandler => (req, res, next) => { handler(req, res).catch(next); };
   const tooMany = (res: Response): void => { res.set({ 'Retry-After': '60', 'Cache-Control': 'no-store' }).status(429).json({ error: 'Too many requests. Try again in a minute.' }); };
-  const limit = (name: string, perMinute: number): RequestHandler => (req, res, next) => {
-    if (limiter.allow(req, name, perMinute, MINUTE)) next(); else tooMany(res);
-  };
   const untilMidnight = (scope: 'public' | 'private', atMost: number, now: number): string =>
     `${scope}, max-age=${Math.min(atMost, Math.floor((nextUtcMidnight(now) - now) / 1000))}`;
   // One answer for every puzzle that cannot be had, so nothing tells a coming one from one that will never be.
@@ -69,12 +66,17 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
       res.set('Cache-Control', 'no-store').status(503).json({ error: 'Last Ten is not available on this server right now.' });
       return;
     }
-    res.set('Cache-Control', untilMidnight('public', 300, now)).json({ today: shown(today), counting, nextAt: nextUtcMidnight(now) });
+    res.set('Cache-Control', untilMidnight('public', 300, now)).json({ today: shown(today), counting, now, nextAt: nextUtcMidnight(now) });
   });
   if (statsOn) {
-    api.get('/counts', limit('last-ten.counts', 30), run(async (req, res) => {
+    api.get('/counts', run(async (req, res) => {
       res.set('Cache-Control', 'no-store');
-      if (!sameSecret(bearerOf(req) ?? '', statsKey)) { res.set('WWW-Authenticate', 'Bearer').status(401).json({ error: 'Wrong or missing key.' }); return; }
+      // Only wrong keys are limited, so nobody can lock the owner out.
+      if (!sameSecret(bearerOf(req) ?? '', statsKey)) {
+        if (!limiter.allow(req, 'last-ten.counts', 30, MINUTE)) { tooMany(res); return; }
+        res.set('WWW-Authenticate', 'Bearer').status(401).json({ error: 'Wrong or missing key.' });
+        return;
+      }
       const asked = Number(req.query.days ?? 90);
       const days = Number.isInteger(asked) ? Math.max(1, Math.min(400, asked)) : 90;
       const now = Date.now();
@@ -82,14 +84,20 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
       const read = await counts!.read(from).catch(() => null);
       if (!read) { res.status(503).json({ error: 'The database is not answering. Nothing is lost; try again later.' }); return; }
       const today = dailyDateOf(now);
-      res.json({ counting, storage: counts!.storage(), from, to: today, ...summarise(read.counts, read.times, today) });
+      res.json({ counting, storage: counts!.storage(), refused: counts!.refused, from, to: today, ...summarise(read.counts, read.times, today) });
     }));
   }
   api.post('/count', (_req, res, next) => { if (counting) next(); else res.status(204).end(); },
-    limit('last-ten.count', 300), express.json({ limit: '1kb' }), (req, res) => {
+    (req, res, next) => {
+      if (limiter.allow(req, 'last-ten.count', 1000, MINUTE)) { next(); return; }
+      counts!.refused += 1;
+      tooMany(res);
+    }, express.json({ limit: '1kb' }), (req, res) => {
       const now = Date.now();
       const count = lastTenCountSchema.safeParse(req.body);
-      if (!count.success || count.data.no > lastTenToday(now)) { res.status(400).json({ error: 'Not a count.' }); return; }
+      // Only what our own page can say: here, not on Reddit, and about today's puzzle or one still being played from yesterday.
+      const behind = count.success ? lastTenToday(now) - count.data.no : -1;
+      if (!count.success || count.data.place === 'reddit' || behind < 0 || behind > 1) { res.status(400).json({ error: 'Not a count.' }); return; }
       counts!.record(count.data, now);
       res.status(204).end();
     });
@@ -144,17 +152,22 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
     if (name === 'site') [id, svg] = ['site', siteCardSvg];
     else if (day) [id, svg] = [result ? packLastTenResult(result) : `day-${day.no}`, () => lastTenCardSvg(day, result, address)];
     else { notFound(res); return; }
-    if (!pictures.has(id) && !limiter.allow(req, 'last-ten.card', 60, MINUTE)) {
-      tooMany(res);
-      return;
-    }
     try {
-      const png = await pictures.get(id, svg);
+      // The queue is what protects the server; this only keeps one address from filling it. Link-preview services ask for many.
+      const png = pictures.has(id) || !result || limiter.allow(req, 'last-ten.card', 600, MINUTE)
+        ? await pictures.get(id, svg, !result).catch((err: unknown) => { if (result && err instanceof PicturesBusy) return null; throw err; })
+        : null;
+      if (!png) {
+        // Too busy for this result: the day's own picture, never to be kept as this one.
+        const plain = await pictures.get(`day-${day!.no}`, () => lastTenCardSvg(day!, null, address), true);
+        res.set({ 'Cache-Control': 'no-store', 'X-Last-Ten-Picture': 'plain', 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' }).type('png').send(plain);
+        return;
+      }
       // A picture of a day never changes. The site's own may, with a release.
       res.set({ 'Cache-Control': id === 'site' ? 'public, max-age=86400' : 'public, max-age=31536000, immutable', 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' })
         .type('png').send(png);
     } catch (err) {
-      if (!(err instanceof PicturesBusy)) log('error', 'last_ten.picture_failed', { error: err instanceof Error ? err.message : 'unknown' });
+      log('error', 'last_ten.picture_failed', { error: err instanceof Error ? err.message : 'unknown' });
       res.set({ 'Retry-After': '5', 'Cache-Control': 'no-store' }).status(503).end();
     }
   }));

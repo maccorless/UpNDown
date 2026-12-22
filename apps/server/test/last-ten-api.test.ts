@@ -12,7 +12,7 @@ describe('the puzzle of the day', () => {
     rig = await lastTenRig({ day: 40 });
     const reply = await rig.get('/api/last-ten/today');
     expect(reply.status).toBe(200);
-    expect(reply.json()).toEqual({ today: { no: 40, date: '2027-01-29', grade: 4, puzzle: packedPuzzle(40) }, counting: false, nextAt: onDay(41, '00:00:00') });
+    expect(reply.json()).toEqual({ today: { no: 40, date: '2027-01-29', grade: 4, puzzle: packedPuzzle(40) }, counting: false, now: onDay(40), nextAt: onDay(41, '00:00:00') });
   });
 
   it('changes at UTC midnight and is never kept past it', async () => {

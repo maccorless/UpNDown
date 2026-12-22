@@ -175,9 +175,9 @@ A two-minute puzzle at `/last-ten`, one a day (UTC), the same for everyone, numb
 - **One answer:** in every puzzle there is exactly one way to do it: which cards go on each pile, in what order. Attending to the two piles in a different order is the same answer. Two solvers written separately agree on this for every puzzle (`packages/engine/src/last-ten.ts`; `tools/last-ten-check`).
 - **Fairness:** the puzzle is won by judging what each play leaves. A wrong play always shows itself on the board (a card with no way onto a pile, or nothing left to play) within four more plays; if the closest first play is wrong, that shows within two, and on Mondays and Tuesdays the closest first play is right. Taking the closest card every time is never sure to work.
 - **Grades:** 1 (Monday) to 5 (Sunday), by how far ahead you must look and how often two simulated players succeed. A prediction until real solving times confirm it.
-- **Help:** take back and start over are free. The board strikes through any card that has no way onto either pile any more. A **nudge** takes back every play since the first wrong one, and is shown in the result.
-- **Result:** the time (counted only while the page is in view), and at which of the ten steps a wrong turn was made, how many times. A wrong turn is a play after which the puzzle can no longer be solved. It is shared as a picture and a link (`/last-ten/r/<puzzle>-<seconds>-<wrong turns by step>-<nudges>`), which opens today's puzzle. The link names nobody.
-- Finished puzzles, the streak and a game left part-way are kept in the browser only.
+- **Help:** take back and start over are free. The board strikes through any card that has no way onto either pile any more. **Check** takes back every play since the first wrong one, and is shown in the result (the first press says so and asks for a second).
+- **Result:** the time (counted only while the page is in view), and at which of the ten steps a wrong turn was made, how many times. A wrong turn is a play after which the puzzle can no longer be solved. It is shared as a picture and a link (`/last-ten/r/<puzzle>-<seconds>-<wrong turns by step>-<checks>`), which opens today's puzzle. The link names nobody.
+- Finished puzzles, the streak and a game left part-way are kept in the browser only. A game begun before midnight UTC may be finished up to an hour after it and still count; later, it can be finished but does not count towards a run.
 
 ### Guided first game
 

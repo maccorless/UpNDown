@@ -35,6 +35,8 @@ const sorted = (totals: Totals): Array<[string, number]> => [...totals].sort(([a
 export class LastTenCounts {
   private counts: Totals = new Map();
   private times: Totals = new Map();
+  /** Counts turned away for coming too fast, since the server started. */
+  refused = 0;
   private flushing: Promise<void> | null = null;
   private readonly timer: NodeJS.Timeout;
 
