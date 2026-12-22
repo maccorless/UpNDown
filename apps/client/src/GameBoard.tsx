@@ -8,8 +8,8 @@ import { ConnectionNotices, hasConnectionNotices } from './ConnectionNotices.js'
 import { EndGameSplash } from './EndGame.js';
 import { buildInviteLink } from './game-url.js';
 import { RobotLastTurn } from './RobotLastTurn.js';
-import { HandLinks } from './HandLinks.js';
-import { linksByCard, tenChains } from './hand-links.js';
+import { CardFlames } from './CardFlames.js';
+import { backwardTensNow, linksByCard, tenChains } from './hand-links.js';
 
 function sortByValue(cards: Card[]): Card[] {
   return [...cards].sort((a, b) => a.value - b.value);
@@ -114,9 +114,8 @@ export function GameBoard(props: GameBoardProps): JSX.Element {
   const progress = deckProgress(gameState);
   const selectedCard = sortedHand.find((card) => card.id === selectedCardId) ?? null;
   const isCompactHand = sortedHand.length >= 8;
-  // Cards 10 apart are shown linked, each chain in its own color (see hand-links.ts).
-  const chains = tenChains(sortedHand);
-  const links = linksByCard(chains);
+  // Cards 10 apart share a shading, each chain its own (see hand-links.ts).
+  const links = linksByCard(tenChains(sortedHand));
 
   const unplayableIds = gameState.gamePhase === 'playing'
     ? new Set(
@@ -131,6 +130,8 @@ export function GameBoard(props: GameBoardProps): JSX.Element {
   const activePlayer = gameState.players[gameState.currentPlayerIndex];
   const isMyTurn = mode === 'solitaire' ? true : activePlayer?.id === playerId;
   const inputsDisabled = !!interactionDisabled || (mode === 'multiplayer' && !isMyTurn) || gameState.gamePhase !== 'playing';
+  // Cards that can go down as a backward 10 at this moment are on fire: only while it is this player's turn to play one.
+  const hotIds = gameState.gamePhase === 'playing' && isMyTurn ? backwardTensNow(sortedHand, gameState.foundationPiles) : new Set<string>();
   const requiredPlaysThisTurn = requiredCardsForTurn(gameState.settings.minCardsPerTurn, gameState.drawPile.length);
   const canEndTurn = mode === 'multiplayer'
     && gameState.gamePhase === 'playing'
@@ -451,27 +452,28 @@ export function GameBoard(props: GameBoardProps): JSX.Element {
             ) : null}
           </div>
         </div>
-        <div className={`cards-fan ${isCompactHand ? 'compact' : ''}${chains.length > 0 ? ' has-links' : ''}`} style={{ '--hand-n': Math.max(1, sortedHand.length), '--hand-gaps': Math.max(1, sortedHand.length - 1) } as React.CSSProperties}>
+        <div className={`cards-fan ${isCompactHand ? 'compact' : ''}`} style={{ '--hand-n': Math.max(1, sortedHand.length), '--hand-gaps': Math.max(1, sortedHand.length - 1) } as React.CSSProperties}>
           {sortedHand.map((card) => {
             const link = links.get(card.id);
+            const hot = hotIds.has(card.id);
             return (
             <button
               key={card.id}
               type="button"
-              className={`card${card.wild ? ' wild' : ''} ${selectedCardId === card.id ? 'selected' : ''} ${unplayableIds.has(card.id) ? 'card-unplayable' : ''}${hintCardId === card.id ? ' hinted' : ''}${link ? ` linked linked-${link.chain}` : ''}`}
+              className={`card${card.wild ? ' wild' : ''} ${selectedCardId === card.id ? 'selected' : ''} ${unplayableIds.has(card.id) ? 'card-unplayable' : ''}${hintCardId === card.id ? ' hinted' : ''}${link ? ` linked linked-${link.chain}` : ''}${hot ? ' hot' : ''}`}
               onClick={() => {
                 if (inputsDisabled) return;
                 setSelectedCardId(card.id);
               }}
               data-testid={`hand-card-${card.id}`}
-              aria-label={card.wild ? 'Wild card: a backward 10 on any pile' : `Card ${card.value}${link ? `, linked by tens with ${link.others.join(' and ')}` : ''}`}
+              aria-label={card.wild ? 'Wild card: a backward 10 on any pile' : `Card ${card.value}${link ? `, linked by tens with ${link.others.join(' and ')}` : ''}${hot ? ', can be played now as a backward 10' : ''}`}
               disabled={inputsDisabled}
             >
+              {hot ? <CardFlames /> : null}
               {card.wild ? <span className="wild-star" aria-hidden="true">★</span> : card.value}
             </button>
             );
           })}
-          <HandLinks chains={chains} />
         </div>
       </section>
 

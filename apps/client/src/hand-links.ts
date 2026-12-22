@@ -1,4 +1,5 @@
-import type { Card } from '@upndown/shared-types';
+import type { Card, FoundationPile } from '@upndown/shared-types';
+import { isBackwardTen } from './board-helpers.js';
 
 // Cards in a hand that are 10 apart can follow one another as backward 10s (or forward, on the other kind of pile), so the hand
 // shows them linked. A chain is a run of two or more cards, each 10 above the one before (12, 22, 32). A gap breaks it: 12 and
@@ -25,4 +26,10 @@ export function linksByCard(chains: readonly Card[][]): Map<string, { chain: num
     for (const card of chain) out.set(card.id, { chain: index % LINK_COLORS, others: chain.filter((c) => c !== card).map((c) => c.value) });
   });
   return out;
+}
+
+// The cards that can be played as a backward 10 on some pile as it stands. A wild card always can, so it is left out: it has
+// its own star, and a card that is always on fire would stop meaning anything.
+export function backwardTensNow(hand: readonly Card[], piles: readonly FoundationPile[]): Set<string> {
+  return new Set(hand.filter((card) => !card.wild && piles.some((pile) => isBackwardTen(card, pile.type, pile.topCard.value))).map((card) => card.id));
 }

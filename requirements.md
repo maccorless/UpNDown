@@ -196,7 +196,7 @@ tests/e2e               Playwright smoke tests
 | allowCardLookup  | false   | on/off           | Old card seeker switch; `cheatLimits` (off, once, unlimited per cheat) replaces it |
 | robotPauseMs     | absent (800) | 0 to 5000 ms | How long a robot waits before each card it plays and before ending its turn, at a table with a person; plus a random 0 to the same again. Absent means 800 (0.8 to 1.6 s). The dialog offers 100, 400, 800, 1500 and 3000 |
 
-Settings dialog: two tabs, split by who a setting affects, each with a one-line banner saying so. **Game rules** (everyone at the table; the host sets them before the game starts, and one Save button, "Save game rules", covers them): How hard should it be? (four difficulty cards, each stating its deck, hand and cards per turn, with a Custom state; a closed "Fine-tune the deal" row holds highest card, lowest card, hand size, cards per turn and auto refill, and opens by itself for a Custom level), Who can play? (maximum players, private game; tables only), Robots (the pause before each robot play: 0.1, 0.4, 0.8, 1.5 or 3 seconds; tables only) Undo (Off, Once or Unlimited) and Cheats (each Off, Once or Unlimited, always visible). Fine-tune the deal also holds Wild cards (0 to 4); Who can play? also holds Silent table. Non-hosts and in-game viewers see a read-only summary. **My settings** (only the player; applied at once, kept on the device and, signed in, with the account; no Save): Sound effects, Pile arrows, Patterns on piles (stripes on the down piles, on by default), and Auto-mark piles (Like, Love, Really love; tables only).
+Settings dialog: two tabs, split by who a setting affects, each with a one-line banner saying so. **Game rules** (everyone at the table; the host sets them before the game starts, and one Save button, "Save game rules", covers them; saved before hosting or in the waiting room, they are remembered for the host's next table): How hard should it be? (four difficulty cards, each stating its deck, hand and cards per turn, with a Custom state; a closed "Fine-tune the deal" row holds highest card, lowest card, hand size, cards per turn and auto refill, and opens by itself for a Custom level), Who can play? (maximum players, private game; tables only), Robots (the pause before each robot play: 0.1, 0.4, 0.8, 1.5 or 3 seconds; tables only) Undo (Off, Once or Unlimited) and Cheats (each Off, Once or Unlimited, always visible). Fine-tune the deal also holds Wild cards (0 to 4); Who can play? also holds Silent table. Non-hosts and in-game viewers see a read-only summary. **My settings** (only the player; applied at once, kept on the device and, signed in, with the account; no Save): Sound effects, Pile arrows, Patterns on piles (stripes on the down piles, on by default), and Auto-mark piles (Like, Love, Really love; tables only).
 
 - **Status**: ✅ **Implemented**
 
@@ -216,7 +216,7 @@ Settings dialog: two tabs, split by who a setting affects, each with a one-line 
 - **Desktop-focused design** (mobile planned for future)
 - **Visual Pile Differentiation**: Ascending = green tones, Descending = red/pink tones
 - **Game State Displays**:
-  - ✅ Player's own cards (full visibility). Cards exactly 10 apart are linked: each run of two or more (14, 24, 34) has its own color on the cards and an arc joining each to the next; a gap breaks a run, wild cards are never in one, and each card's label names the cards it is linked with
+  - ✅ Player's own cards (full visibility). Cards exactly 10 apart are linked: each run of two or more (14, 24, 34) has its own shading and border; a gap breaks a run, wild cards are never in one, and each card's label names the cards it is linked with. On your turn, a card playable right now as a backward 10 has flames on it (not wild cards)
   - ✅ Number of cards in other players' hands (count only)
   - ✅ Current game phase and turn indicator
   - ✅ Draw pile count
@@ -338,7 +338,7 @@ End-game statistics modal shows:
 42. Game score 0 to 100 on the end screens and in the profile
 43. Daily Deal: one seeded solitaire deal a day (UTC), Normal settings, no undo or cheats, played once; score, streak, share of signed-in players beaten (`POST /api/me/daily` takes the game's card plays and the server replays them to work out the score, `GET /api/daily/<date>`, counts in bins, no names), Copy result
 44. Guided first game with a coach panel, offered once; counts only for the Graduate badge
-45. Cards 10 apart in the hand are linked by color and an arc
+45. Cards 10 apart in the hand share a shading; cards playable now as a backward 10 are on fire
 
 ### Planned Features 🔄
 

@@ -1222,9 +1222,7 @@ export function App(): JSX.Element {
     }
 
     const ack = await emitWithAck<{ gameState: GameState }>(
-      'game:updateSettings',
-      { gameId: multiplayerState.gameId, settings: normalizedSettings },
-      'updatesettings'
+      'game:updateSettings', { gameId: multiplayerState.gameId, settings: normalizedSettings }, 'updatesettings'
     );
 
     if (!ack.ok) {
@@ -1233,6 +1231,8 @@ export function App(): JSX.Element {
     }
 
     setMultiplayerState(ack.data.gameState);
+    // Remembered like rules saved before hosting, so the next table starts with them.
+    setMultiplayerCreateSettings(normalizedSettings);
     setSettingsSaveError(null);
     setIsSettingsOpen(false);
     setError(null);

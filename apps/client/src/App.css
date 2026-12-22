@@ -3627,48 +3627,49 @@ button.daily-card:focus-visible {
   text-align: center;
 }
 
-/* Cards 10 apart in the hand are linked: each chain has its own color, on the cards' border and in arcs drawn above them
-   (HandLinks). The arcs are a shape as well as a color, and each card's label names the cards it is linked with. */
-.cards-fan.has-links {
-  position: relative;
-  padding-top: 26px;
-}
-
-.hand-links {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  overflow: visible;
-  z-index: 4;
-}
-
-.hand-link {
-  fill: none;
-  stroke-width: 4;
-  stroke-linecap: round;
-}
-
-.hand-link-end {
-  stroke: none;
-}
-.hand-link-end.linked-0 { fill: #9b5de5; }
-.hand-link-end.linked-1 { fill: #e0479e; }
-.hand-link-end.linked-2 { fill: #f3722c; }
-.hand-link-end.linked-3 { fill: #00a6a6; }
-
+/* Cards 10 apart in the hand share a shading and border, each run its own; each card's label names the cards it is linked with. */
 .card.linked {
   border-color: var(--link);
-  background: color-mix(in srgb, var(--link) 16%, var(--card));
+  background: color-mix(in srgb, var(--link) 30%, var(--card));
   box-shadow: 0 0 0 2px var(--link), 0 4px 10px rgba(0, 0, 0, 0.18);
   z-index: 2;
 }
 .card.linked.selected { box-shadow: 0 0 0 2px var(--link), 0 0 0 5px var(--accent), 0 4px 10px rgba(0, 0, 0, 0.18); }
-.linked-0 { --link: #9b5de5; stroke: #9b5de5; }
-.linked-1 { --link: #e0479e; stroke: #e0479e; }
-.linked-2 { --link: #f3722c; stroke: #f3722c; }
-.linked-3 { --link: #00a6a6; stroke: #00a6a6; }
+.linked-0 { --link: #9b5de5; }
+.linked-1 { --link: #00a6a6; }
+.linked-2 { --link: #e0479e; }
+.linked-3 { --link: #7a9a01; }
+
+/* A card that can be played right now as a backward 10 is on fire (CardFlames), behind its number. */
+.card.hot {
+  isolation: isolate;
+  z-index: 2;
+  filter: drop-shadow(0 0 5px rgba(255, 106, 0, 0.85));
+}
+.card.hot:not(.linked):not(.selected) { border-color: #ff6a00; }
+.card-flames {
+  position: absolute;
+  inset: auto 0 0 0;
+  width: 100%;
+  height: 62%;
+  border-radius: 0 0 8px 8px;
+  z-index: -1;
+  pointer-events: none;
+}
+.flame { transform-origin: 50% 100%; }
+.flame-back { fill: #ff5a1f; }
+.flame-mid { fill: #ff9d1e; }
+.flame-front { fill: #ffe066; }
+@media (prefers-reduced-motion: no-preference) {
+  .flame { animation: flame-flicker 900ms ease-in-out infinite alternate; }
+  .flame-mid { animation-duration: 650ms; animation-delay: -200ms; }
+  .flame-front { animation-duration: 480ms; animation-delay: -350ms; }
+}
+@keyframes flame-flicker {
+  0% { transform: scaleY(0.86) skewX(-2deg); }
+  50% { transform: scaleY(1) skewX(2deg); }
+  100% { transform: scaleY(0.92) skewX(-1deg); }
+}
 
 /* Once a game is over, the hand panel says so and offers the way on (results and play again; leave the table). */
 .game-over-bar {

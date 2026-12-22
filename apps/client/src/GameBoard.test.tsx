@@ -53,6 +53,28 @@ const WON_STATE: GameState = {
 };
 
 describe('GameBoard', () => {
+  // "Right now" is the promise: the same hand and piles show no fire while someone else is on turn.
+  it('sets a card on fire when it can be played now as a backward 10, and only on your own turn', () => {
+    const board = (currentPlayerIndex: number) => (
+      <GameBoard
+        mode="multiplayer" showArrows playerId="me" selectedCardId={null} setSelectedCardId={() => {}} onPlayPile={() => {}}
+        gameState={{
+          ...WON_STATE, gamePhase: 'playing', isSolitaire: false, currentPlayerIndex,
+          players: [
+            { id: 'me', name: 'Me', isHost: true, hand: [{ id: 'c-30', value: 30 }, { id: 'c-45', value: 45 }] },
+            { id: 'ann', name: 'Ann', isHost: false, hand: [{ id: 'c-60', value: 60 }] }
+          ],
+          foundationPiles: WON_STATE.foundationPiles.map((pile) => (pile.id === 0 ? { ...pile, topCard: { id: 'p0', value: 40 } } : pile))
+        }}
+      />
+    );
+    const { rerender } = render(board(0));
+    expect(screen.getAllByTestId('card-flames')).toHaveLength(1);
+    expect(screen.getByTestId('hand-card-c-30').getAttribute('aria-label')).toBe('Card 30, can be played now as a backward 10');
+    rerender(board(1));
+    expect(screen.queryByTestId('card-flames')).toBeNull();
+  });
+
   it('shows the pile arrows only when this viewer has them on', () => {
     const board = (showArrows: boolean) => (
       <GameBoard mode="solitaire" showArrows={showArrows} gameState={WON_STATE} selectedCardId={null} setSelectedCardId={() => {}} onPlayPile={() => {}} />

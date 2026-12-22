@@ -6,6 +6,8 @@ Created: 09-Nov-2026 19:09 CST
 
 | Date | ID | Change |
 |------|----|--------|
+| 2026-12-22 | — | Fix: rules the host changes in the waiting room (such as wild cards) are remembered for their next table; before, they lasted for that table only |
+| 2026-12-22 | — | Feat: on your turn, a card you can play right now as a backward 10 has flames on it; cards 10 apart are linked by shading alone (the arcs are gone) |
 | 2026-12-22 | — | Fix: after a game ends and the results are closed, the board offers Results/play again and Leave table, and the Victory banner can be hidden by tap (it needed Escape) |
 | 2026-12-22 | — | Fix: Settings shows Save game rules on the My settings tab too when the rules have changes, and says My settings save as you change them |
 | 2026-12-22 | — | Feat: playing the last card in your hand ends your turn; an auto-mark on the pile you play on is refreshed at once from the cards you still hold |
