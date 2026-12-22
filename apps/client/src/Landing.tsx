@@ -69,7 +69,7 @@ export function Landing({ auth, firstVisit, onSolitaire, solitaireSaves, onResum
         <button type="button" className="mode-card mode-card-primary" onClick={onMultiplayer} data-testid="mode-multiplayer">
           <Chips values={[100, 66, 33]} direction="down" />
           <span className="mode-card-title">Multiplayer</span>
-          <span className="mode-card-desc">Host a table or join friends. 2 to 6 players.</span>
+          <span className="mode-card-desc">Host a table or join friends, or play solo with robots. 2 to 6 players.</span>
         </button>
       </div>
 
