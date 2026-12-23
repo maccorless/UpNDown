@@ -88,6 +88,42 @@
 .lt .lt-second:hover { border-color: #fff; }
 .lt-by-hand { width: 100%; padding: 12px; border: 2px solid var(--amber); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; resize: none; }
 .lt-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; }
+.lt-place { font-size: 20px; font-weight: 700; color: var(--amber); }
+.lt-fine { font-size: 15px; color: var(--back); }
+/* The day's fastest five. */
+.lt-board { margin: 26px 0 0; padding: 16px 18px; border: 2px solid var(--amber); border-radius: 16px; text-align: start; }
+.lt-board h2, .lt-days h2 { margin: 0 0 8px; font-size: 21px; font-weight: 800; line-height: 1.2; }
+.lt-board ol { margin: 0; padding: 0; list-style: none; }
+.lt-board li { display: grid; grid-template-columns: 2.2em 1fr auto; padding: 7px 8px; border-radius: 8px; font-size: 19px; font-variant-numeric: tabular-nums; }
+.lt-board li > :nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-board li > :last-child { font-weight: 700; }
+.lt-board .lt-me { background: var(--amber); color: var(--ink); }
+.lt-board p { margin: 8px 0 0; }
+/* The player's days. */
+.lt [hidden] { display: none; }
+.lt-below { width: 100%; max-width: 540px; margin: 0 auto; padding: 0 20px 22px; text-align: center; }
+.lt-account { margin: 4px 0 26px; }
+.lt-account p { margin: 0 0 12px; text-wrap: balance; }
+.lt .lt-google { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 20px; border: 0; border-radius: 24px; background: #fff; color: #1f1f1f; font-weight: 600; }
+.lt-name { display: grid; justify-items: center; gap: 8px; }
+.lt-name input { width: min(300px, 100%); min-height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: #fff; color: var(--ink); font: inherit; }
+.lt-month { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.lt-month h3 { margin: 0; min-width: 8.5em; font-size: 18px; font-weight: 700; }
+.lt-month button { width: 48px; height: 48px; border: 0; border-radius: 24px; background: none; font-size: 30px; line-height: 1; }
+.lt-month button:disabled { opacity: 0.35; cursor: default; }
+.lt-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.lt-weekday { font-size: 14px; color: var(--back); }
+.lt .lt-day { display: grid; grid-template-rows: auto auto 1.2em; align-content: center; justify-items: center; width: 100%; min-height: 62px; padding: 3px 0; border: 2px solid transparent; border-radius: 10px; background: none; font-size: 13px; line-height: 1.25; }
+.lt-day strong { font-size: 15px; font-weight: 700; }
+.lt-marks { display: flex; gap: 4px; font-size: 12px; }
+.lt .lt-solved { background: var(--up); }
+.lt .lt-late { border-color: #35b3a5; }
+.lt .lt-missed { background: rgb(255 255 255 / 0.1); }
+.lt-missed strong { font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.lt .lt-today { border-color: var(--amber); }
+.lt .lt-day[aria-current] { box-shadow: 0 0 0 2px #fff; }
+.lt .lt-ahead { min-height: 26px; color: #8c9bb8; }
+.lt-days p { margin: 6px 0 0; text-wrap: balance; }
 .lt-foot { margin-top: auto; padding: 14px 16px 20px; text-align: center; }
 
 /* A short, wide window (a frame in another page, a phone on its side): piles and stacks beside each other. */

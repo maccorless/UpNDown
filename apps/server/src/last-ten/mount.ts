@@ -2,13 +2,16 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import express, { type Express, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import type { Pool } from 'pg';
-import { dailyDateOf, lastTenCardSvg, lastTenCountSchema, packLastTen, packLastTenResult, unpackLastTenResult, type LastTenDay } from '@upndown/shared-types';
+import { fitLastTenPlays, lastTenSolved, newLastTen, playLastTen, type LastTenGame } from '@upndown/engine';
+import { dailyDateOf, lastTenCardSvg, lastTenAccountSchema, lastTenCountSchema, lastTenFinishSchema, lastTenStartSchema, packLastTen, packLastTenResult, unpackLastTenResult, type LastTenDay } from '@upndown/shared-types';
 import { createIpRateLimiter } from '../auth/http-rate-limit.js';
 import { lastTenToday, loadLastTenBank, nextUtcMidnight, playable } from './bank.js';
 import { LastTenCounts, summarise } from './counts.js';
 import { EMBED_SCRIPT } from './embed-script.js';
 import { feedBody, parsePartners, partnerOf } from './feed.js';
 import type { Log } from './log.js';
+import { playerNetwork } from './address.js';
+import { LastTenPlays, playSecret } from './plays.js';
 import { PicturesBusy, PictureStore, siteCardSvg } from './pictures.js';
 import { fillPreview, lastTenPreview, printedAddress, resultPreview, siteBase, sitePreview, type Preview } from './previews.js';
 import { bearerOf, sameSecret } from './secrets.js';
@@ -28,6 +31,8 @@ export interface LastTenOptions {
   /** Sends page loads on the old address to the current one. */
   legacyRedirect: RequestHandler;
   pool: () => Pool | undefined;
+  /** The account whose session cookie this is, if any. */
+  userOf: (cookie: string | undefined) => Promise<string | null>;
 }
 
 // Last Ten's routes: the API, the pages with their link previews, the pictures, the embed and the partner feed. Mount before the
@@ -43,6 +48,7 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
   const statsOn = statsKey !== undefined && statsKey.length >= MIN_STATS_KEY;
   const counting = env.LAST_TEN_COUNTING === 'on';
   const counts = counting || statsOn ? new LastTenCounts(pool, log) : null;
+  const plays = new LastTenPlays(pool, playSecret(env), log);
   const pictures = new PictureStore();
   const limiter = createIpRateLimiter(options.trustedProxyHops);
 
@@ -85,6 +91,75 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
       if (!read) { res.status(503).json({ error: 'The database is not answering. Nothing is lost; try again later.' }); return; }
       const today = dailyDateOf(now);
       res.json({ counting, storage: counts!.storage(), refused: counts!.refused, from, to: today, ...summarise(read.counts, read.times, today) });
+    }));
+  }
+  // ---- Plays, by player. With no database there are none, and the page shows no board. ----
+  const PLAYER = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+  const kept = (name: string, perMinute: number, handler: (req: Request, res: Response, userId: string | null) => Promise<void>): RequestHandler => run(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!plays.ready()) { res.status(204).end(); return; }
+    if (!limiter.allow(req, name, perMinute, MINUTE)) { tooMany(res); return; }
+    try {
+      await handler(req, res, await options.userOf(req.headers.cookie));
+    } catch (err) {
+      const code = (err as { code?: unknown }).code;
+      log('warn', 'last_ten.play_failed', { route: name, code: typeof code === 'string' ? code : 'unknown' });
+      if (!res.headersSent) res.status(503).json({ error: 'The database is not answering.' });
+    }
+  });
+  const refuse = (res: Response): void => { res.status(400).json({ error: 'Not a play.' }); };
+  // The asker's own connection as the board sees it, so a deployment can be checked. Null: one play per connection is not applied.
+  api.get('/address', (req, res) => { res.set('Cache-Control', 'no-store').json({ address: playerNetwork(req, options.trustedProxyHops) }); });
+  api.post('/start', express.json({ limit: '1kb' }), kept('last-ten.start', 200, async (req, res, userId) => {
+    const now = Date.now();
+    const start = lastTenStartSchema.safeParse(req.body);
+    if (!start.success || !playable(bank, start.data.no, now)) { refuse(res); return; }
+    await plays.start(start.data, playerNetwork(req, options.trustedProxyHops), userId, now);
+    res.status(204).end();
+  }));
+  api.post('/finish', express.json({ limit: '1kb' }), kept('last-ten.finish', 200, async (req, res, userId) => {
+    const now = Date.now();
+    const play = lastTenFinishSchema.safeParse(req.body);
+    const day = play.success ? playable(bank, play.data.no, now) : null;
+    if (!play.success || !day) { refuse(res); return; }
+    // Played through again here: only the answer is taken for a finish.
+    const end = play.data.plays.reduce<LastTenGame | null>((game, p) => game && playLastTen(game, Number(p.slice(0, -1)), p.endsWith('u') ? 'up' : 'down'), newLastTen(day));
+    if (!end || !lastTenSolved(end) || !(await plays.finish(play.data, userId, now))) { refuse(res); return; }
+    res.json(await plays.board(day.no, play.data.player, userId));
+  }));
+  api.get('/board/:no', kept('last-ten.board', 600, async (req, res, userId) => {
+    const no = String(req.params.no);
+    const day = /^[1-9]\d{0,4}$/.test(no) ? playable(bank, Number(no), Date.now()) : null;
+    if (!day) { notFound(res); return; }
+    const player = String(req.headers['x-last-ten-player'] ?? '');
+    res.json(await plays.board(day.no, PLAYER.test(player) ? player : null, userId));
+  }));
+  api.post('/account', express.json({ limit: '48kb' }), kept('last-ten.account', 60, async (req, res, userId) => {
+    if (!userId) { res.status(401).json({}); return; }
+    const body = lastTenAccountSchema.safeParse(req.body);
+    if (!body.success) { refuse(res); return; }
+    res.json({ results: await plays.join(userId, body.data.player, body.data.results, Date.now()) });
+  }));
+  if (statsOn) {
+    // How hard each puzzle proved, whoever happened to play it. packages/engine/tools/last-ten-learn.ts reads this.
+    api.get('/grading', run(async (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      if (!sameSecret(bearerOf(req) ?? '', statsKey)) {
+        if (!limiter.allow(req, 'last-ten.counts', 30, MINUTE)) { tooMany(res); return; }
+        res.set('WWW-Authenticate', 'Bearer').status(401).json({ error: 'Wrong or missing key.' });
+        return;
+      }
+      if (!plays.ready()) { res.status(503).json({ error: 'No database.' }); return; }
+      const { plays: rows, puzzles } = await plays.grading();
+      const { players, measured } = fitLastTenPlays(rows);
+      res.json({
+        players, plays: rows.length,
+        // Each has had its day, so the puzzle itself may be told.
+        puzzles: puzzles.flatMap((p) => {
+          const day = playable(bank, p.no, Date.now());
+          return day ? [{ ...p, grade: day.grade, puzzle: packLastTen(day), ...(measured.get(p.no) ?? { measured: null, medianSeconds: null }) }] : [];
+        })
+      });
     }));
   }
   api.post('/count', (_req, res, next) => { if (counting) next(); else res.status(204).end(); },
@@ -200,6 +275,6 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
 
   return {
     sendIndex: run(async (_req, res) => { await sendPage(res, 'index.html', sitePreview(base)); }),
-    stop: async () => { limiter.stop(); await counts?.stop(); }
+    stop: async () => { limiter.stop(); plays.stop(); await counts?.stop(); }
   };
 }

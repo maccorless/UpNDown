@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { lastTenCardSvg, lastTenClock, lastTenVerdict, type LastTenDay, type LastTenResult } from '@upndown/shared-types';
+import { lastTenCardSvg, lastTenClock, lastTenVerdict, type LastTenBoard, type LastTenDay, type LastTenResult } from '@upndown/shared-types';
 import { afterLastTenPlay, lastTenIsBackTen, lastTenPosition, lastTenStranded, lastTenStuck, type LastTenPile } from '@upndown/engine';
 import type { LastTenHost } from './host.js';
 import { useLastTen } from './useLastTen.js';
+import { Board, Days, ordinal } from './LastTenDays.js';
 import './last-ten.css';
 
 const NAMES = { up: 'Up', down: 'Down' } as const;
@@ -11,12 +12,14 @@ const GRADES = ['', 'Gentle', 'Easy', 'Medium', 'Tricky', 'Hard'] as const;
 const whyNot = (pile: LastTenPile, top: number, card: number): string =>
   `${card} can't go on ${NAMES[pile]}. It takes ${pile === 'up' ? 'anything higher than' : 'anything lower than'} ${top}, or exactly ${pile === 'up' ? top - 10 : top + 10}.`;
 
+const dayName = (date: string): string => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
 function Arrow({ up }: { up: boolean }): JSX.Element {
   return <svg className="lt-arrow" viewBox="0 0 52 54" aria-hidden="true"><path d="M26 0 51 29H36V54H16V29H1Z" transform={up ? undefined : 'rotate(180 26 27)'} fill="currentColor" /></svg>;
 }
 
 export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
-  const { view, reload, start, play, takeBack, restart, nudge, share } = useLastTen(host);
+  const { view, reload, open, user, named, start, play, takeBack, restart, nudge, share } = useLastTen(host);
   const [picked, setPicked] = useState<number | null>(null);
   const [note, setNote] = useState('');
   const [asked, setAsked] = useState(false);
@@ -37,6 +40,19 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
   }
 
   const playing = status === 'playing';
+  const old = day.no !== view.today;
+  const goTo = async (no: number): Promise<boolean> => {
+    const opened = await open(no);
+    if (opened) { setPicked(null); setNote(''); setAsked(false); window.scrollTo(0, 0); }
+    return opened;
+  };
+  // Signing in stays here, unseen, during a game: who is playing may only be known by then.
+  const below = host.Account || host.past ? (
+    <div className="lt-below" hidden={playing}>
+      {host.Account ? <host.Account onUser={(id) => { void user(id); }} onNamed={named} solved={Object.keys(view.save.done).length} streak={view.streak} /> : null}
+      {host.past && !playing ? <Days save={view.save} today={view.today} open={day.no} onOpen={goTo} /> : null}
+    </div>
+  ) : null;
   const at = lastTenPosition(game);
   const stuck = playing && lastTenStuck(game);
   const stranded = playing ? lastTenStranded(at) : [];
@@ -112,7 +128,7 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
     <main className={`lt${status === 'done' ? '' : ` lt-${status}`}`}>
       <header className="lt-head">
         <h1>Last Ten</h1>
-        <p>No. {day.no} <span aria-hidden="true">·</span> {GRADES[day.grade]}</p>
+        <p>No. {day.no} {old ? <><span aria-hidden="true">·</span> {dayName(day.date)} </> : null}<span aria-hidden="true">·</span> {GRADES[day.grade]}</p>
         <p className="lt-clock" role="timer" aria-label={`Time ${lastTenClock(view.seconds)}`}>{lastTenClock(view.seconds)}</p>
       </header>
 
@@ -121,6 +137,7 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
       {status === 'ready' ? (
         <section className="lt-cover">
           {host.friend ? <p className="lt-friend">Your friend solved {host.friend.no === day.no ? 'today\'s card puzzle' : `card puzzle No. ${host.friend.no}`} in <strong>{lastTenClock(host.friend.seconds)}</strong>. {host.friend.no === day.no ? 'Can you beat it?' : 'Today\'s is new. Can you solve it?'} No sign-up.</p> : null}
+          {view.board?.top[0] ? <p className="lt-friend">Fastest {old ? 'that day' : 'today'}: <strong>{view.board.top[0].me ? 'you' : view.board.top[0].name ?? 'a guest'}, {lastTenClock(view.board.top[0].seconds)}</strong></p> : null}
           <ul>
             <li>Play all ten cards onto the two piles. Only the front card of each stack can move.</li>
             <li><b>Up</b> takes any higher card. <b>Down</b> takes any lower card.</li>
@@ -128,7 +145,9 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
             <li>One answer, no luck: look at what each play leaves you.</li>
           </ul>
           <button type="button" className="lt-main" onClick={() => { start(); window.scrollTo(0, 0); }} data-testid="lt-start">{view.begun ? 'Carry on' : 'Start'}</button>
-          {view.streak > 0 ? <p className="lt-small">{view.streak === 1 ? 'You solved yesterday\'s. Make it two in a row.' : `${view.streak} days in a row so far.`}</p> : null}
+          {old ? <p className="lt-small">A missed day fills your calendar. It does not count for your days in a row or the top five. <button type="button" className="lt-link" onClick={() => { void goTo(view.today); }}>Back to today</button></p> : null}
+          {view.board ? <Board board={view.board} old={old} /> : null}
+          {!old && view.streak > 0 ? <p className="lt-small">{view.streak === 1 ? 'You solved yesterday\'s. Make it two in a row.' : `${view.streak} days in a row so far.`}</p> : null}
         </section>
       ) : null}
 
@@ -172,18 +191,21 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
             }}>{asked && game.nudges === 0 ? 'Check now' : 'Check'}</button>
           </div>
           <p className="lt-rules"><b>Up:</b> higher, or exactly 10 lower. <b>Down:</b> lower, or exactly 10 higher.</p>
+          {old ? <p className="lt-small"><button type="button" className="lt-link" onClick={() => { void goTo(view.today); }}>Back to today</button></p> : null}
         </>
       ) : null}
 
-      {status === 'done' && view.result ? <Done host={host} day={day} result={view.result} streak={view.streak} nextAt={view.nextAt} share={share} onNew={reload} /> : null}
+      {status === 'done' && view.result ? <Done host={host} day={day} result={view.result} streak={view.streak} nextAt={view.nextAt} share={share} onNew={reload} old={old} board={view.board} onToday={() => { void goTo(view.today); }} /> : null}
+      {below}
       {host.foot ? <footer className="lt-foot">{host.foot}</footer> : null}
     </main>
   );
 }
 
-function Done({ host, day, result, streak, nextAt, share, onNew }: {
+function Done({ host, day, result, streak, nextAt, share, onNew, old, board, onToday }: {
   host: LastTenHost; day: LastTenDay; result: LastTenResult; streak: number; nextAt: number;
   share: () => Promise<'shared' | 'copied' | 'failed' | 'cancelled'>; onNew: () => void;
+  old: boolean; board: LastTenBoard | null; onToday: () => void;
 }): JSX.Element {
   const [said, setSaid] = useState('');
   const [byHand, setByHand] = useState(false);
@@ -201,6 +223,7 @@ function Done({ host, day, result, streak, nextAt, share, onNew }: {
   return (
     <section className="lt-done" data-testid="lt-done">
       <h2>{lastTenClock(result.seconds)}. {lastTenVerdict(result)}.</h2>
+      {board?.mine && 'place' in board.mine ? <p className="lt-place">{board.mine.place === 1 ? 'Fastest' : `${ordinal(board.mine.place)} fastest`} {old ? 'that day' : 'today'}, with no help.</p> : null}
       {friend ? <p>{result.seconds < friend.seconds ? `You beat your friend's ${lastTenClock(friend.seconds)}.` : `Your friend's ${lastTenClock(friend.seconds)} stands.`}</p> : null}
       {/* Numbers and fixed phrases only: see lastTenCardSvg. */}
       <div className="lt-picture" role="img" aria-label={`Your result: ${lastTenClock(result.seconds)}, ${lastTenVerdict(result)}`} dangerouslySetInnerHTML={{ __html: lastTenCardSvg(day, result, host.where) }} />
@@ -213,7 +236,8 @@ function Done({ host, day, result, streak, nextAt, share, onNew }: {
       }}>{host.shareLabel}</button>
       <p className="lt-note" role="status">{said}</p>
       {byHand && host.shareText ? <textarea className="lt-by-hand" readOnly rows={3} aria-label="Your result, to copy" value={host.shareText(result)} ref={(el) => el?.select()} onFocus={(e) => e.currentTarget.select()} /> : null}
-      {host.next ?? <p className="lt-next">
+      {board ? <Board board={board} old={old} /> : null}
+      {old ? <button type="button" className="lt-second" onClick={onToday}>Back to today&apos;s puzzle</button> : host.next ?? <p className="lt-next">
         {streak > 1 ? <strong>{streak} days in a row. </strong> : null}
         {left > 0 ? `${streak > 1 ? `No. ${day.no + 1} keeps it going, in` : `Solve tomorrow's to start a run. No. ${day.no + 1} opens in`} ${hours > 0 ? `${hours} h ` : ''}${minutes} min.` : <button type="button" className="lt-link" onClick={onNew}>The next puzzle is here. Play it</button>}
       </p>}

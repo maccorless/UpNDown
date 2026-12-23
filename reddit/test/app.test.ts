@@ -54,7 +54,7 @@ describe('saving', () => {
     const { now } = played(2);
     expect((await post('/api/save', { no: 2, now }, ANN)).json).toEqual({ how: 'saved' });
     const { saved } = (await get('/api/today', ANN)).json as { saved: string };
-    expect(readSave(saved).now).toEqual({ no: 2, ...now });
+    expect(readSave(saved).now).toEqual({ no: 2, ...now, backs: 0 });
     expect(((await get('/api/today', { ...ANN, userId: 't2_bob' })).json as { saved: string }).saved).not.toContain('"card"');
   });
   it('counts a result once and never replaces it', async () => {

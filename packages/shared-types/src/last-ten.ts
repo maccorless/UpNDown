@@ -76,6 +76,47 @@ export function lastTenVerdict(r: LastTenResult): string {
   return turns === 0 ? 'Not one wrong turn' : `${turns} wrong turn${turns === 1 ? '' : 's'}`;
 }
 
+// ---- Plays: what the server keeps of one player at one puzzle ----
+// `player` is a random number the browser made up for itself. It says that two plays came from the same browser, never whose.
+const steps = z.array(z.number().int().min(0).max(9999)).length(LAST_TEN_CARDS);
+export const lastTenStartSchema = z.object({
+  player: z.string().uuid(),
+  no: z.number().int().min(1).max(99_999),
+  place: z.enum(['site', 'embed']),
+  /** Begun before the server was told (an earlier version, or offline): it cannot be timed for the board. */
+  begun: z.boolean()
+}).strict();
+export const lastTenFinishSchema = z.object({
+  player: z.string().uuid(),
+  no: z.number().int().min(1).max(99_999),
+  /** By the player's own clock, which stops while the page is out of view. */
+  seconds: z.number().int().min(0).max(1_000_000),
+  /** The ten plays that solved it, as "23d" or "92u". */
+  plays: z.array(z.string().regex(/^\d{1,2}[ud]$/)).length(LAST_TEN_CARDS),
+  wrong: steps,
+  backs: z.number().int().min(0).max(9999),
+  checks: z.number().int().min(0).max(9999)
+}).strict();
+export type LastTenStart = z.infer<typeof lastTenStartSchema>;
+export type LastTenFinish = z.infer<typeof lastTenFinishSchema>;
+
+/** A finished puzzle as the calendar shows it: a result code, times taken back, and whether it was played after its day. */
+export const lastTenPastSchema = z.object({ code: z.string().max(40), backs: z.number().int().min(0).max(9999), late: z.boolean() }).strict();
+export type LastTenPast = z.infer<typeof lastTenPastSchema>;
+export const lastTenAccountSchema = z.object({ player: z.string().uuid(), results: z.array(lastTenPastSchema).max(400) }).strict();
+
+/** Why a play is not on the day's board. 'help': a card was taken back or Check was used. */
+export type LastTenBar = 'help' | 'address' | 'again' | 'late' | 'begun' | 'quick';
+export interface LastTenBoard {
+  no: number;
+  /** The five fastest without help. No name: a guest. */
+  top: Array<{ place: number; name: string | null; seconds: number; me: boolean }>;
+  /** How many have solved it, with or without help. */
+  solved: number;
+  /** The player asking, if they have solved it: their place, or why they have none. */
+  mine: { place: number; seconds: number } | { bar: LastTenBar } | null;
+}
+
 // ---- Anonymous counting: totals only, never who ----
 export const LAST_TEN_EVENTS = ['start', 'finish', 'share', 'visit', 'nextDay', 'nextWeek'] as const;
 export type LastTenEvent = (typeof LAST_TEN_EVENTS)[number];

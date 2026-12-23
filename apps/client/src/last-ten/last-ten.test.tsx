@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { packLastTenResult, unpackLastTen, unpackLastTenResult, type LastTenCount } from '@upndown/shared-types';
 import { LastTen } from './LastTen.js';
 import type { LastTenHost } from './host.js';
+import { ordinal } from './LastTenDays.js';
 import { LastTenLink } from './LastTenLink.js';
-import { LAST_TEN_KEY, emptySave, lastTenStreak, mergeSaves, readSave, reminderCalendar, writeSave } from './save.js';
+import { LAST_TEN_KEY, emptySave, joinPast, lastTenStreak, mergeSaves, readSave, reminderCalendar, writeSave } from './save.js';
 import { linkedResult, shareText, takeFriend } from './web-host.js';
 
 const today = { no: 12, date: '2027-01-01', grade: 4, ...unpackLastTen('67.44.23.41.72.90.92.33.37.31.28.82')! };
@@ -78,7 +79,7 @@ describe('Last Ten on screen', () => {
     expect(screen.getByTestId('lt-done').textContent).toContain('2 wrong turns');
   });
   it('counts a return the next day once, and a visit from someone else\'s link', async () => {
-    const saved = writeSave({ done: { 11: '11-90-0000000000-0' }, now: null, counted: {}, seen: [] });
+    const saved = writeSave({ ...emptySave(), done: { 11: '11-90-0000000000-0' } });
     const { host, counts } = hostWith(saved, { friend: unpackLastTenResult('12-102-0010020000-0') });
     render(<LastTen host={host} />);
     await screen.findByText(/Your friend/);
@@ -129,7 +130,7 @@ describe('one page among several, open for a long time', () => {
   const inside = (r: ReturnType<typeof render>) => within(r.container);
 
   it('does not lose a result to another tab, which shows it too', async () => {
-    const { shared, counts, host } = tabs(writeSave({ done: { 11: '11-90-0000000000-0' }, now: null, counted: {}, seen: [] }));
+    const { shared, counts, host } = tabs(writeSave({ ...emptySave(), done: { 11: '11-90-0000000000-0' } }));
     const other = render(<LastTen host={host()} />);
     fireEvent.click(await inside(other).findByTestId('lt-start'));
     const first = render(<LastTen host={host()} />);
@@ -144,11 +145,11 @@ describe('one page among several, open for a long time', () => {
     expect(counts.map((c) => c.event)).toEqual(['nextDay', 'start', 'finish']);
   });
   it('joins two saves without losing either', () => {
-    const base = { now: null, seen: [] };
-    const now = { no: 12, plays: [], wrong: Array(10).fill(0) as number[], nudges: 0, seconds: 3 };
-    const joined = mergeSaves({ ...base, now, done: { 1: '1-9-0000000000-0' }, counted: { start: 5 } }, { ...base, done: { 2: '2-9-0000000000-0' }, counted: { start: 4, share: 4 }, seen: ['x'] }, true);
-    expect(joined).toEqual({ done: { 1: '1-9-0000000000-0', 2: '2-9-0000000000-0' }, now, counted: { start: 5, share: 4 }, seen: ['x'] });
-    expect(mergeSaves({ ...emptySave(), now }, { ...emptySave(), done: { 12: '12-9-0000000000-0' } }, true).now).toBeNull();
+    const base = emptySave();
+    const now = { no: 12, plays: [], wrong: Array(10).fill(0) as number[], nudges: 0, backs: 0, seconds: 3 };
+    const joined = mergeSaves({ ...base, now, done: { 1: '1-9-0000000000-0' }, counted: { start: 5 } }, { ...base, done: { 2: '2-9-0000000000-0' }, counted: { start: 4, share: 4 }, seen: ['x'] }, 'now');
+    expect(joined).toEqual({ ...base, done: { 1: '1-9-0000000000-0', 2: '2-9-0000000000-0' }, now, counted: { start: 5, share: 4 }, seen: ['x'] });
+    expect(mergeSaves({ ...base, now }, { ...base, done: { 12: '12-9-0000000000-0' } }, 'now').now).toBeNull();
   });
   it('shows the new day\'s puzzle after a night left open, but leaves a game alone', async () => {
     const { shared, host } = tabs();
@@ -221,11 +222,11 @@ it('opening a friend\'s link leaves the plain address behind, and a reload still
 
 describe('what is kept', () => {
   it('survives damage', () => {
-    for (const bad of [null, '', '{', '[]', '{"done":{"3":"4-1-0000000000-0"},"now":{"no":1}}', `{"now":{"no":12,"plays":[null],"wrong":[${Array(10).fill(0).join()}],"nudges":0,"seconds":1}}`]) expect(readSave(bad)).toEqual({ done: {}, now: null, counted: {}, seen: [] });
+    for (const bad of [null, '', '{', '[]', '{"done":{"3":"4-1-0000000000-0"},"now":{"no":1}}', `{"now":{"no":12,"plays":[null],"wrong":[${Array(10).fill(0).join()}],"nudges":0,"seconds":1}}`]) expect(readSave(bad)).toEqual({ ...emptySave(), player: expect.any(String) });
   });
   it('counts days in a row, alive until today is over', () => {
     const done = Object.fromEntries([8, 10, 11].map((no) => [no, packLastTenResult({ no, seconds: 9, wrong: Array(10).fill(0) as number[], nudges: 0 })]));
-    const save = { done, now: null, counted: {}, seen: [] };
+    const save = { ...emptySave(), done };
     expect([11, 12, 13, 9].map((no) => lastTenStreak(save, no))).toEqual([2, 2, 0, 1]);
   });
   it('makes a daily reminder from tomorrow', () => {
@@ -240,4 +241,149 @@ it('a shared result is one line and a link, read back from the path', () => {
   expect(shareText(result)).toBe(`I solved Last Ten No. 12 in 1:42. 3 wrong turns. Can you beat it? Ten cards, two minutes, free:\n${location.origin}/last-ten/r/12-102-0010020000-0`);
   expect(linkedResult('/last-ten/r/12-102-0010020000-0')).toEqual(result);
   expect(linkedResult('/last-ten')).toBeNull();
+});
+
+describe('days, take-backs and the fastest five', () => {
+  const yesterday = { ...today, no: 11, date: '2026-12-31' };
+  const nobody = { no: 12, top: [], solved: 0, mine: null };
+  const me = '5b0c9d2e-1f7a-4c3b-9a55-0f2f6b1f0a01';
+  const kept = (extra: object = {}): string => writeSave({ ...emptySave(), player: me, ...extra });
+  function withDays(saved: string | null, extra: Partial<LastTenHost> = {}) {
+    const plays = {
+      start: vi.fn(async () => undefined),
+      finish: vi.fn<NonNullable<LastTenHost['plays']>['finish']>(async (p) => ({ no: p.no, top: [{ place: 1, name: null, seconds: 41, me: true }], solved: 1, mine: { place: 1, seconds: 41 } })),
+      board: vi.fn(async (no: number) => ({ ...nobody, no })),
+      join: vi.fn<NonNullable<LastTenHost['plays']>['join']>(async () => [])
+    };
+    return { ...hostWith(saved, { renews: true, past: async (no) => { if (no !== 11) throw new Error('none'); return yesterday; }, plays, ...extra }), plays };
+  }
+
+  it('sends the whole play, with take-backs and checks, and shows the place it earned', async () => {
+    const { host, plays, kept: stored } = withDays(kept());
+    render(<LastTen host={host} />);
+    expect((await screen.findByText('Nobody yet. The first place is open.'))).toBeTruthy();
+    await begin();
+    expect(plays.start).toHaveBeenCalledWith({ player: me, no: 12, place: 'site', begun: false });
+    play(23, 'Down');
+    fireEvent.click(screen.getByRole('button', { name: 'Take back' }));
+    play(23, 'Down');
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
+    ANSWER.slice(1).forEach(([n, to]) => play(n, to));
+    expect(await screen.findByText('Fastest today, with no help.')).toBeTruthy();
+    expect(plays.finish).toHaveBeenCalledOnce();
+    expect(plays.finish.mock.calls[0]![0]).toMatchObject({ player: me, no: 12, backs: 1, checks: 1, plays: ['23d', '92u', '33d', '31d', '41d', '37d', '28d', '82u', '72u', '90u'] });
+    expect(readSave(stored.text)).toMatchObject({ backs: { 12: 1 }, unsent: [] });
+    expect(screen.getByRole('button', { name: /^1 January 2027, solved in 0:01, 1\stake-back, 1\scheck$/ })).toBeTruthy();
+  });
+  it('keeps a finish the server did not answer for, and sends it next time', async () => {
+    const { host, plays, kept: stored } = withDays(kept());
+    plays.finish.mockResolvedValueOnce(null);
+    render(<LastTen host={host} />);
+    await begin();
+    ANSWER.forEach(([n, to]) => play(n, to));
+    await waitFor(() => expect(plays.finish).toHaveBeenCalledOnce());
+    expect(readSave(stored.text).unsent).toHaveLength(1);
+    cleanup();
+    render(<LastTen host={host} />);
+    await waitFor(() => expect(readSave(stored.text).unsent).toHaveLength(0));
+    expect(plays.finish).toHaveBeenCalledTimes(2);
+  });
+  it('opens a missed day from the calendar, which leaves today\'s game and the streak alone', async () => {
+    const { host, kept: stored, counts } = withDays(kept());
+    render(<LastTen host={host} />);
+    await begin();
+    play(23, 'Down');
+    cleanup();
+    render(<LastTen host={host} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'The month before' }));
+    fireEvent.click(screen.getByRole('button', { name: '31 December 2026, missed, play it now' }));
+    await screen.findByText(/A missed day fills your calendar/);
+    expect(screen.getByTestId('lt-start').textContent).toBe('Start');
+    await begin();
+    ANSWER.forEach(([n, to]) => play(n, to));
+    expect(await screen.findByRole('button', { name: /^31 December 2026, solved later in/ })).toBeTruthy();
+    const save = readSave(stored.text);
+    expect([Object.keys(save.done), Object.keys(save.late), save.now?.no, save.now?.plays.length]).toEqual([[], ['11'], 12, 1]);
+    expect(counts.map((c) => c.event)).toEqual(['start']);
+    fireEvent.click(screen.getByRole('button', { name: 'Back to today\'s puzzle' }));
+    expect((await screen.findByTestId('lt-start')).textContent).toBe('Carry on');
+  });
+  it('brings an account\'s days in on signing in, and leaves them behind on signing out', async () => {
+    let who: string | null = 'user-1';
+    const Account: LastTenHost['Account'] = ({ onUser }) => <button type="button" onClick={() => onUser(who)}>who</button>;
+    const { host, plays, kept: stored } = withDays(kept({ done: { 11: '11-90-0000000000-0' } }), { Account });
+    plays.join.mockResolvedValue([{ code: '10-75-0010000000-1', backs: 2, late: false }, { code: '11-90-0000000000-0', backs: 0, late: false }]);
+    render(<LastTen host={host} />);
+    fireEvent.click(await screen.findByText('who'));
+    await waitFor(() => expect(Object.keys(readSave(stored.text).done)).toEqual(['10', '11']));
+    expect(plays.join).toHaveBeenCalledWith(me, [{ code: '11-90-0000000000-0', backs: 0, late: false }]);
+    fireEvent.click(screen.getByRole('button', { name: 'The month before' }));
+    expect(screen.getByRole('button', { name: /^30 December 2026, solved in 1:15, 2\stake-backs, 1\scheck$/ })).toBeTruthy();
+    who = null;
+    fireEvent.click(screen.getByText('who'));
+    await waitFor(() => expect(readSave(stored.text).done).toEqual({}));
+    expect(readSave(stored.text).player).not.toBe(me);
+  });
+  it('keeps the open day on the board when an account\'s days arrive late', async () => {
+    let answer: (past: never[]) => void = () => undefined;
+    const Account: LastTenHost['Account'] = ({ onUser }) => <button type="button" onClick={() => onUser('ada')}>who</button>;
+    const other = { ...yesterday, ...unpackLastTen('79.65.53.36.93.84.56.28.63.31.83.73')! };
+    const { host, plays, kept: stored } = withDays(kept(), { Account, past: async () => other });
+    plays.join.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    render(<LastTen host={host} />);
+    fireEvent.click(await screen.findByText('who'));
+    fireEvent.click(screen.getByRole('button', { name: 'The month before' }));
+    fireEvent.click(screen.getByRole('button', { name: /^31 December 2026, missed/ }));
+    await screen.findByText(/A missed day/);
+    await act(async () => { answer([]); });
+    expect(readSave(stored.text).account).toBe('ada');
+    await begin();
+    expect(pile('Up').textContent).toContain('79');
+  });
+  it('keeps a solve made before it was known who is here, and leaves the last person\'s days behind', async () => {
+    const Account: LastTenHost['Account'] = ({ onUser }) => <button type="button" onClick={() => onUser(null)}>who</button>;
+    const { host, plays, kept: stored } = withDays(kept({ account: 'ada', done: { 11: '11-90-0000000000-0' } }), { Account });
+    render(<LastTen host={host} />);
+    await begin();
+    play(23, 'Down');
+    fireEvent.click(screen.getByText('who'));
+    ANSWER.slice(1).forEach(([n, to]) => play(n, to));
+    await waitFor(() => expect(plays.finish).toHaveBeenCalledOnce());
+    expect(plays.finish.mock.calls[0]![0].player).toBe(me);
+    fireEvent.click(screen.getByText('who'));
+    const save = readSave(stored.text);
+    expect([Object.keys(save.done), save.account]).toEqual([['12'], null]);
+    expect(save.player).not.toBe(me);
+    expect(screen.getByTestId('lt-done')).toBeTruthy();
+  });
+  it('never mixes two people\'s saves, and keeps an on-time day the server heard of late', () => {
+    const now = { no: 12, plays: [], wrong: Array(10).fill(0) as number[], nudges: 0, backs: 0, seconds: 3 };
+    const ada = { ...emptySave(), account: 'ada', done: { 11: '11-90-0000000000-0' }, now };
+    const guest = emptySave();
+    expect(mergeSaves(ada, guest, 'now')).toEqual({ ...guest, now });
+    expect(mergeSaves(ada, guest, null)).toEqual(guest);
+    expect(joinPast(ada, [{ code: '11-90-0000000000-0', backs: 0, late: true }])).toMatchObject({ done: { 11: '11-90-0000000000-0' }, late: {} });
+  });
+  it('sends a lost start again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { host, plays } = withDays(kept());
+    plays.start.mockRejectedValueOnce(new Error('offline'));
+    render(<LastTen host={host} />);
+    await begin();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
+    expect(plays.start).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+  it('counts places in words people use', () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 102, 111].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '102nd', '111th']);
+  });
+  it('says why a time is not listed, and names no guest', async () => {
+    const top = [{ place: 1, name: 'Ada L', seconds: 41, me: false }, { place: 2, name: null, seconds: 50, me: false }];
+    const { host, plays } = withDays(kept({ done: { 12: '12-30-0000000000-0' } }));
+    plays.board.mockResolvedValue({ no: 12, top, solved: 9, mine: { bar: 'address' } } as never);
+    render(<LastTen host={host} />);
+    expect(await screen.findByText(/Only the first play from a connection is listed/)).toBeTruthy();
+    expect(screen.getAllByRole('listitem').slice(0, 2).map((li) => li.textContent)).toEqual(['1Ada L0:41', '2Guest0:50']);
+  });
 });

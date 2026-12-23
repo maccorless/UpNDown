@@ -149,7 +149,7 @@ All interfaces shared between client and server belong here:
 | `packages/shared-types/src/game-types.ts` | All shared interfaces + default settings |
 | `packages/shared-types/src/schemas.ts` | Zod validation schemas for socket payloads |
 | `apps/client/src/last-ten/` | Last Ten, the daily puzzle: one component, a `LastTenHost` per place (site, embed, Reddit). Its own page (`last-ten.html`) |
-| `apps/server/src/last-ten/` | Its API, link previews, pictures, embed, feed and anonymous totals (`mountLastTen`) |
+| `apps/server/src/last-ten/` | Its API, link previews, pictures, embed, feed, anonymous totals, and plays by player with the fastest five (`plays.ts`, `address.ts`; Postgres only) (`mountLastTen`) |
 | `packages/engine/src/last-ten.ts` | Its rules, solver and play; `last-ten-grade.ts` predicts difficulty |
 | `APP_DECOMPOSITION_PLAN.md` | 8-phase plan to break up App.tsx — **plan only, no code** |
 | `GAME_MECHANICS.md` | Full game rules reference — keep in sync with code |
@@ -200,9 +200,9 @@ Server-push events (no ack): `server:ready`, `game:updated`, `game:reactionsUpda
 ## Test Baseline
 
 ```
-apps/client:          596 tests across 68 files — must all pass
-apps/server:          603 tests across 64 files (40 more need Postgres) — must all pass
-packages/engine:      238 tests across 22 files — must all pass
+apps/client:          606 tests across 68 files — must all pass
+apps/server:          613 tests across 65 files (51 more need Postgres) — must all pass
+packages/engine:      241 tests across 22 files — must all pass
 packages/profile:     81 tests across 6 files — must all pass
 packages/shared-types: 62 tests across 6 files — must all pass
 ```

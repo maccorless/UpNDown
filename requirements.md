@@ -341,6 +341,7 @@ End-game statistics modal shows:
 44. Guided first game with a coach panel, offered once; counts only for the Graduate badge
 45. Cards 10 apart in the hand share a shading; cards playable now as a backward 10 are on fire
 46. Last Ten: a daily two-minute puzzle with exactly one answer (`/last-ten`), graded Monday to Sunday, made in advance to March 2037; result picture with a link, link previews, an embeddable page (`/last-ten/embed`), a JSON feed for other sites (`/feed/last-ten.json`), a Reddit app (`reddit/`), a printable book (`tools/last-ten-book`), and anonymous totals that are off unless switched on
+47. Last Ten by player, where a database is connected: optional sign-in, a calendar of days played with times, take-backs and checks, missed days playable, the day's five fastest without help (first play per account and per internet connection), and every play kept under a random browser number or the account to grade the puzzles (`/api/last-ten/start`, `finish`, `board/<no>`, `account`; `grading` with the stats key)
 
 ### Planned Features 🔄
 

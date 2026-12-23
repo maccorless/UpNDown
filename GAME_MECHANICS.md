@@ -179,7 +179,11 @@ A two-minute puzzle at `/last-ten`, one a day (UTC), the same for everyone, numb
 - **Grades:** 1 (Monday) to 5 (Sunday), by how far ahead you must look and how often two simulated players succeed. A prediction until real solving times confirm it.
 - **Help:** take back and start over are free. The board strikes through any card that has no way onto either pile any more. **Check** takes back every play since the first wrong one, and is shown in the result (the first press says so and asks for a second).
 - **Result:** the time (counted only while the page is in view), and at which of the ten steps a wrong turn was made, how many times. A wrong turn is a play after which the puzzle can no longer be solved. It is shared as a picture and a link (`/last-ten/r/<puzzle>-<seconds>-<wrong turns by step>-<checks>`), which opens today's puzzle. The link names nobody.
-- Finished puzzles, the streak and a game left part-way are kept in the browser only. A game begun before midnight UTC may be finished up to an hour after it and still count; later, it can be finished but does not count towards a run.
+- A game begun before midnight UTC may be finished up to an hour after it and still count for its day; later, it can be finished but does not count towards a run.
+- **Your days:** a calendar of every day so far, with the time, take-backs (starting over is one) and checks of each solved day. A missed day can be played from it. A puzzle solved after its day is shown as such and counts for the calendar only, not for the run or the fastest five.
+- **Signing in** (optional, the same account as the full game) keeps the days with the account, on every device; what this browser played as a guest joins it. After signing out the browser starts empty.
+- **Fastest five:** the day's five fastest solves with no take-back and no check, on the start and result screens. The time is the server's own, from Start to the last play, and does not stop while the page is out of view (the browser's time is used if it is longer, as when a start was slow to arrive). Only a first play counts: one for each account, and one for each internet connection (IPv4 address or IPv6 /64), claimed when Start is pressed. A play is also left out if it was begun before the server knew of it, finished more than an hour after its day, or took under 10 seconds. A guest is shown as Guest; a signed-in player by the name they confirmed.
+- The server plays the ten cards through again before it takes a finish. It cannot prove take-backs, checks or that nobody helped.
 
 ### Guided first game
 

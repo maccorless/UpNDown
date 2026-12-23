@@ -54,6 +54,19 @@ curl -H "Authorization: Bearer $LAST_TEN_STATS_KEY" "https://<server-domain>/api
 - These are what browsers report, and anyone can send a report, so they are indicative, not an audit. `refused` is how many were turned away for coming too fast since the server started; if it grows on an ordinary day, treat that day's numbers with care.
 - **Finish rate**, and solving times per puzzle in bands, which test the predicted difficulty.
 
+### How hard are the puzzles really?
+
+```bash
+curl -H "Authorization: Bearer $LAST_TEN_STATS_KEY" "https://<server-domain>/api/last-ten/grading" > grading.json
+npx tsx packages/engine/tools/last-ten-learn.ts grading.json
+```
+
+For each puzzle so far: starts, solves, solves without help, the median time, and `measured`, how hard it proved with the players' own speed taken out (above 0 is harder than average). It uses each player's first play, guests included, and names nobody. The tool compares this with the predicted difficulty and with each thing the prediction could be made from. Trust it from about 30 puzzles with 20 solves each. It changes nothing by itself: a better prediction goes in `packages/engine/src/last-ten-grade.ts`, and a new bank may only replace puzzles whose day is well ahead.
+
+### A name or time on the fastest five has to go
+
+`update last_ten_plays set bar = 'quick' where puzzle_no = <no> and user_id = '<id>';` takes a play off the list. For a bad name, change `settings->>'playerName'` in `users`, or set `name_confirmed` to false, which shows the player as Guest.
+
 ## Incident Response
 
 ### Users cannot connect

@@ -172,7 +172,7 @@ describe.skipIf(!url)('counting in Postgres', () => {
     });
     expect((await servers[0]!.read('2026-12-23')).counts).toHaveLength(1);
     for (const server of servers) await server.stop();
-    const columns = await pool.query<{ column_name: string }>("select distinct column_name from information_schema.columns where table_schema = $1 and table_name like 'last_ten%'", [schema]);
+    const columns = await pool.query<{ column_name: string }>("select distinct column_name from information_schema.columns where table_schema = $1 and table_name in ('last_ten_counts', 'last_ten_times')", [schema]);
     expect(columns.rows.map((r) => r.column_name).sort()).toEqual(['band', 'day', 'event', 'n', 'place', 'puzzle_no']);
   });
 });

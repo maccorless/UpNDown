@@ -139,3 +139,48 @@ export function measureLastTen(puzzle: LastTenPuzzle): LastTenMeasure | null {
     thought: thought / positions
   };
 }
+
+// ---- Grading by how people really do ----
+export interface LastTenPlayed { player: string; no: number; seconds: number; backs: number; checks: number }
+
+// What a solved puzzle cost one player. Time counts by ratio (twice as long is as much more at any speed); help is trouble too.
+export const lastTenEffort = (p: Pick<LastTenPlayed, 'seconds' | 'backs' | 'checks'>): number =>
+  Math.log(Math.max(1, p.seconds)) + 0.1 * Math.min(p.backs, 10) + 0.3 * Math.min(p.checks, 5);
+
+const median = (values: readonly number[]): number => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+};
+
+/** Spearman's rank correlation: how far two lists put the same things in the same order. */
+export function rankAgreement(a: readonly number[], b: readonly number[]): number {
+  const ranks = (values: readonly number[]): number[] => values.map((v) => values.filter((w) => w < v).length + (values.filter((w) => w === v).length - 1) / 2);
+  const [x, y] = [ranks(a), ranks(b)];
+  const middle = (a.length - 1) / 2;
+  const together = (p: number[], q: number[]): number => p.reduce((sum, v, i) => sum + (v - middle) * (q[i]! - middle), 0);
+  return together(x, y) / Math.max(1e-9, Math.sqrt(together(x, x) * together(y, y)));
+}
+
+// How hard each puzzle proved, apart from who played it: a quick player's puzzle is not an easy puzzle. Each effort is taken as
+// the average, plus the player, plus the puzzle, and the parts are fitted in turn. Few plays are pulled towards 0, the average.
+export function fitLastTenPlays(plays: readonly LastTenPlayed[]): { players: number; measured: Map<number, { measured: number; medianSeconds: number }> } {
+  // How far few plays are pulled: players differ a lot in speed, puzzles much less than one play does from the next.
+  const PLAYER_PULL = 1;
+  const PUZZLE_PULL = 5;
+  const byPlayer = new Map<string, number[]>();
+  const byPuzzle = new Map<number, number[]>();
+  plays.forEach((p, i) => {
+    if (!byPlayer.get(p.player)?.push(i)) byPlayer.set(p.player, [i]);
+    if (!byPuzzle.get(p.no)?.push(i)) byPuzzle.set(p.no, [i]);
+  });
+  const effort = plays.map(lastTenEffort);
+  const average = effort.reduce((a, b) => a + b, 0) / Math.max(1, plays.length);
+  const player = new Map<string, number>();
+  const puzzle = new Map<number, number>();
+  for (let round = 0; round < 30; round += 1) {
+    for (const [id, at] of byPlayer) player.set(id, at.reduce((sum, i) => sum + effort[i]! - average - (puzzle.get(plays[i]!.no) ?? 0), 0) / (at.length + PLAYER_PULL));
+    for (const [no, at] of byPuzzle) puzzle.set(no, at.reduce((sum, i) => sum + effort[i]! - average - (player.get(plays[i]!.player) ?? 0), 0) / (at.length + PUZZLE_PULL));
+  }
+  return { players: byPlayer.size, measured: new Map([...byPuzzle].map(([no, at]) => [no, { measured: puzzle.get(no)!, medianSeconds: median(at.map((i) => plays[i]!.seconds)) }])) };
+}

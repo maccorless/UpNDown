@@ -154,5 +154,39 @@ create table last_ten_times (
   primary key (puzzle_no, band)
 );
 `
+  },
+  {
+    // Last Ten by player: one row for each browser (a random number it made up) at each puzzle, joined to an account when its
+    // owner signs in. took_ms is the server's own measure from start to finish, for the board; seconds is the player's clock,
+    // which stops while the page is out of view. bar says why a play cannot be on the board. imported: a result made before
+    // the server was told of plays, kept for the owner's calendar only.
+    // An address is kept only as a keyed hash that is different for every puzzle, and for two days.
+    id: '010_last_ten_plays',
+    sql: `
+create table last_ten_plays (
+  puzzle_no int not null check (puzzle_no > 0),
+  player uuid not null,
+  user_id uuid references users(id) on delete cascade,
+  place text not null check (place in ('site','embed')),
+  started_at timestamptz not null,
+  finished_at timestamptz,
+  took_ms int,
+  seconds int,
+  backs int,
+  checks int,
+  wrong text,
+  bar text check (bar in ('address','again','late','begun','quick')),
+  imported boolean not null default false,
+  primary key (puzzle_no, player)
+);
+create index last_ten_plays_user_idx on last_ten_plays(user_id, puzzle_no) where user_id is not null;
+create index last_ten_plays_player_idx on last_ten_plays(player);
+
+create table last_ten_addresses (
+  puzzle_no int not null,
+  address_hash bytea not null,
+  primary key (puzzle_no, address_hash)
+);
+`
   }
 ];

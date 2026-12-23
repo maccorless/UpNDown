@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { unpackLastTen, type LastTenPuzzle } from '@upndown/shared-types';
 import {
   afterLastTenPlay, countLastTenAnswers, isValidPlay, lastTenLegal, lastTenOnTrack, lastTenPlays, lastTenPosition, lastTenSolved, lastTenStranded, lastTenStuck,
-  measureLastTen, newLastTen, nudgeLastTen, playLastTen, restartLastTen, solveLastTen, takeBackLastTen, type LastTenGame
+  fitLastTenPlays, lastTenEffort, measureLastTen, newLastTen, nudgeLastTen, playLastTen, rankAgreement, restartLastTen, solveLastTen, takeBackLastTen, type LastTenGame
 } from '../src/index.js';
 
 const puzzle = unpackLastTen('67.44.23.41.72.90.92.33.37.31.28.82')!;
@@ -110,6 +110,33 @@ it('grades a puzzle: a forced one is easier than one that has to be thought abou
   const forced = measureLastTen(unpackLastTen('90.12.91.92.93.94.95.96.97.11.10.9')!)!;
   expect(forced).toMatchObject({ obvious: 1, lookAhead: 0, openingTrap: false });
   expect(m.difficulty).toBeGreaterThan(forced.difficulty);
+});
+
+describe('grading by how people did', () => {
+  it('tells a hard puzzle from a slow player', () => {
+    // The slow player had only the easy puzzle and one other; the quick one had the hard one. Raw times would put them the wrong way round.
+    const play = (player: string, no: number, seconds: number, checks = 0) => ({ player, no, seconds, backs: 0, checks });
+    const plays = [
+      ...Array.from({ length: 12 }, (_, i) => [play(`quick${i}`, 1, 20), play(`quick${i}`, 2, 60), play(`quick${i}`, 3, 30)]).flat(),
+      ...Array.from({ length: 30 }, (_, i) => [play(`slow${i}`, 1, 100), play(`slow${i}`, 3, 150)]).flat()
+    ];
+    const { players, measured } = fitLastTenPlays(plays);
+    expect(players).toBe(42);
+    expect(measured.get(1)!.medianSeconds).toBeGreaterThan(measured.get(2)!.medianSeconds);
+    expect(measured.get(2)!.measured).toBeGreaterThan(measured.get(3)!.measured);
+    expect(measured.get(3)!.measured).toBeGreaterThan(measured.get(1)!.measured);
+    expect(fitLastTenPlays([])).toEqual({ players: 0, measured: new Map() });
+  });
+  it('counts help as trouble, and compares orders', () => {
+    expect(lastTenEffort({ seconds: 60, backs: 2, checks: 1 })).toBeGreaterThan(lastTenEffort({ seconds: 60, backs: 0, checks: 0 }));
+    expect(rankAgreement([1, 2, 3, 4], [10, 20, 30, 99])).toBeCloseTo(1);
+    expect(rankAgreement([1, 2, 3, 4], [4, 3, 2, 1])).toBeCloseTo(-1);
+  });
+  it('counts what is taken back, but not when there is nothing to take back', () => {
+    const start = newLastTen(unpackLastTen('67.44.23.41.72.90.92.33.37.31.28.82')!);
+    expect(takeBackLastTen(start).backs).toBe(0);
+    expect(restartLastTen(takeBackLastTen(playLastTen(playLastTen(start, 23, 'down')!, 92, 'up')!)).backs).toBe(2);
+  });
 });
 
 describe('the puzzles in the repository', () => {

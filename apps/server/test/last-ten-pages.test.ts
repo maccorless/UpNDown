@@ -106,6 +106,11 @@ describe('pages and their link previews', () => {
 
   it('answers a result with the day\'s picture when too many are being drawn, and nobody keeps it as the result\'s', async () => {
     rig = await lastTenRig({ day: 40 });
+    // Slowed down, so a fast machine does not keep up.
+    vi.doMock('@resvg/resvg-js', async (original) => {
+      const real = await original<typeof import('@resvg/resvg-js')>();
+      return { ...real, renderAsync: async (...args: Parameters<typeof real.renderAsync>) => { await new Promise((resolve) => { setTimeout(resolve, 100); }); return real.renderAsync(...args); } };
+    });
     const replies = await Promise.all(Array.from({ length: 40 }, (_, i) => rig.get(`/last-ten/card/12-${100 + i}-0000000000-0.png`)));
     expect(replies.map((r) => r.status)).toEqual(Array(40).fill(200));
     const plain = replies.filter((r) => r.headers['x-last-ten-picture'] === 'plain');
@@ -116,6 +121,7 @@ describe('pages and their link previews', () => {
       expect(reply.body.equals(day.body)).toBe(true);
     }
     for (const reply of replies.filter((r) => !plain.includes(r))) expect(reply.headers['cache-control']).toMatch(/immutable/);
+    vi.doUnmock('@resvg/resvg-js');
   }, 60_000);
 
   it('leaves a page without the mark as it is', async () => {

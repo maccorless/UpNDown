@@ -1,5 +1,6 @@
-import { lastTenClock, lastTenVerdict, packLastTenResult, unpackLastTen, unpackLastTenResult, type LastTenDay, type LastTenResult } from '@upndown/shared-types';
+import { lastTenClock, lastTenPastSchema, lastTenVerdict, packLastTenResult, unpackLastTen, unpackLastTenResult, type LastTenBoard, type LastTenDay, type LastTenResult } from '@upndown/shared-types';
 import { useState } from 'react';
+import { LastTenAccount } from './LastTenAccount.js';
 import type { LastTenHost } from './host.js';
 import { LAST_TEN_KEY, reminderCalendar } from './save.js';
 
@@ -104,6 +105,16 @@ const stored = (): string | null => {
   try { return localStorage.getItem(LAST_TEN_KEY); } catch { return null; /* Storage blocked: play without it. */ }
 };
 
+type Sent = { no: number; date: string; grade: number; puzzle: string };
+function dayOf(sent: Sent): LastTenDay {
+  const puzzle = unpackLastTen(sent.puzzle);
+  if (!puzzle) throw new Error('Unreadable puzzle');
+  return { no: sent.no, date: sent.date, grade: sent.grade, ...puzzle };
+}
+// The session cookie goes along, so a signed-in player's plays are their account's.
+const post = (path: string, body: unknown): Promise<Response> =>
+  fetch(`/api/last-ten/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify(body) });
+
 export function webHost(place: 'site' | 'embed'): LastTenHost {
   return {
     place,
@@ -112,12 +123,38 @@ export function webHost(place: 'site' | 'embed'): LastTenHost {
     async load() {
       const response = await fetch('/api/last-ten/today', { cache: 'no-store' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const { today, counting, now, nextAt } = await response.json() as { today: { no: number; date: string; grade: number; puzzle: string }; counting: boolean; now: number; nextAt: number };
-      const puzzle = unpackLastTen(today.puzzle);
-      if (!puzzle) throw new Error('Unreadable puzzle');
+      const { today, counting, now, nextAt } = await response.json() as { today: Sent; counting: boolean; now: number; nextAt: number };
       // By this device's clock, which may be wrong.
       const here = Date.now() + (nextAt - now);
-      return { today: { no: today.no, date: today.date, grade: today.grade, ...puzzle }, counting, nextAt: here, saved: stored() };
+      return { today: dayOf(today), counting, nextAt: here, saved: stored() };
+    },
+    ...(place === 'site' ? {
+      Account: LastTenAccount,
+      async past(no: number) {
+        const response = await fetch(`/api/last-ten/${no}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return dayOf((await response.json() as { puzzle: Sent }).puzzle);
+      }
+    } : {}),
+    // 204: this server keeps no plays.
+    plays: {
+      async start(start) {
+        const { status } = await post('start', start);
+        if (status === 429 || status >= 500) throw new Error(`HTTP ${status}`);
+      },
+      async finish(play) {
+        const response = await post('finish', play);
+        if (response.status === 200) return await response.json() as LastTenBoard;
+        return response.status === 204 || response.status === 400 ? 'refused' : null;
+      },
+      async board(no, player) {
+        const response = await fetch(`/api/last-ten/board/${no}`, { cache: 'no-store', headers: { 'X-Last-Ten-Player': player } });
+        return response.status === 200 ? await response.json() as LastTenBoard : null;
+      },
+      async join(player, results) {
+        const response = await post('account', { player, results });
+        return response.status === 200 ? lastTenPastSchema.array().parse((await response.json() as { results: unknown }).results) : null;
+      }
     },
     stored,
     watch(changed) {

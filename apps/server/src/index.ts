@@ -237,7 +237,8 @@ export function createRealtimeServer(
   // Before the app-wide CORS rule: its feed, pictures and embed are for other sites. The login runtime is made below.
   const lastTen = mountLastTen(app, {
     env: process.env, log, trustedProxyHops: config.trustedProxyHops, allowedOrigins: config.allowedOrigins, clientDistDir: config.clientDistDir,
-    cors: appCors, legacyRedirect: (req, res, next) => auth.legacyRedirect(req, res, next), pool: () => auth.pool()
+    cors: appCors, legacyRedirect: (req, res, next) => auth.legacyRedirect(req, res, next), pool: () => auth.pool(),
+    userOf: async (cookie) => (await auth.sessionFromCookie(cookie))?.userId ?? null
   });
   app.use(appCors);
   app.use(express.json());

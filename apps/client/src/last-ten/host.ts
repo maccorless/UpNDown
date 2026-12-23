@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
-import type { LastTenCount, LastTenDay, LastTenPlace, LastTenResult } from '@upndown/shared-types';
+import type { ComponentType, ReactNode } from 'react';
+import type { LastTenBoard, LastTenCount, LastTenDay, LastTenFinish, LastTenPast, LastTenPlace, LastTenResult, LastTenStart } from '@upndown/shared-types';
+
+export interface AccountProps { onUser: (id: string | null) => void; onNamed: () => void; solved: number; streak: number }
 
 // Where the puzzle is being played. The game itself is the same on the site, inside other sites and on Reddit.
 export interface LastTenHost {
@@ -12,6 +14,19 @@ export interface LastTenHost {
   /** True where load() brings the next day's puzzle once this one's day is over. An older Reddit post keeps its own. */
   renews?: boolean;
   count: (count: LastTenCount) => void;
+  /** An earlier day's puzzle. Left out where only the day's own is offered; then there is no calendar. */
+  past?: (no: number) => Promise<LastTenDay>;
+  /** Plays by player, and the day's fastest. Null from any of them: no answer now, or none kept here. */
+  plays?: {
+    start: (start: LastTenStart) => Promise<void>;
+    /** 'refused': the server will never take this one. */
+    finish: (play: LastTenFinish) => Promise<LastTenBoard | 'refused' | null>;
+    board: (no: number, player: string) => Promise<LastTenBoard | null>;
+    /** Puts this browser's plays with the account signed in here, and answers with all of the account's. */
+    join: (player: string, results: LastTenPast[]) => Promise<LastTenPast[] | null>;
+  };
+  /** Signing in. Calls onUser when it is known who is here: an account's id, or null for a guest. */
+  Account?: ComponentType<AccountProps>;
   /** What the picture says at its foot. Left out: our own address. */
   where?: string;
   shareLabel: string;

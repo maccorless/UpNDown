@@ -34,7 +34,7 @@
     <nav><a href="/">Back to the game</a> &middot; <a href="/tos.html">Terms of Service</a></nav>
     <section>
       <h1>Privacy Policy</h1>
-      <p>Last updated: 22 December 2026</p>
+      <p>Last updated: 23 December 2026</p>
     </section>
     <section>
       <h2>Summary</h2>
@@ -55,7 +55,15 @@
 
     <section id="last-ten">
       <h2>Last Ten, the daily puzzle</h2>
-      <p>The puzzles you finished, your streak and a game left part-way stay in your browser. When counting is switched on, we also add to daily totals: how many times the puzzle was started, finished (and in roughly how long), shared, opened from a shared link, and returned to the next day or the next week. Only totals are kept. No name, account, address, cookie or other identifier is kept with them, so we cannot tell who did what. A shared result link holds the puzzle number, time and wrong turns, and nothing about you.</p>
+      <p>The puzzles you finished, your streak and a game left part-way are kept in your browser. When you play, we also keep a record of it, signed in or not, to show the day's fastest solves and to learn how hard each puzzle really is:</p>
+      <ul>
+        <li><strong>What:</strong> the puzzle, when you started and finished, your time, how often you took plays back or used Check, where wrong turns were made, whether you played on our site or in a page of another one, and, if your time is not listed, why (for example, that somebody on the same internet connection played first).</li>
+        <li><strong>Whose:</strong> as a guest, the record is under a random number your browser made up. It tells us that two plays came from the same browser, not who you are, and it goes when you clear your browser data. If you sign in, this browser's plays, and results kept in it from before, are added to your account.</li>
+        <li><strong>The fastest five:</strong> anyone can see the day's five fastest solves without help. Signed-in players are shown by the player name they confirmed, guests as "Guest".</li>
+        <li><strong>One play from each internet connection:</strong> to hold the list to that, when you press Start we keep a scrambled form of your IP address (a keyed hash, different for every puzzle) for about two days. It is not kept with your play, and we never store the address itself.</li>
+        <li><strong>How long:</strong> a guest's plays are deleted after 400 days. Plays with an account stay until the account is deleted.</li>
+      </ul>
+      <p>When counting is switched on, we also add to daily totals: how many times the puzzle was started, finished (and in roughly how long), shared, opened from a shared link, and returned to the next day or the next week. Only totals are kept there, with nothing about who. A shared result link holds the puzzle number, time and wrong turns, and nothing about you.</p>
     </section>
 
     <section>
@@ -80,14 +88,15 @@
         <li>How long we keep it: your profile, settings and game history stay until you ask us to delete them (see below). A login session lasts up to a year, and ends sooner if you sign out.</li>
         <li>Which game you are seated in while it is being played, so that if you are signed in you can take your seat back from another device. This is the account note mentioned under Games in progress, and it goes when the game's state is deleted.</li>
         <li>A login session. Only a hash of the session token is stored on our server, and your browser keeps a cookie that is HttpOnly, Secure and SameSite. While you sign in, a second short-lived cookie (10 minutes) protects the sign-in from forgery; it is removed when sign-in finishes.</li>
+        <li>Your Last Ten plays, as described <a href="#last-ten">above</a>.</li>
         <li>Your Daily Deal score for each day you play it, which we work out from the game's card plays your browser sends (the plays themselves are not kept), stored with your account but shown to others only without your name: everyone who plays that day sees how the day's scores spread, as counts in bands of ten points. Nobody can see whose scores they are.</li>
         <li>On your device, while signed in: finished results that could not be sent yet (for example while offline) wait in your browser's local storage, labelled with your account's internal number, and are sent and removed as soon as the server can be reached.</li>
       </ul>
-      <p>Your statistics are private to you. Other players only ever see the player name you use in a game.</p>
+      <p>Your statistics are private to you. Other players only ever see the player name you use in a game and, if you are among the day's fastest at Last Ten, that name with your time.</p>
     </section>
     <section>
       <h2>Server logs</h2>
-      <p>Our own application logs do not record your IP address, cookies, session tokens or Google identifiers. Your IP address is used briefly, in memory only, to limit how fast one connection can make requests, and is not stored. Our hosting and network providers (Railway and Cloudflare) may record technical request details such as IP address, time and page requested for their own security and operations, under their own policies.</p>
+      <p>Our own application logs do not record your IP address, cookies, session tokens or Google identifiers. Your IP address is used briefly, in memory only, to limit how fast one connection can make requests, and is not stored; the one exception is the scrambled form kept for about two days for <a href="#last-ten">Last Ten</a>. Our hosting and network providers (Railway and Cloudflare) may record technical request details such as IP address, time and page requested for their own security and operations, under their own policies.</p>
     </section>
 
     <section>

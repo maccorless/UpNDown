@@ -90,9 +90,11 @@ export interface LastTenGame {
   /** Wrong turns made at each step so far. Taking a play back does not remove its mark. */
   wrong: readonly number[];
   nudges: number;
+  /** How many times plays were taken back, starting over included. */
+  backs: number;
 }
 
-export const newLastTen = (puzzle: LastTenPuzzle): LastTenGame => ({ puzzle, plays: [], wrong: Array.from({ length: lastTenCardsLeft(puzzle) }, () => 0), nudges: 0 });
+export const newLastTen = (puzzle: LastTenPuzzle): LastTenGame => ({ puzzle, plays: [], wrong: Array.from({ length: lastTenCardsLeft(puzzle) }, () => 0), nudges: 0, backs: 0 });
 export const lastTenPosition = (game: LastTenGame): LastTenPuzzle => game.plays.reduce(afterLastTenPlay, game.puzzle);
 export const lastTenSolved = (game: LastTenGame): boolean => game.plays.length === game.wrong.length;
 export const lastTenOnTrack = (game: LastTenGame): boolean => solveLastTen(lastTenPosition(game)) !== null;
@@ -106,13 +108,15 @@ export function playLastTen(game: LastTenGame, card: number, pile: LastTenPile):
   const wrongTurn = lastTenOnTrack(game) && !lastTenOnTrack(after);
   return wrongTurn ? { ...after, wrong: game.wrong.map((w, i) => (i === step ? w + 1 : w)) } : after;
 }
-export const takeBackLastTen = (game: LastTenGame): LastTenGame => ({ ...game, plays: game.plays.slice(0, -1) });
-export const restartLastTen = (game: LastTenGame): LastTenGame => ({ ...game, plays: [] });
+// With nothing played there is nothing to take back, and it does not count.
+const takenBackTo = (game: LastTenGame, plays: readonly LastTenPlay[]): LastTenGame => (game.plays.length === 0 ? game : { ...game, plays, backs: game.backs + 1 });
+export const takeBackLastTen = (game: LastTenGame): LastTenGame => takenBackTo(game, game.plays.slice(0, -1));
+export const restartLastTen = (game: LastTenGame): LastTenGame => takenBackTo(game, []);
 
 // Takes back every play since the first wrong turn. Costs a nudge even when nothing was wrong: being told so is help too.
 export function nudgeLastTen(game: LastTenGame): LastTenGame {
   let back = { ...game, nudges: game.nudges + 1 };
-  while (!lastTenOnTrack(back)) back = takeBackLastTen(back);
+  while (!lastTenOnTrack(back)) back = { ...back, plays: back.plays.slice(0, -1) };
   return back;
 }
 export const lastTenResult = (game: LastTenGame, no: number, seconds: number): LastTenResult => ({ no, seconds, wrong: game.wrong, nudges: game.nudges });

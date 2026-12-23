@@ -35,4 +35,20 @@ test('@smoke Last Ten: open a shared result, solve today\'s puzzle, come back to
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.reload();
   await expect(page.getByTestId('lt-done')).toBeVisible();
+
+  // Yesterday was missed: it opens from the calendar, and is kept there as solved later.
+  const yesterday = new Date(Date.now() - 86_400_000);
+  if (yesterday.getUTCDate() > new Date().getUTCDate()) await page.getByRole('button', { name: 'The month before' }).click();
+  const { puzzle } = await (await request.get(`/api/last-ten/${today.no - 1}`)).json() as { puzzle: { puzzle: string } };
+  await page.getByRole('button', { name: new RegExp(`^${yesterday.getUTCDate()} .*missed`) }).click();
+  await expect(page.getByText('A missed day fills your calendar.')).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByTestId('lt-start').click();
+  for (const [card, pile] of solve(puzzle.puzzle)) {
+    await page.getByRole('button', { name: new RegExp(`^${card}(,|$)`) }).click();
+    await page.getByRole('button', { name: new RegExp(`^${pile} pile`) }).click();
+  }
+  await expect(page.getByRole('button', { name: new RegExp(`^${yesterday.getUTCDate()} .*solved later`) })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to today\'s puzzle' }).click();
+  await expect(page.getByTestId('lt-done')).toBeVisible();
 });
