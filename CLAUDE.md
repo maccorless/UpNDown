@@ -200,11 +200,11 @@ Server-push events (no ack): `server:ready`, `game:updated`, `game:reactionsUpda
 ## Test Baseline
 
 ```
-apps/client:          608 tests across 68 files — must all pass
-apps/server:          619 tests across 65 files (53 more need Postgres) — must all pass
-packages/engine:      241 tests across 22 files — must all pass
+apps/client:          609 tests across 68 files — must all pass
+apps/server:          619 tests across 65 files (54 more need Postgres) — must all pass
+packages/engine:      242 tests across 22 files — must all pass
 packages/profile:     81 tests across 6 files — must all pass
-packages/shared-types: 62 tests across 6 files — must all pass
+packages/shared-types: 64 tests across 6 files — must all pass
 ```
 
 If a test is non-trivially broken and cannot be fixed in the same PR, leave a `// TODO:` comment explaining why — never delete a test silently.

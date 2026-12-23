@@ -2,11 +2,11 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import express, { type Express, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import type { Pool } from 'pg';
-import { fitLastTenPlays, lastTenSolved, newLastTen, playLastTen, type LastTenGame } from '@upndown/engine';
-import { dailyDateOf, lastTenCardSvg, lastTenAccountSchema, lastTenCountSchema, lastTenFinishSchema, lastTenStartSchema, packLastTen, packLastTenResult, unpackLastTenResult, type LastTenDay } from '@upndown/shared-types';
+import { countLastTenBackTens, fitLastTenPlays, lastTenSolved, newLastTen, playLastTen, type LastTenGame } from '@upndown/engine';
+import { lastTenCardSvg, lastTenDayOf, lastTenToday, lastTenAccountSchema, lastTenCountSchema, lastTenFinishSchema, lastTenStartSchema, packLastTen, packLastTenResult, unpackLastTenResult, type LastTenDay } from '@upndown/shared-types';
 import { createIpRateLimiter } from '../auth/http-rate-limit.js';
-import { lastTenToday, loadLastTenBank, nextUtcMidnight, playable } from './bank.js';
-import { LastTenCounts, summarise } from './counts.js';
+import { loadLastTenBank, nextMidnight, playable } from './bank.js';
+import { LastTenCounts, shiftDay, summarise } from './counts.js';
 import { EMBED_SCRIPT } from './embed-script.js';
 import { feedBody, parsePartners, partnerOf } from './feed.js';
 import type { Log } from './log.js';
@@ -18,7 +18,6 @@ import { privatePage, STATS_PERIODS, statsPage } from './stats-page.js';
 import { bearerOf, sameSecret } from './secrets.js';
 
 const MINUTE = 60_000;
-const DAY_MS = 86_400_000;
 const MIN_STATS_KEY = 20;
 
 export interface LastTenOptions {
@@ -58,7 +57,7 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
   const run = (handler: (req: Request, res: Response) => Promise<void>): RequestHandler => (req, res, next) => { handler(req, res).catch(next); };
   const tooMany = (res: Response): void => { res.set({ 'Retry-After': '60', 'Cache-Control': 'no-store' }).status(429).json({ error: 'Too many requests. Try again in a minute.' }); };
   const untilMidnight = (scope: 'public' | 'private', atMost: number, now: number): string =>
-    `${scope}, max-age=${Math.min(atMost, Math.floor((nextUtcMidnight(now) - now) / 1000))}`;
+    `${scope}, max-age=${Math.min(atMost, Math.floor((nextMidnight(now) - now) / 1000))}`;
   // One answer for every puzzle that cannot be had, so nothing tells a coming one from one that will never be.
   const notFound = (res: Response): void => { res.set('Cache-Control', 'no-store').status(404).json({}); };
   const shown = (day: LastTenDay) => ({ no: day.no, date: day.date, grade: day.grade, puzzle: packLastTen(day) });
@@ -75,7 +74,7 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
       res.set('Cache-Control', 'no-store').status(503).json({ error: 'UpNDown Daily is not available on this server right now.' });
       return;
     }
-    res.set('Cache-Control', untilMidnight('public', 300, now)).json({ today: shown(today), counting, now, nextAt: nextUtcMidnight(now) });
+    res.set('Cache-Control', untilMidnight('public', 300, now)).json({ today: shown(today), counting, now, nextAt: nextMidnight(now) });
   });
   if (statsOn) {
     api.get('/counts', run(async (req, res) => {
@@ -89,10 +88,10 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
       const asked = Number(req.query.days ?? 90);
       const days = Number.isInteger(asked) ? Math.max(1, Math.min(400, asked)) : 90;
       const now = Date.now();
-      const from = dailyDateOf(now - (days - 1) * DAY_MS);
+      const today = lastTenDayOf(now);
+      const from = shiftDay(today, 1 - days);
       const read = await counts!.read(from).catch(() => null);
       if (!read) { res.status(503).json({ error: 'The database is not answering. Nothing is lost; try again later.' }); return; }
-      const today = dailyDateOf(now);
       res.json({ counting, storage: counts!.storage(), refused: counts!.refused, from, to: today, ...summarise(read.counts, read.times, today) });
     }));
   }
@@ -228,7 +227,7 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
     let id: string;
     let svg: () => string;
     if (name === 'site') [id, svg] = ['site', siteCardSvg];
-    else if (day) [id, svg] = [result ? packLastTenResult(result) : `day-${day.no}`, () => lastTenCardSvg(day, result, address)];
+    else if (day) [id, svg] = [result ? packLastTenResult(result) : `day-${day.no}`, () => lastTenCardSvg(day.no, result, result ? countLastTenBackTens(day) : 0, address)];
     else { notFound(res); return; }
     try {
       // The queue is what protects the server; this only keeps one address from filling it. Link-preview services ask for many.
@@ -237,7 +236,7 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
         : null;
       if (!png) {
         // Too busy for this result: the day's own picture, never to be kept as this one.
-        const plain = await pictures.get(`day-${day!.no}`, () => lastTenCardSvg(day!, null, address), true);
+        const plain = await pictures.get(`day-${day!.no}`, () => lastTenCardSvg(day!.no, null, 0, address), true);
         res.set({ 'Cache-Control': 'no-store', 'X-Last-Ten-Picture': 'plain', 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' }).type('png').send(plain);
         return;
       }
@@ -287,10 +286,10 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
     if (owner !== true) { ownerPage(res, 403, privatePage(owner !== null, req.query.refused !== undefined)); return; }
     const now = Date.now();
     const days = STATS_PERIODS.find((n) => String(n) === req.query.days) ?? 30;
-    const today = dailyDateOf(now);
+    const today = lastTenDayOf(now);
     const no = lastTenToday(now);
     const [read, proved, players, board] = await Promise.all([
-      counts ? counts.read(dailyDateOf(now - (days - 1) * DAY_MS)) : null, plays.puzzles(), plays.players(), plays.board(no, null, null)
+      counts ? counts.read(shiftDay(today, 1 - days)) : null, plays.puzzles(), plays.players(), plays.board(no, null, null)
     ]);
     ownerPage(res, 200, statsPage({
       days, counting, now, board, players, totals: read && summarise(read.counts, read.times, today),

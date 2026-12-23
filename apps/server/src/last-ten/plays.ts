@@ -1,7 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import { packLastTenResult, shortPlayerName, unpackLastTenResult, type LastTenBar, type LastTenBoard, type LastTenFinish, type LastTenPast, type LastTenStart } from '@upndown/shared-types';
-import { lastTenToday, nextUtcMidnight } from './bank.js';
+import { lastTenOpens, lastTenToday, packLastTenResult, shortPlayerName, unpackLastTenResult, type LastTenBar, type LastTenBoard, type LastTenFinish, type LastTenPast, type LastTenStart } from '@upndown/shared-types';
 import type { Log } from './log.js';
 
 // Every play of UpNDown Daily, by player: for the board, a signed-in player's calendar, and grading the puzzles by how people really do.
@@ -82,7 +81,7 @@ export class LastTenPlays {
   /** Timed from when the start arrived, or by the player's own clock if that says longer: a start can be slow to arrive.
    *  Only the first finish counts. False: this browser never started it. */
   async finish(play: LastTenFinish, userId: string | null, now: number): Promise<boolean> {
-    const inTime = now < nextUtcMidnight(now) - (lastTenToday(now) - play.no) * 86_400_000 + GRACE_MS;
+    const inTime = now < lastTenOpens(play.no + 1) + GRACE_MS;
     const done = await this.db()!.query(
       `update last_ten_plays set finished_at = $3, took_ms = least(2000000000, greatest(extract(epoch from ($3::timestamptz - started_at)), $4::int) * 1000)::int,
          seconds = $4::int, backs = $5, checks = $6, wrong = $7, user_id = coalesce(user_id, (select id from users where id = $8)),
@@ -115,7 +114,7 @@ export class LastTenPlays {
 
   // An account has one play at a puzzle, its first, whichever of its browsers made it.
   private async rank(no: number, player: string | null, userId: string | null): Promise<LastTenBoard> {
-    const { rows } = await this.db()!.query<{ solved: number; place: number | null; took_ms: number | null; name: string | null; me: boolean; help: boolean; bar: LastTenBar | null }>(
+    const { rows } = await this.db()!.query<{ solved: number; place: number | null; took_ms: number | null; name: string | null; me: boolean; help: boolean; bar: LastTenBar | null; would: number | null }>(
       `with plays as (
          select player, user_id, took_ms, finished_at, bar, backs + checks > 0 as help, coalesce(user_id, player) as who,
            row_number() over (partition by coalesce(user_id, player) order by started_at, player) as nth,
@@ -126,16 +125,18 @@ export class LastTenPlays {
        ), placed as (
          select *, case when counts then (row_number() over (partition by counts order by took_ms, finished_at, player))::int end as place from solved
        )
-       select n.solved, place, took_ms, coalesce(me, false) as me, help, bar, case when u.name_confirmed then u.settings->>'playerName' end as name
+       select n.solved, place, took_ms, coalesce(me, false) as me, help, bar, case when u.name_confirmed then u.settings->>'playerName' end as name,
+         case when p.me and p.nth = 1 and p.bar = 'late' and not p.help and p.took_ms >= $5
+           then (select count(*)::int + 1 from placed o where o.counts and o.took_ms <= p.took_ms) end as would
        from (select count(*)::int as solved from solved) n left join placed p on p.place <= $4 or p.me left join users u on u.id = p.user_id
-       order by place nulls last`, [no, player, userId, TOP]
+       order by place nulls last`, [no, player, userId, TOP, LAST_TEN_LEAST_MS]
     );
     const me = rows.find((r) => r.me);
     const seconds = (r: { took_ms: number | null }): number => Math.floor((r.took_ms ?? 0) / 1000);
     return {
       no, solved: rows[0]?.solved ?? 0,
       top: rows.filter((r) => r.place !== null && r.place <= TOP).map((r) => ({ place: r.place!, name: r.name ? shortPlayerName(r.name) : null, seconds: seconds(r), me: r.me })),
-      mine: !me ? null : me.place !== null ? { place: me.place, seconds: seconds(me) } : { bar: me.help ? 'help' : me.bar ?? 'again' }
+      mine: !me ? null : me.place !== null ? { place: me.place, seconds: seconds(me) } : { bar: me.help ? 'help' : me.bar ?? 'again', ...(me.would === null ? {} : { would: me.would }) }
     };
   }
 

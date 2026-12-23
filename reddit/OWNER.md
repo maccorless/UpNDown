@@ -33,7 +33,7 @@ Without the key the release stops, on purpose: the app would run out of puzzles 
 - **Share your result** links to the post, and someone who opens that link sees "A friend solved this".
 - **Comment my result** replies under the pinned comment. Before approval this works as yourself only for you; for other players the comment comes from the app's account.
 - It works logged out.
-- The next post appears by 00:05 UTC, or 01:05 at the latest.
+- The next post appears by 00:05 in Chicago, or 01:05 at the latest.
 
 ## Publish
 

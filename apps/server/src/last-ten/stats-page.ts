@@ -61,7 +61,7 @@ export function statsPage({ days, counting, now, board, players, puzzles, totals
   const person = (p: PlayerTotals): string => (p.name ? esc(shortPlayerName(p.name)) : p.member ? 'Signed in, no name yet' : 'Guest');
   const t = totals?.totals;
   return page('UpNDown Daily: statistics', `<header><h1>UpNDown Daily statistics</h1><a href="/daily">Back to the puzzle</a></header>
-<p class="quiet">Only you can open this page. Days are UTC; it is now ${new Date(now).toISOString().slice(11, 16)}.</p>
+<p class="quiet">Only you can open this page. Days run from midnight to midnight in Chicago; it is now ${new Date(now).toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' })} there.</p>
 <h2>Today's fastest five</h2>
 ${table('Fastest five today', ['Place', 'Player', 'Time'], board.top.map((r) => [String(r.place), r.name ? esc(r.name) : 'Guest', clock(r.seconds)]), 'Nobody yet.', 2)}
 <p class="quiet">Solved by ${count(board.solved)} today.</p>

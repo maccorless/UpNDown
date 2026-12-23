@@ -12,11 +12,12 @@ html, body { height: 100%; overflow: hidden; background: #0c1f3f; }
 .pile { display: grid; place-content: center; justify-items: center; gap: 6px; background: #087f72; color: #fff; font-size: 15px; font-weight: 700; }
 .pile + .pile { background: #d43a30; }
 .card { display: grid; place-items: center; width: var(--card); height: calc(var(--card) * 1.2); border-radius: 13%; background: #fff; color: #0c1f3f; font-size: calc(var(--card) * 0.56); font-weight: 800; font-variant-numeric: tabular-nums; }
+.wide { font-size: calc(var(--card) * 0.46); }
 .stacks { display: flex; justify-content: center; align-items: end; align-self: center; gap: clamp(6px, 2vw, 14px); }
 .stack { display: grid; justify-items: center; }
 .back { width: var(--card); height: 30px; margin-bottom: -8px; padding-top: 2px; border-radius: 8px 8px 0 0; background: #c9d3e6; box-shadow: inset 0 2px 0 #0c1f3f; text-align: center; font-size: 16px; font-weight: 700; line-height: 20px; }
 .words { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; padding: 12px 10px; background: #fff; text-align: center; }
-h1 { font-size: clamp(27px, 8.6vw, 46px); font-weight: 800; line-height: 1.05; white-space: nowrap; }
+h1 { font-size: clamp(27px, 8.6vw, 40px); font-weight: 800; line-height: 1.05; white-space: nowrap; }
 #line { margin: 6px 0; font-size: clamp(16px, 4.4vw, 20px); text-wrap: balance; }
 #which, #solved { color: #47587a; font-size: 15px; }
 #solved { min-height: 1.25em; }

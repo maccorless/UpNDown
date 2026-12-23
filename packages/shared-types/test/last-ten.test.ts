@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  LAST_TEN_EPOCH, lastTenCardSvg, lastTenCountSchema, lastTenDate, lastTenGrade, lastTenNumber, lastTenVerdict, packLastTen,
+  LAST_TEN_EPOCH, LAST_TEN_SAMPLE, lastTenCardSvg, lastTenDayOf, lastTenOpens, lastTenToday, lastTenCountSchema, lastTenDate, lastTenGrade, lastTenNumber, lastTenVerdict, packLastTen,
   packLastTenResult, unpackLastTen, unpackLastTenResult
 } from '../src/index.js';
 
@@ -16,6 +16,24 @@ describe('UpNDown Daily days', () => {
   });
   it('is easiest on Monday and hardest on Sunday', () => {
     expect([1, 2, 3, 4, 5, 6, 7, 8].map(lastTenGrade)).toEqual([1, 2, 2, 3, 4, 4, 5, 1]);
+  });
+});
+
+describe('the day', () => {
+  it('changes at midnight in Chicago, in winter and in summer', () => {
+    expect(new Date(lastTenOpens(1)).toISOString()).toBe('2026-12-21T06:00:00.000Z');
+    expect(new Date(lastTenOpens(lastTenNumber('2027-07-01')!)).toISOString()).toBe('2027-07-01T05:00:00.000Z');
+    expect(lastTenDayOf(Date.parse('2026-12-24T05:59:59Z'))).toBe('2026-12-23');
+    expect(lastTenToday(Date.parse('2026-12-20T12:00:00Z'))).toBe(0);
+  });
+  it('has every puzzle open the moment the one before closes, clock changes included', () => {
+    const lengths = new Set<number>();
+    for (let no = 1; no <= 3752; no += 1) {
+      const at = lastTenOpens(no);
+      if (lastTenToday(at) !== no || lastTenToday(at - 1) !== no - 1) throw new Error(`No. ${no}`);
+      lengths.add((lastTenOpens(no + 1) - at) / 3_600_000);
+    }
+    expect([...lengths].sort()).toEqual([23, 24, 25]);
   });
 });
 
@@ -40,7 +58,6 @@ describe('packing', () => {
 });
 
 describe('the picture and its words', () => {
-  const day = { no: 12, date: '2027-01-01', grade: 4, ...unpackLastTen(packed)! };
   it('says how it went', () => {
     const r = unpackLastTenResult('12-102-0000000000-0')!;
     expect(lastTenVerdict(r)).toBe('Not one wrong turn');
@@ -48,11 +65,17 @@ describe('the picture and its words', () => {
     expect(lastTenVerdict({ ...r, nudges: 1 })).toBe('Solved with a check');
     expect(lastTenVerdict({ ...r, nudges: 2 })).toBe('Solved with 2 checks');
   });
-  it('shows every number of the board, and the result only when there is one', () => {
-    const plain = lastTenCardSvg(day, null);
-    for (const n of packed.split('.')) expect(plain).toContain(`>${n}</text>`);
+  it('shows the sample board, and the result and special plays only when there is a result', () => {
+    const plain = lastTenCardSvg(12, null, 2);
+    const shown = [...plain.matchAll(/>(\d+)<\/text>/g)].map((m) => Number(m[1])).sort((a, b) => a - b);
+    expect(shown).toEqual([LAST_TEN_SAMPLE.up, ...LAST_TEN_SAMPLE.stacks.flat(), LAST_TEN_SAMPLE.down]);
+    expect(plain).not.toContain('special');
     expect(plain).not.toContain('1:42');
-    expect(lastTenCardSvg(day, unpackLastTenResult('12-102-0010020000-0'))).toContain('>1:42</text>');
+    const result = unpackLastTenResult('12-102-0010020000-0');
+    expect(lastTenCardSvg(12, result)).toContain('>1:42</text>');
+    expect(lastTenCardSvg(12, result)).not.toContain('special');
+    expect(lastTenCardSvg(12, result, 1)).toContain('>1 special play (10-back)<');
+    expect(lastTenCardSvg(12, result, 3)).toContain('>3 special plays (10-back)<');
   });
 });
 

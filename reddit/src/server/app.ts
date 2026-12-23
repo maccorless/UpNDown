@@ -39,7 +39,7 @@ export function commentText(result: LastTenResult): string {
   return `UpNDown Daily No. ${result.no}: **${lastTenClock(result.seconds)}**. ${lastTenVerdict(result)}.\n\n${tiles}`;
 }
 
-export function createApp(ports: Ports, bank: Bank, picture: (day: LastTenDay) => string): (asked: Asked) => Promise<Answer> {
+export function createApp(ports: Ports, bank: Bank, picture: (no: number) => string): (asked: Asked) => Promise<Answer> {
   const { redis, reddit } = ports;
   // The puzzle this post is for. A post made some other way shows today's.
   const postNo = (context: RequestContext): number => {

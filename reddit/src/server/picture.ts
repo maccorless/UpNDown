@@ -1,9 +1,8 @@
 import { deflateSync, inflateSync } from 'node:zlib';
-import type { LastTenDay } from '@upndown/shared-types';
 import { ART } from '../../generated/art.js';
 
-// The day's board as a PNG for link previews. There is no picture library here (Reddit runs one plain JavaScript file), so
-// build/art.ts draws the empty board and the digits when the app is built, and this puts the digits in their places.
+// The sample board and the day's number as a PNG for link previews. There is no picture library here (Reddit runs one plain JavaScript file), so
+// build/art.ts draws the board and the digits when the app is built, and this puts the number in its place.
 interface Glyph { width: number; left: number; w: number; h: number; top: number; at: number }
 export interface Art {
   width: number;
@@ -13,8 +12,8 @@ export interface Art {
   /** Deflated coverage (0 to 255) of all glyphs, one after another. */
   masks: string;
   styles: Record<string, Record<string, Glyph>>;
-  /** Where each number goes, in the order: puzzle number, Up, Down, then the cards. */
-  places: Array<{ x: number; y: number; style: string; prefix: string; fill: [number, number, number] }>;
+  /** Where the puzzle number goes. */
+  place: { x: number; y: number; style: string; prefix: string; fill: [number, number, number] };
 }
 
 function crc32(data: Buffer): number {
@@ -34,27 +33,25 @@ function chunk(type: string, data: Buffer): Buffer {
   return out;
 }
 
-export function boardPng(day: LastTenDay, art: Art = ART): Buffer {
+export function boardPng(no: number, art: Art = ART): Buffer {
   const { width, height } = art;
   const rgb = inflateSync(Buffer.from(art.board, 'base64'));
   const masks = inflateSync(Buffer.from(art.masks, 'base64'));
-  const numbers = [day.no, day.up, day.down, ...day.stacks.flat()];
-  art.places.forEach((place, i) => {
-    const glyphs = [...`${place.prefix}${numbers[i]!}`].map((c) => art.styles[place.style]![c]!);
-    let pen = place.x - glyphs.reduce((sum, g) => sum + g.width, 0) / 2;
-    for (const g of glyphs) {
-      const x0 = Math.round(pen) + g.left;
-      for (let y = 0; y < g.h; y += 1) {
-        for (let x = 0; x < g.w; x += 1) {
-          const cover = masks[g.at + y * g.w + x]! / 255;
-          if (cover === 0) continue;
-          const at = ((place.y + g.top + y) * width + x0 + x) * 3;
-          for (let c = 0; c < 3; c += 1) rgb[at + c] = Math.round(rgb[at + c]! * (1 - cover) + place.fill[c]! * cover);
-        }
+  const { place } = art;
+  const glyphs = [...`${place.prefix}${no}`].map((c) => art.styles[place.style]![c]!);
+  let pen = place.x - glyphs.reduce((sum, g) => sum + g.width, 0) / 2;
+  for (const g of glyphs) {
+    const x0 = Math.round(pen) + g.left;
+    for (let y = 0; y < g.h; y += 1) {
+      for (let x = 0; x < g.w; x += 1) {
+        const cover = masks[g.at + y * g.w + x]! / 255;
+        if (cover === 0) continue;
+        const at = ((place.y + g.top + y) * width + x0 + x) * 3;
+        for (let c = 0; c < 3; c += 1) rgb[at + c] = Math.round(rgb[at + c]! * (1 - cover) + place.fill[c]! * cover);
       }
-      pen += g.width;
     }
-  });
+    pen += g.width;
+  }
   const rows = Buffer.alloc(height * (width * 3 + 1));
   for (let y = 0; y < height; y += 1) rgb.copy(rows, y * (width * 3 + 1) + 1, y * width * 3, (y + 1) * width * 3);
   const head = Buffer.alloc(13);
@@ -63,4 +60,4 @@ export function boardPng(day: LastTenDay, art: Art = ART): Buffer {
   head.set([8, 2, 0, 0, 0], 8);
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(rows, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
-export const boardPicture = (day: LastTenDay): string => `data:image/png;base64,${boardPng(day).toString('base64')}`;
+export const boardPicture = (no: number): string => `data:image/png;base64,${boardPng(no).toString('base64')}`;

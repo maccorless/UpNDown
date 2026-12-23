@@ -6,6 +6,7 @@ Created: 09-Nov-2026 19:09 CST
 
 | Date | ID | Change |
 |------|----|--------|
+| 2026-12-23 | — | UpNDown Daily changes at midnight in Chicago; shared pictures and previews show a sample board and the number of special plays, never the day's own cards; a missed day played later is told where it would have placed |
 | 2026-12-23 | — | The front page and the puzzle's page say that puzzles go from easiest on Monday to hardest on Sunday, a tribute to the New York Times crossword |
 | 2026-12-23 | — | Feat: a private statistics page for the site's owner; a solve that reaches an account after the event uses up its connection's place on the day's fastest five |
 | 2026-12-23 | — | Feat: Last Ten is now called UpNDown Daily, at /daily; links to /last-ten still work |

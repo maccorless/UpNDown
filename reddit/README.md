@@ -13,11 +13,11 @@ There are two piles, Up and Down, and ten cards in three stacks. All cards are f
 - Either pile also takes a card exactly 10 back: on Up, 47 can go on 57.
 - **Take back** undoes a card, **Start over** undoes all of them, and **Check** takes back every card since the first wrong turn.
 
-Puzzles are easiest on Monday and hardest on Sunday. A new one starts each day at midnight UTC.
+Puzzles are easiest on Monday and hardest on Sunday. A new one starts each day at midnight in Chicago.
 
 ## What the app does in a subreddit
 
-- **Posts one puzzle a day**, from the app's own account, shortly after midnight UTC. Each post keeps its own puzzle, so older ones can still be played.
+- **Posts one puzzle a day**, from the app's own account, shortly after midnight in Chicago. Each post keeps its own puzzle, so older ones can still be played.
 - **Pins one comment** on that post for results.
 - **Shows how everyone did** after a player finishes: how many have solved it, and how long they took. It shows no names.
 - **Comment my result** is a separate button. Only when a player presses it, the app replies to the pinned comment from that player's account, with their time and ten coloured squares that give nothing away. It does this once per puzzle at most. Nothing depends on it, and players can delete the comment like any other.
@@ -48,7 +48,7 @@ The app does not store usernames. It does not read posts, comments or profiles.
 ## Permissions
 
 - **Redis:** the storage above.
-- **Media:** uploads a picture of the day's board, which the app draws itself, for link previews.
+- **Media:** uploads a picture of a sample board with the day's number, which the app draws itself, for link previews.
 - **Reddit, including commenting as the user:** the daily post, the pinned comment, and **Comment my result**.
 
 **Fetch domains: none.** The app contacts no other service. It has no ads, payments or AI.

@@ -16,7 +16,7 @@ It puts the puzzle where the script stands and sets its height by itself. `data-
 curl -H "Authorization: Bearer <your key>" https://upndown.cloud/feed/daily.json
 ```
 
-You get the last 7 days, today and the next 14 days, so a page can be prepared or printed ahead. Fetch it once a day; it answers `304` when nothing changed. Please do not show a puzzle before its `date` (UTC). Without a key the same address gives a free sample: up to seven puzzles, each at least a week old.
+You get the last 7 days, today and the next 14 days, so a page can be prepared or printed ahead. Fetch it once a day; it answers `304` when nothing changed. Please do not show a puzzle before its `date` begins in Chicago (America/Chicago). Without a key the same address gives a free sample: up to seven puzzles, each at least a week old.
 
 Keep the key on your server. The feed describes its own fields and the rules, under `fields` and `rules`.
 

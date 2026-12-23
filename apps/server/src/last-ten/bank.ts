@@ -2,7 +2,7 @@ import { createDecipheriv } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dailyDateOf, lastTenDate, lastTenGrade, lastTenNumber, unpackLastTen, type LastTenDay, type LastTenPuzzle } from '@upndown/shared-types';
+import { lastTenDate, lastTenGrade, lastTenOpens, lastTenToday, unpackLastTen, type LastTenDay, type LastTenPuzzle } from '@upndown/shared-types';
 import type { Log } from './log.js';
 
 // Every puzzle this server knows, the coming ones included. Only `playable` may answer the public: it knows nothing past today.
@@ -12,12 +12,11 @@ export interface LastTenBank {
   any(no: number): LastTenDay | null;
 }
 
-const DAY_MS = 86_400_000;
 const OPEN_FILE = 'last-ten-open.txt';
 const LOCKED_FILE = 'last-ten-bank.enc';
 
-export const nextUtcMidnight = (now: number): number => (Math.floor(now / DAY_MS) + 1) * DAY_MS;
-export const lastTenToday = (now: number): number => lastTenNumber(dailyDateOf(now)) ?? 0;
+/** When the puzzle changes next: midnight in Chicago. */
+export const nextMidnight = (now: number): number => lastTenOpens(lastTenToday(now) + 1);
 /** The puzzle, when its day has come; a coming one and one that will never be both give null. */
 export const playable = (bank: LastTenBank | null, no: number, now: number): LastTenDay | null =>
   (bank && no <= lastTenToday(now) ? bank.any(no) : null);

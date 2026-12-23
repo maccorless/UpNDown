@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { LAST_TEN_EVENTS, LAST_TEN_PLACES, dailyDateOf, type LastTenCount, type LastTenEvent, type LastTenPlace } from '@upndown/shared-types';
+import { LAST_TEN_EVENTS, LAST_TEN_PLACES, dailyDateOf, lastTenDayOf, type LastTenCount, type LastTenEvent, type LastTenPlace } from '@upndown/shared-types';
 import type { Log } from './log.js';
 
 // Daily totals, never who: a row is a day, a puzzle, what happened and where, and how often. Totals gather in memory and are added
@@ -48,7 +48,7 @@ export class LastTenCounts {
   storage(): 'database' | 'memory' { return this.pool() ? 'database' : 'memory'; }
 
   record({ event, place, no, seconds }: LastTenCount, now: number): void {
-    add(this.counts, countKey({ day: dailyDateOf(now), no, event, place }), 1);
+    add(this.counts, countKey({ day: lastTenDayOf(now), no, event, place }), 1);
     if (event === 'finish' && seconds !== undefined) add(this.times, `${no}|${bandOf(seconds)}`, 1);
   }
 
@@ -126,7 +126,7 @@ export class LastTenCounts {
 
 // ---- What the totals say ----
 const rate = (part: number, whole: number): number | null => (whole > 0 ? Math.round((part / whole) * 1000) / 1000 : null);
-const shiftDay = (day: string, by: number): string => dailyDateOf(Date.parse(`${day}T00:00:00Z`) + by * DAY_MS);
+export const shiftDay = (day: string, by: number): string => dailyDateOf(Date.parse(`${day}T00:00:00Z`) + by * DAY_MS);
 
 // The middle time, taking the times of a band as spread evenly over it. At least 600 is all that can be said of the last band.
 export function medianSeconds(bands: readonly number[]): number | null {

@@ -222,12 +222,27 @@ describe.skipIf(!url)('plays by player, against Postgres', () => {
     expect(again.top).toEqual([]);
     expect(again.mine).toEqual({ bar: 'help' });
     expect((await solve(20, 60, { ip: '198.51.100.3', begun: true })).mine).toEqual({ bar: 'begun' });
-    expect((await solve(19, 60, { ip: '198.51.100.4' })).mine).toEqual({ bar: 'late' });
+    expect((await solve(19, 60, { ip: '198.51.100.4' })).mine).toEqual({ bar: 'late', would: 1 });
     expect((await solve(20, 6, { ip: '198.51.100.5' })).mine).toEqual({ bar: 'quick' });
     // Begun before midnight: an hour's grace, then the day is over.
     vi.setSystemTime(onDay(20, '23:59:00'));
     expect((await solve(20, 600, { ip: '198.51.100.6' })).mine).toEqual({ place: 1, seconds: 600 });
-    expect((await solve(20, 4000, { ip: '198.51.100.7' })).mine).toEqual({ bar: 'late' });
+    expect((await solve(20, 4000, { ip: '198.51.100.7' })).mine).toEqual({ bar: 'late', would: 2 });
+  });
+
+  it('says where a later play of an earlier day would have placed, keeps it, and leaves that day\'s list alone', async () => {
+    for (const [i, took] of [40, 60].entries()) await solve(20, took, { ip: `198.51.100.${i + 1}` });
+    vi.setSystemTime(onDay(23));
+    const ada = await account('Ada Lovelace');
+    const late = await solve(20, 50, { ip: '198.51.100.3', user: ada });
+    expect(late).toMatchObject({ solved: 3, mine: { bar: 'late', would: 2 } });
+    expect(late.top.map((r) => r.seconds)).toEqual([40, 60]);
+    expect((await call('GET', 'board/20', undefined, { user: ada })).json.mine).toEqual({ bar: 'late', would: 2 });
+    // Other late plays are not competition, and one with help would not have been listed at all.
+    expect((await solve(20, 55, { ip: '198.51.100.4' })).mine).toEqual({ bar: 'late', would: 2 });
+    expect((await solve(20, 30, { ip: '198.51.100.5', backs: 1 })).mine).toEqual({ bar: 'help' });
+    expect((await solve(20, 5, { ip: '198.51.100.6' })).mine).toEqual({ bar: 'late' });
+    expect((await pool.query('select 1 from last_ten_plays where puzzle_no = 20 and finished_at is not null')).rowCount).toBe(6);
   });
 
   it('refuses a finish that is not the answer, was never started or is of a coming day, and keeps the first', async () => {

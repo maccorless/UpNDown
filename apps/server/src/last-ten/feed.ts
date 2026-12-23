@@ -1,5 +1,5 @@
-import type { LastTenDay } from '@upndown/shared-types';
-import { lastTenToday, nextUtcMidnight, playable, type LastTenBank } from './bank.js';
+import { lastTenCardPath, lastTenToday, type LastTenDay } from '@upndown/shared-types';
+import { nextMidnight, playable, type LastTenBank } from './bank.js';
 import type { Log } from './log.js';
 import { sameSecret } from './secrets.js';
 
@@ -32,16 +32,16 @@ export const partnerOf = (partners: readonly Partner[], key: string): Partner | 
 const FIELDS = {
   version: 'The format of this feed. It changes only when a field is removed or changes meaning; new fields can appear at any time.',
   access: '"sample" (no key: up to seven puzzles, each at least a week old) or "partner" (the last seven days, today and the next fourteen).',
-  today: 'The number of the puzzle of the day, by the UTC date.',
-  nextAt: 'When the next puzzle becomes the puzzle of the day: midnight UTC, in milliseconds since 1970.',
+  today: 'The number of the puzzle of the day, by the date in Chicago.',
+  nextAt: 'When the next puzzle becomes the puzzle of the day: midnight in Chicago (America/Chicago), in milliseconds since 1970.',
   puzzles: 'The puzzles, oldest first. Do not show one to players before its date.',
   'puzzles[].no': 'The puzzle number. One a day, counting up.',
-  'puzzles[].date': 'The day it belongs to, YYYY-MM-DD (UTC).',
+  'puzzles[].date': 'The day it belongs to, YYYY-MM-DD, from midnight in Chicago.',
   'puzzles[].grade': 'Expected difficulty, 1 (gentle) to 5 (hard). Easiest on Monday, hardest on Sunday.',
   'puzzles[].up': 'The card showing on the Up pile at the start.',
   'puzzles[].down': 'The card showing on the Down pile at the start.',
   'puzzles[].stacks': 'Three stacks of 4, 3 and 3 cards. The first number of each is the front card, the only one that can be played.',
-  'puzzles[].picture': 'A 1200 by 630 PNG of the board. It is null until the day comes.'
+  'puzzles[].picture': 'A 1200 by 630 PNG to invite players. It shows a sample board, not this puzzle. It is null until the day comes.'
 } as const;
 const RULES = [
   'Play all ten cards. Only the front card of a stack can be played, onto either pile.',
@@ -65,12 +65,12 @@ export function feedBody(bank: LastTenBank, partner: boolean, now: number, base:
     play: `${base}/daily`,
     embed: `<script src="${base}/daily/embed.js" async></script>`,
     today,
-    nextAt: nextUtcMidnight(now),
+    nextAt: nextMidnight(now),
     rules: RULES,
     fields: FIELDS,
     answers: 'Answers are not in the feed. Each puzzle has one, and a player who has placed all ten cards by the rules has found it.',
     puzzles: puzzles.map(({ no, date, grade, up, down, stacks }) => ({
-      no, date, grade, up, down, stacks, picture: no <= today ? `${base}/daily/card/day-${no}.png` : null
+      no, date, grade, up, down, stacks, picture: no <= today ? `${base}${lastTenCardPath(`day-${no}`)}` : null
     }))
   };
 }

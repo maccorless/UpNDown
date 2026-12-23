@@ -1,4 +1,3 @@
-import { packLastTen, type LastTenDay } from '@upndown/shared-types';
 import { todayNo, type Bank } from './bank.js';
 import type { Ports } from './ports.js';
 
@@ -24,9 +23,9 @@ export const findPost = async ({ redis }: Pick<Ports, 'redis'>, no: number): Pro
   await redis.hGet(keyOf(no), 'id') as PostId | undefined;
 export const forgetPost = async ({ redis }: Pick<Ports, 'redis'>, no: number): Promise<void> => { await redis.del(keyOf(no)); };
 
-async function addPicture(ports: Ports, day: LastTenDay, picture: (day: LastTenDay) => string): Promise<string | undefined> {
+async function addPicture(ports: Ports, no: number, picture: (no: number) => string): Promise<string | undefined> {
   try {
-    return (await ports.media.upload({ url: picture(day), type: 'image' })).mediaUrl;
+    return (await ports.media.upload({ url: picture(no), type: 'image' })).mediaUrl;
   } catch (error) {
     // The post matters more than its preview picture.
     ports.log('No preview picture for this post', error);
@@ -62,7 +61,7 @@ async function take({ redis, now }: Ports, lock: string): Promise<boolean> {
 }
 
 export type Ensured = { no: number; id: PostId; made: boolean };
-export async function ensureToday(ports: Ports, bank: Bank, subredditName: string, picture: (day: LastTenDay) => string): Promise<Ensured | null> {
+export async function ensureToday(ports: Ports, bank: Bank, subredditName: string, picture: (no: number) => string): Promise<Ensured | null> {
   const no = todayNo(ports.now());
   const day = bank.playable(no, ports.now());
   if (!day) { ports.log(`There is no puzzle for day ${no}. This build holds ${bank.size}.`); return null; }
@@ -78,11 +77,11 @@ export async function ensureToday(ports: Ports, bank: Bank, subredditName: strin
           ports.log(`Gave up on the post for No. ${no} after ${MAX_TRIES} tries. A moderator can try again from the menu.`);
           return null;
         }
-        const shareImageUrl = await addPicture(ports, day, picture);
+        const shareImageUrl = await addPicture(ports, no, picture);
         const post = await ports.reddit.submitCustomPost({
           subredditName, title: postTitle(no), entry: 'default',
-          // Today's board, so the post can draw itself at once. Never a coming one.
-          postData: { n: no, p: packLastTen(day), g: day.grade },
+          // Not the cards: the post in the feed shows the sample board, so nobody sees the puzzle before starting.
+          postData: { n: no, g: day.grade },
           textFallback: { text: FALLBACK },
           ...(shareImageUrl ? { styles: { shareImageUrl } } : {})
         });

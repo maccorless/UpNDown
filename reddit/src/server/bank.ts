@@ -1,8 +1,7 @@
-import { dailyDateOf, lastTenDate, lastTenGrade, lastTenNumber, unpackLastTen, type LastTenDay } from '@upndown/shared-types';
+import { lastTenDate, lastTenGrade, lastTenOpens, lastTenToday, unpackLastTen, type LastTenDay } from '@upndown/shared-types';
 
-const DAY_MS = 86_400_000;
-export const todayNo = (now: number): number => lastTenNumber(dailyDateOf(now)) ?? 0;
-export const endOf = (no: number): number => Date.parse(`${lastTenDate(no)}T00:00:00Z`) + DAY_MS;
+export const todayNo = (now: number): number => lastTenToday(now);
+export const endOf = (no: number): number => lastTenOpens(no + 1);
 
 // Every puzzle, the coming ones included, lives only in this server file. `playable` is the only way out, and it knows nothing
 // past today.

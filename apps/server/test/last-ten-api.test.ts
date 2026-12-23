@@ -8,14 +8,14 @@ afterEach(() => rig.stop());
 const maxAge = (header: string | undefined): number => Number(/max-age=(\d+)/.exec(header ?? '')?.[1] ?? NaN);
 
 describe('the puzzle of the day', () => {
-  it('is the one numbered for the UTC date, and says when the next one comes', async () => {
+  it('is the one numbered for the date in Chicago, and says when the next one comes', async () => {
     rig = await lastTenRig({ day: 40 });
     const reply = await rig.get('/api/last-ten/today');
     expect(reply.status).toBe(200);
     expect(reply.json()).toEqual({ today: { no: 40, date: '2027-01-29', grade: 4, puzzle: packedPuzzle(40) }, counting: false, now: onDay(40), nextAt: onDay(41, '00:00:00') });
   });
 
-  it('changes at UTC midnight and is never kept past it', async () => {
+  it('changes at midnight in Chicago and is never kept past it', async () => {
     rig = await lastTenRig({ day: 40 });
     expect(maxAge((await rig.get('/api/last-ten/today')).headers['cache-control'])).toBe(300);
     vi.setSystemTime(onDay(40, '23:59:50'));

@@ -1,9 +1,11 @@
-import { lastTenClock, lastTenVerdict, type LastTenDay, type LastTenResult } from './last-ten.js';
+import { LAST_TEN_SAMPLE, lastTenClock, lastTenVerdict, type LastTenResult } from './last-ten.js';
 
-// The UpNDown Daily picture, 1200 by 630 (the size link previews use), as SVG text. It shows the day's board, which gives nothing
-// away, and beside it either an invitation or a result. The server turns it into a PNG; places without the server draw it on
+// The UpNDown Daily picture, 1200 by 630 (the size link previews use), as SVG text. It shows the sample board, never the day's
+// own, and beside it either an invitation or a result. The server turns it into a PNG; places without the server draw it on
 // a canvas. Everything in it is a number or a fixed phrase, so nothing needs escaping.
 export const LAST_TEN_CARD_SIZE = { width: 1200, height: 630 } as const;
+// The number goes up when the picture changes, so that nobody is served an old one: pictures are kept for a year.
+export const lastTenCardPath = (name: string): string => `/daily/card/${name}.png?v=2`;
 export const LAST_TEN_INK = '#0c1f3f';
 export const LAST_TEN_UP = '#087f72';
 export const LAST_TEN_DOWN = '#d43a30';
@@ -30,14 +32,15 @@ function steps(r: LastTenResult, x: number, y: number): string {
   }).join('');
 }
 
-export function lastTenCardSvg(day: LastTenDay, result: LastTenResult | null, where = 'upndown.cloud/daily'): string {
+/** `tens`: how many plays of the answer are 10-backs. Said with a result, without saying which. */
+export function lastTenCardSvg(no: number, result: LastTenResult | null, tens = 0, where = 'upndown.cloud/daily'): string {
   const { width, height } = LAST_TEN_CARD_SIZE;
   const split = 640;
   const board = [
     `<rect width="${split / 2}" height="262" fill="${LAST_TEN_UP}"/><rect x="${split / 2}" width="${split / 2}" height="262" fill="${LAST_TEN_DOWN}"/>`,
-    arrow(66, 131, true), card(120, 46, 130, 170, day.up, 76),
-    arrow(split - 66, 131, false), card(split - 250, 46, 130, 170, day.down, 76),
-    ...day.stacks.map((stack, s) => stack
+    arrow(66, 131, true), card(120, 46, 130, 170, LAST_TEN_SAMPLE.up, 76),
+    arrow(split - 66, 131, false), card(split - 250, 46, 130, 170, LAST_TEN_SAMPLE.down, 62),
+    ...LAST_TEN_SAMPLE.stacks.map((stack, s) => stack
       .map((value, i) => ({ value, y: 300 + (stack.length - 1 - i) * 56 }))
       .reverse()
       .map(({ value, y }, back, all) => {
@@ -51,15 +54,16 @@ export function lastTenCardSvg(day: LastTenDay, result: LastTenResult | null, wh
   const mid = (split + width) / 2;
   const side = result
     ? [
-        text(mid, 92, 40, 700, LAST_TEN_INK, `UpNDown Daily No. ${day.no}`),
-        text(mid, 236, 150, 800, LAST_TEN_INK, lastTenClock(result.seconds)),
-        text(mid, 296, 38, 600, LAST_TEN_INK, lastTenVerdict(result)),
-        steps(result, mid - 209, 340),
+        text(mid, 92, 40, 700, LAST_TEN_INK, `UpNDown Daily No. ${no}`),
+        text(mid, 226, 150, 800, LAST_TEN_INK, lastTenClock(result.seconds)),
+        text(mid, 284, 38, 600, LAST_TEN_INK, lastTenVerdict(result)),
+        steps(result, mid - 209, 314),
+        tens > 0 ? text(mid, 522, 30, 700, LAST_TEN_UP, `${tens} special play${tens === 1 ? '' : 's'} (10-back)`) : '',
         text(mid, 575, 30, 600, '#47587a', where)
       ].join('')
     : [
         text(mid, 140, 64, 800, LAST_TEN_INK, 'UpNDown Daily'),
-        text(mid, 214, 38, 600, LAST_TEN_INK, `Puzzle No. ${day.no}`),
+        text(mid, 214, 38, 600, LAST_TEN_INK, `Puzzle No. ${no}`),
         text(mid, 326, 40, 600, LAST_TEN_INK, 'Ten cards. Two piles.'),
         text(mid, 380, 40, 600, LAST_TEN_INK, 'One answer.'),
         `<rect x="${mid - 190}" y="424" width="380" height="82" rx="41" fill="${LAST_TEN_INK}"/>`,

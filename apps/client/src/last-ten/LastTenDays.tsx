@@ -6,7 +6,7 @@ const WHY: Record<LastTenBar, string> = {
   help: 'You took back or checked this time, so your time is not listed.',
   address: 'Someone on your internet connection played before you. Only the first play from a connection is listed.',
   again: 'You had played this one before. Only a first play is listed.',
-  late: 'The list closed when this puzzle\'s day ended.',
+  late: 'The list closed when this puzzle\'s day ended. Your time is kept in your own days.',
   begun: 'This game began before we could time it, so it is not listed.',
   quick: 'We could not confirm this time, so it is not listed.'
 };

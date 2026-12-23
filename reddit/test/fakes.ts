@@ -3,7 +3,7 @@ import type { Asked } from '../src/server/app.js';
 
 // Devvit, as far as this app uses it, in memory. Also what the local preview runs on.
 export const LINES = ['66.60.80.82.62.13.12.5.81.59.53.72', '37.22.68.82.16.92.32.19.67.80.6.10'];
-export const DAY_1 = Date.parse('2026-12-21T12:00:00Z');
+export const DAY_1 = Date.parse('2026-12-21T18:00:00Z');
 export const DAY_2 = DAY_1 + 86_400_000;
 
 export function fakePorts(start: number) {

@@ -1,17 +1,17 @@
 import { useState } from 'react';
-import { dailyDateOf, lastTenClock, lastTenNumber } from '@upndown/shared-types';
+import { lastTenClock, lastTenOpens, lastTenToday } from '@upndown/shared-types';
 import { LAST_TEN_KEY, lastTenStreak, readSave, resultOf } from './save.js';
 
 // The way to UpNDown Daily from the front page. It is a page of its own (last-ten.html), so a link, not a screen of this app.
 export function LastTenLink(): JSX.Element {
   const [said] = useState(() => {
     const now = Date.now();
-    const no = lastTenNumber(dailyDateOf(now));
+    const no = lastTenToday(now) || null;
     let save = readSave(null);
     try { save = readSave(localStorage.getItem(LAST_TEN_KEY)); } catch { /* Storage blocked: as on a first visit. */ }
     const result = no === null ? null : resultOf(save, no);
-    if (result) {
-      const hours = Math.ceil((86_400_000 - (now % 86_400_000)) / 3_600_000);
+    if (no !== null && result) {
+      const hours = Math.ceil((lastTenOpens(no + 1) - now) / 3_600_000);
       return { title: `UpNDown Daily · solved in ${lastTenClock(result.seconds)}`, more: `The next one opens in ${hours === 1 ? 'less than an hour' : `about ${hours} hours`}.` };
     }
     const streak = no === null ? 0 : lastTenStreak(save, no);

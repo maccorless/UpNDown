@@ -58,7 +58,7 @@ await page.click('[data-testid=lt-share]');
 await page.waitForTimeout(300);
 const share = await page.evaluate(() => (globalThis as any).asked.at(-1).share);
 console.log('Shared:', share, '\nCommented:', fake.comments.at(-1));
-if (/upndown/i.test(await page.content())) problems.push('the game mentions the site');
+if (/upndown\.cloud/i.test(await page.content())) problems.push('the game mentions the site');
 await shot(await open('/?as=ann', 390, 320), 'splash-done');
 await page.reload();
 await page.waitForSelector('.rd-times');

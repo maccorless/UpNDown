@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { readLines, unlock } from '../build/bank.js';
 import { makeArt } from '../build/art.js';
 import { boardPng } from '../src/server/picture.js';
-import { openBank } from '../src/server/bank.js';
 import { SaveQueue } from '../src/client/save-queue.js';
-import { DAY_2, LINES } from './fakes.js';
+import { LINES } from './fakes.js';
 
 describe('the puzzle bank', () => {
   const text = LINES.map((line, i) => `${i + 1} ${line} 1`).join('\n');
@@ -26,10 +25,9 @@ describe('the puzzle bank', () => {
 });
 
 describe('the preview picture', () => {
-  it('is a PNG of the right size, small enough to send, and different every day', () => {
+  it('is a PNG of the right size, small enough to send, and numbered', () => {
     const art = makeArt();
-    const bank = openBank(LINES);
-    const [one, two] = [1, 2].map((no) => boardPng(bank.playable(no, DAY_2)!, art)) as [Buffer, Buffer];
+    const [one, two] = [1, 2].map((no) => boardPng(no, art)) as [Buffer, Buffer];
     expect(one.subarray(1, 4).toString()).toBe('PNG');
     expect([one.readUInt32BE(16), one.readUInt32BE(20)]).toEqual([1200, 630]);
     expect(one.length).toBeLessThan(200_000);

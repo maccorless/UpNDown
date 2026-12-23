@@ -5,7 +5,7 @@ import { Resvg } from '@resvg/resvg-js';
 import { LAST_TEN_CARD_SIZE, lastTenCardSvg } from '@upndown/shared-types';
 import type { Art } from '../src/server/picture.js';
 
-// Draws the picture without its numbers, and every digit in each size, for src/server/picture.ts.
+// Draws the picture without the puzzle's number, and the digits to write it with, for src/server/picture.ts.
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 const fontFiles = ['600SemiBold', '700Bold', '800ExtraBold'].map((weight) => here(`../../apps/server/fonts/Outfit_${weight}.ttf`));
 export const pixels = (svg: string): { width: number; height: number; pixels: Buffer; png: () => Buffer } => {
@@ -14,25 +14,21 @@ export const pixels = (svg: string): { width: number; height: number; pixels: Bu
 };
 const { width, height } = LAST_TEN_CARD_SIZE;
 
-// The front cards are drawn last in each stack, so the numbers are told apart by their value: the nth number of a day is 10 + n.
-const SAMPLE = { no: 10, date: '', grade: 1, up: 11, down: 12, stacks: [[13, 14, 15, 16], [17, 18, 19], [20, 21, 22]] };
-const COUNT = 13;
-
 export function makeArt(): Art {
-  const places: Art['places'] = Array.from({ length: COUNT });
+  let place: Art['place'] | null = null;
   const styles: Art['styles'] = {};
   const wanted = new Map<string, Set<string>>();
-  const empty = lastTenCardSvg(SAMPLE, null, 'Play it on Reddit').replace(
-    /<text x="([\d.]+)" y="([\d.]+)" font-size="(\d+)" font-weight="(\d+)" fill="(#[0-9a-f]+)"[^>]*>((?:Puzzle No\. )?)(\d+)<\/text>/g,
-    (_all, x: string, y: string, size: string, weight: string, fill: string, prefix: string, value: string) => {
+  const empty = lastTenCardSvg(10, null, 0, 'Play it on Reddit').replace(
+    /<text x="([\d.]+)" y="([\d.]+)" font-size="(\d+)" font-weight="(\d+)" fill="(#[0-9a-f]+)"[^>]*>(Puzzle No\. )10<\/text>/g,
+    (_all, x: string, y: string, size: string, weight: string, fill: string, prefix: string) => {
       const style = `${size}-${weight}`;
       const chars = wanted.get(style) ?? new Set('0123456789');
       for (const c of prefix) chars.add(c);
       wanted.set(style, chars);
-      places[Number(value) - 10] = { x: Number(x), y: Math.round(Number(y)), style, prefix, fill: [1, 3, 5].map((i) => parseInt(fill.slice(i, i + 2), 16)) as [number, number, number] };
+      place = { x: Number(x), y: Math.round(Number(y)), style, prefix, fill: [1, 3, 5].map((i) => parseInt(fill.slice(i, i + 2), 16)) as [number, number, number] };
       return '';
     });
-  if (places.some((p) => !p)) throw new Error('lastTenCardSvg has changed: not every number was found. Look at build/art.ts.');
+  if (!place) throw new Error('lastTenCardSvg has changed: the puzzle number was not found. Look at build/art.ts.');
 
   const masks: Buffer[] = [];
   let at = 0;
@@ -66,7 +62,7 @@ export function makeArt(): Art {
   const { pixels: rgba } = pixels(empty);
   const rgb = Buffer.alloc(width * height * 3);
   for (let i = 0; i < width * height; i += 1) rgba.copy(rgb, i * 3, i * 4, i * 4 + 3);
-  return { width, height, board: deflateSync(rgb, { level: 9 }).toString('base64'), masks: deflateSync(Buffer.concat(masks), { level: 9 }).toString('base64'), styles, places };
+  return { width, height, board: deflateSync(rgb, { level: 9 }).toString('base64'), masks: deflateSync(Buffer.concat(masks), { level: 9 }).toString('base64'), styles, place };
 }
 export function writeArt(): void {
   mkdirSync(here('../generated'), { recursive: true });

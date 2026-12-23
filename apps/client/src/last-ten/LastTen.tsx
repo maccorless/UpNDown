@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { lastTenCardSvg, lastTenClock, lastTenVerdict, type LastTenBoard, type LastTenDay, type LastTenResult } from '@upndown/shared-types';
-import { afterLastTenPlay, lastTenIsBackTen, lastTenPosition, lastTenStranded, lastTenStuck, type LastTenPile } from '@upndown/engine';
+import { afterLastTenPlay, countLastTenBackTens, lastTenIsBackTen, lastTenPosition, lastTenStranded, lastTenStuck, type LastTenPile } from '@upndown/engine';
 import type { LastTenHost } from './host.js';
 import { useLastTen } from './useLastTen.js';
 import { Board, Days, ordinal } from './LastTenDays.js';
@@ -148,7 +148,7 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
           </ul>
           <button type="button" className="lt-main" onClick={() => { start(); window.scrollTo(0, 0); }} data-testid="lt-start">{view.begun ? 'Carry on' : 'Start'}</button>
           {host.place === 'site' ? <p className="lt-small">Easiest on Monday, hardest on Sunday: our tribute to the New York Times crossword.</p> : null}
-          {old ? <p className="lt-small">A missed day fills your calendar. It does not count for your days in a row or the top five. <button type="button" className="lt-link" onClick={() => { void goTo(view.today); }}>Back to today</button></p> : null}
+          {old ? <p className="lt-small">A missed day fills your calendar. It does not count for your days in a row or the top five, but you will see where you would have placed. <button type="button" className="lt-link" onClick={() => { void goTo(view.today); }}>Back to today</button></p> : null}
           {view.board ? <Board board={view.board} old={old} /> : null}
           {!old && view.streak > 0 ? <p className="lt-small">{view.streak === 1 ? 'You solved yesterday\'s. Make it two in a row.' : `${view.streak} days in a row so far.`}</p> : null}
         </section>
@@ -227,9 +227,10 @@ function Done({ host, day, result, streak, nextAt, share, onNew, old, board, onT
     <section className="lt-done" data-testid="lt-done">
       <h2>{lastTenClock(result.seconds)}. {lastTenVerdict(result)}.</h2>
       {board?.mine && 'place' in board.mine ? <p className="lt-place">{board.mine.place === 1 ? 'Fastest' : `${ordinal(board.mine.place)} fastest`} {old ? 'that day' : 'today'}, with no help.</p> : null}
+      {board?.mine && 'bar' in board.mine && board.mine.would ? <p className="lt-place">You would have been {board.mine.would === 1 ? 'the fastest' : `${ordinal(board.mine.would)} fastest`} that day.</p> : null}
       {friend ? <p>{result.seconds < friend.seconds ? `You beat your friend's ${lastTenClock(friend.seconds)}.` : `Your friend's ${lastTenClock(friend.seconds)} stands.`}</p> : null}
       {/* Numbers and fixed phrases only: see lastTenCardSvg. */}
-      <div className="lt-picture" role="img" aria-label={`Your result: ${lastTenClock(result.seconds)}, ${lastTenVerdict(result)}`} dangerouslySetInnerHTML={{ __html: lastTenCardSvg(day, result, host.where) }} />
+      <div className="lt-picture" role="img" aria-label={`Your result: ${lastTenClock(result.seconds)}, ${lastTenVerdict(result)}`} dangerouslySetInnerHTML={{ __html: lastTenCardSvg(day.no, result, countLastTenBackTens(day), host.where) }} />
       <button type="button" ref={main} className="lt-main" data-testid="lt-share" onClick={() => {
         void share().then((how) => {
           const field = how === 'failed' && host.shareText !== undefined;

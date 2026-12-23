@@ -33,7 +33,7 @@ export async function startPreview(port: number, at = Date.now()) {
       const no = Number(from.get('no') ?? today);
       const day = bank.playable(no, at);
       const as = from.get('as');
-      const context = { userId: as ? `t2_${as}` as const : undefined, postData: day ? { n: no, p: LAST_TEN_LINES[no - 1]!, g: day.grade } : { n: no }, subredditName: 'LastTenGame' };
+      const context = { userId: as ? `t2_${as}` as const : undefined, postData: day ? { n: no, g: day.grade } : { n: no }, subredditName: 'LastTenGame' };
       if (url.pathname.startsWith('/api/')) {
         let body = '';
         for await (const part of req) body += String(part);
@@ -41,7 +41,7 @@ export async function startPreview(port: number, at = Date.now()) {
         res.writeHead(reply.status, { 'Content-Type': 'application/json' }).end(JSON.stringify(reply.json));
         return;
       }
-      if (url.pathname === '/picture.png') { res.writeHead(200, { 'Content-Type': 'image/png' }).end(boardPng(day!)); return; }
+      if (url.pathname === '/picture.png') { res.writeHead(200, { 'Content-Type': 'image/png' }).end(boardPng(no)); return; }
       const file = url.pathname === '/' ? '/splash.html' : path.posix.normalize(url.pathname);
       let content: Buffer | string = readFileSync(path.join(dist, file));
       if (file.endsWith('.html')) {

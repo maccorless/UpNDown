@@ -23,12 +23,12 @@ describe('pages and their link previews', () => {
     expect(reply.text.match(/<title>/g)).toHaveLength(1);
     expect(reply.text).toContain('<link rel="canonical" href="https://play.example/daily" />');
     expect(content(reply.text, 'og:title')).toContain('UpNDown Daily No. 40');
-    expect(content(reply.text, 'og:image')).toBe('https://play.example/daily/card/day-40.png');
+    expect(content(reply.text, 'og:image')).toBe('https://play.example/daily/card/day-40.png?v=2');
     expect(content(reply.text, 'og:image:width')).toBe('1200');
     expect(content(reply.text, 'og:image:height')).toBe('630');
     expect(content(reply.text, 'og:image:alt')).toBeTruthy();
     expect(content(reply.text, 'twitter:card')).toBe('summary_large_image');
-    expect(content(reply.text, 'twitter:image')).toBe('https://play.example/daily/card/day-40.png');
+    expect(content(reply.text, 'twitter:image')).toBe('https://play.example/daily/card/day-40.png?v=2');
     expect(reply.headers['cache-control']).toBe('no-cache');
     expect(reply.headers['x-frame-options']).toBe('DENY');
     expect(reply.headers['content-security-policy']).toBeUndefined();
@@ -38,7 +38,7 @@ describe('pages and their link previews', () => {
     rig = await lastTenRig({ day: 40 });
     const { text } = await rig.get(`/daily/r/${CODE}`);
     expect(content(text, 'og:title')).toBe('1:42 on UpNDown Daily No. 12. Can you beat it?');
-    expect(content(text, 'og:image')).toBe(`https://play.example/daily/card/${CODE}.png`);
+    expect(content(text, 'og:image')).toBe(`https://play.example/daily/card/${CODE}.png?v=2`);
     // Facebook reads the preview of og:url, so it must be this link and not the plain page.
     expect(content(text, 'og:url')).toBe(`https://play.example/daily/r/${CODE}`);
     expect(content(text, 'og:description')).toContain('3 wrong turns');
@@ -60,7 +60,7 @@ describe('pages and their link previews', () => {
       const { text } = await rig.get(target);
       expect(content(text, 'og:title')).toContain('UpNDown');
       expect(content(text, 'og:url')).toBe('https://play.example/');
-      expect(content(text, 'og:image')).toBe('https://play.example/daily/card/site.png');
+      expect(content(text, 'og:image')).toBe('https://play.example/daily/card/site.png?v=2');
       expect(text).not.toContain('<!--preview-->');
     }
     expect((await rig.get('/last-ten.html')).headers.location).toBe('/daily');

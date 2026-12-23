@@ -1,5 +1,5 @@
 import { context, getShareData, requestExpandedMode } from '@devvit/web/client';
-import { lastTenClock, lastTenVerdict, unpackLastTen, unpackLastTenResult } from '@upndown/shared-types/last-ten';
+import { LAST_TEN_SAMPLE, lastTenClock, lastTenVerdict, unpackLastTenResult } from '@upndown/shared-types/last-ten';
 import type { ResultsReply, TodayReply } from '../shared/api.js';
 import { GRADES } from './words.js';
 
@@ -13,16 +13,16 @@ const add = (parent: Element, name: string, words = ''): HTMLElement => {
   return el;
 };
 
-function draw(no: number, grade: number, packed: string): void {
-  const puzzle = unpackLastTen(packed);
-  if (!puzzle) return;
+// The sample board: the day's own cards show only once the clock runs.
+function draw(no: number, grade: number): void {
+  const puzzle = LAST_TEN_SAMPLE;
   at('which').textContent = `No. ${no} · ${GRADES[grade] ?? ''}`;
   const board = at('board');
   board.replaceChildren();
   const piles = add(board, 'piles');
   for (const [name, top] of [['Up', puzzle.up], ['Down', puzzle.down]] as const) {
     const pile = add(piles, 'pile', name);
-    add(pile, 'card', String(top));
+    add(pile, top > 99 ? 'card wide' : 'card', String(top));
   }
   const stacks = add(board, 'stacks');
   for (const cards of puzzle.stacks) {
@@ -33,8 +33,8 @@ function draw(no: number, grade: number, packed: string): void {
 }
 
 const data = context?.postData;
-const drawn = typeof data?.n === 'number' && typeof data.p === 'string' && typeof data.g === 'number';
-if (drawn) draw(data.n as number, data.g as number, data.p as string);
+const drawn = typeof data?.n === 'number' && typeof data.g === 'number';
+if (drawn) draw(data.n as number, data.g as number);
 
 const friend = unpackLastTenResult(getShareData() ?? '');
 if (friend) at('line').textContent = `A friend solved ${friend.no === data?.n ? 'this' : `No. ${friend.no}`} in ${lastTenClock(friend.seconds)}.`;
@@ -44,7 +44,7 @@ at('play').addEventListener('click', (event) => requestExpandedMode(event, 'game
 async function fill(): Promise<void> {
   if (!drawn) {
     const today = await (await fetch('/api/today')).json() as TodayReply;
-    draw(today.no, today.grade, today.puzzle);
+    draw(today.no, today.grade);
   }
   const { solved, mine } = await (await fetch('/api/results')).json() as ResultsReply;
   if (solved > 0) at('solved').textContent = `${solved.toLocaleString('en')} solved it`;

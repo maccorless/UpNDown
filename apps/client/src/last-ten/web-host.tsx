@@ -1,4 +1,4 @@
-import { lastTenClock, lastTenPastSchema, lastTenVerdict, packLastTenResult, unpackLastTen, unpackLastTenResult, type LastTenBoard, type LastTenDay, type LastTenResult } from '@upndown/shared-types';
+import { lastTenCardPath, lastTenClock, lastTenPastSchema, lastTenVerdict, packLastTenResult, unpackLastTen, unpackLastTenResult, type LastTenBoard, type LastTenDay, type LastTenResult } from '@upndown/shared-types';
 import { useState } from 'react';
 import { LastTenAccount } from './LastTenAccount.js';
 import type { LastTenHost } from './host.js';
@@ -27,7 +27,7 @@ export const shareText = (result: LastTenResult): string => `I solved UpNDown Da
 
 // The PNG the link preview shows, fetched as soon as the puzzle is solved: a phone lets a page share only right after a tap.
 let picture: { code: string; file: File } | null = null;
-const pictureUrl = (result: LastTenResult): string => `/daily/card/${packLastTenResult(result)}.png`;
+const pictureUrl = (result: LastTenResult): string => lastTenCardPath(packLastTenResult(result));
 async function fetchPicture(result: LastTenResult): Promise<void> {
   const code = packLastTenResult(result);
   if (picture?.code === code) return;

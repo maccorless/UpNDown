@@ -63,6 +63,16 @@ export function solveLastTen(start: LastTenPuzzle): LastTenPlay[] | null {
   return solve(start, lastTenCardsLeft(start));
 }
 
+// How many plays of the answer are 10-backs, the special plays.
+export function countLastTenBackTens(start: LastTenPuzzle): number {
+  let at = start;
+  return (solveLastTen(start) ?? []).filter((play) => {
+    const special = lastTenIsBackTen(play.pile, at[play.pile], play.card);
+    at = afterLastTenPlay(at, play);
+    return special;
+  }).length;
+}
+
 // The cards left that have no way at all onto either pile any more, even by way of the other cards left and even if the stacks
 // let them come out in any order. Never wrong about a card it names, so the board can say so; a lost position may name none.
 export function lastTenStranded(at: LastTenPuzzle): number[] {

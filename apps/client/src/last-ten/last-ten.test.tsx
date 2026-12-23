@@ -198,7 +198,7 @@ describe('one page among several, open for a long time', () => {
 });
 
 it('the front page says how today stands', () => {
-  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-01T12:00:00Z'));
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-01T18:00:00Z'));
   const say = (done: Record<string, string>): string => {
     localStorage.setItem(LAST_TEN_KEY, writeSave({ ...emptySave(), done }));
     render(<LastTenLink />);
@@ -389,6 +389,13 @@ describe('days, take-backs and the fastest five', () => {
   });
   it('counts places in words people use', () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 102, 111].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '102nd', '111th']);
+  });
+  it('says where an earlier day played now would have placed', async () => {
+    const { host, plays } = withDays(kept({ done: { 12: '12-30-0000000000-0' } }));
+    plays.board.mockResolvedValue({ no: 12, top: [], solved: 9, mine: { bar: 'late', would: 3 } } as never);
+    render(<LastTen host={host} />);
+    expect(await screen.findByText('You would have been 3rd fastest that day.')).toBeTruthy();
+    expect(screen.getByText(/The list closed when this puzzle's day ended/)).toBeTruthy();
   });
   it('says why a time is not listed, and names no guest', async () => {
     const top = [{ place: 1, name: 'Ada L', seconds: 41, me: false }, { place: 2, name: null, seconds: 50, me: false }];

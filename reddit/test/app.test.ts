@@ -31,8 +31,8 @@ describe('the puzzle a post shows', () => {
   it('is the post\'s own, whatever day it is, and ends when its day ends', async () => {
     const { get } = setup();
     const today = (await get('/api/today', ANN)).json as Record<string, unknown>;
-    expect(today).toMatchObject({ no: 2, date: '2026-12-22', puzzle: LINES[1], nextAt: Date.parse('2026-12-23T00:00:00Z'), signedIn: true });
-    expect((await get('/api/today', { ...ANN, postData: { n: 1 } })).json).toMatchObject({ no: 1, puzzle: LINES[0], nextAt: Date.parse('2026-12-22T00:00:00Z') });
+    expect(today).toMatchObject({ no: 2, date: '2026-12-22', puzzle: LINES[1], nextAt: Date.parse('2026-12-23T06:00:00Z'), signedIn: true });
+    expect((await get('/api/today', { ...ANN, postData: { n: 1 } })).json).toMatchObject({ no: 1, puzzle: LINES[0], nextAt: Date.parse('2026-12-22T06:00:00Z') });
     expect((await get('/api/today', { userId: 't2_ann' })).json).toMatchObject({ no: 2 });
   });
   it('is never a coming one, through any door', async () => {
@@ -109,7 +109,7 @@ describe('streaks', () => {
   });
   it('forgive a game that ends just after midnight', async () => {
     const { get, post, state } = setup(DAY_1);
-    state.now = Date.parse('2026-12-22T00:20:00Z');
+    state.now = Date.parse('2026-12-22T06:20:00Z');
     await post('/api/save', played(1), { ...ANN, postData: { n: 1 } });
     expect(streak((await get('/api/today', ANN)).json, 2)).toBe(1);
   });
@@ -134,7 +134,7 @@ describe('the daily post', () => {
     await Promise.all([post(cron, {}, {}), post(cron, {}, {}), post('/internal/triggers/on-app-install', {}, {})]);
     await post(cron, {}, {});
     expect(posts).toHaveLength(1);
-    expect(posts[0]).toMatchObject({ title: 'UpNDown Daily No. 2: ten cards, one answer', entry: 'default', subredditName: 'LastTen', postData: { n: 2, p: LINES[1], g: 2 }, styles: { shareImageUrl: 'https://i.redd.it/m.png' } });
+    expect(posts[0]).toMatchObject({ title: 'UpNDown Daily No. 2: ten cards, one answer', entry: 'default', subredditName: 'LastTen', postData: { n: 2, g: 2 }, styles: { shareImageUrl: 'https://i.redd.it/m.png' } });
     expect(Buffer.byteLength(JSON.stringify(posts[0]!.postData))).toBeLessThan(2000);
     expect(comments).toEqual([expect.objectContaining({ id: 't3_post1', runAs: 'APP', sticky: true })]);
   });

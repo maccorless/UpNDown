@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { unpackLastTen, type LastTenPuzzle } from '@upndown/shared-types';
 import {
-  afterLastTenPlay, countLastTenAnswers, isValidPlay, lastTenLegal, lastTenOnTrack, lastTenPlays, lastTenPosition, lastTenSolved, lastTenStranded, lastTenStuck,
+  countLastTenBackTens, afterLastTenPlay, countLastTenAnswers, isValidPlay, lastTenLegal, lastTenOnTrack, lastTenPlays, lastTenPosition, lastTenSolved, lastTenStranded, lastTenStuck,
   fitLastTenPlays, lastTenEffort, measureLastTen, newLastTen, nudgeLastTen, playLastTen, rankAgreement, restartLastTen, solveLastTen, takeBackLastTen, type LastTenGame
 } from '../src/index.js';
 
@@ -154,4 +154,10 @@ describe('the puzzles in the repository', () => {
       expect(m.obvious).toBeLessThan(1);
     });
   });
+});
+
+it('counts the special plays of an answer', () => {
+  // 20 up, then 10 is exactly ten back, then 30.
+  expect(countLastTenBackTens({ up: 15, down: 5, stacks: [[20, 10], [30], []] })).toBe(1);
+  expect(countLastTenBackTens({ up: 1, down: 100, stacks: [[2, 3], [], []] })).toBe(0);
 });

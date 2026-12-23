@@ -4,13 +4,12 @@ import { request, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { LAST_TEN_EPOCH } from '@upndown/shared-types';
+import { lastTenOpens } from '@upndown/shared-types';
 import { vi } from 'vitest';
 import { createRealtimeServer } from '../../src/index.js';
 
-const DAY_MS = 86_400_000;
-/** A time on the day of puzzle `no`. */
-export const onDay = (no: number, time = '12:00:00'): number => Date.parse(`${LAST_TEN_EPOCH}T${time}Z`) + (no - 1) * DAY_MS;
+/** A time on the day of puzzle `no`, by a clock in Chicago. */
+export const onDay = (no: number, time = '12:00:00'): number => lastTenOpens(no) + Date.parse(`1970-01-01T${time}Z`);
 
 // Well-formed and all different, not solvable: the server never plays them.
 export const packedPuzzle = (no: number): string => Array.from({ length: 12 }, (_, i) => 2 + ((no * 5 + i * 8 + Math.floor(no / 98)) % 98)).join('.');

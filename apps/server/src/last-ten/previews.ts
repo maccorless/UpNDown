@@ -1,4 +1,4 @@
-import { LAST_TEN_CARD_SIZE, lastTenClock, lastTenVerdict, packLastTenResult, type LastTenDay, type LastTenResult } from '@upndown/shared-types';
+import { LAST_TEN_CARD_SIZE, lastTenCardPath, lastTenClock, lastTenVerdict, packLastTenResult, type LastTenDay, type LastTenResult } from '@upndown/shared-types';
 
 export const PREVIEW_MARK = '<!--preview-->';
 
@@ -57,7 +57,7 @@ export function sitePreview(base: string): Preview {
   return {
     title: 'UpNDown: a card game you win together',
     description: 'Play cards up and down four piles until none are left, alone or with up to six people, or solve the daily puzzle, UpNDown Daily. Free, in your browser.',
-    canonical: `${base}/`, url: `${base}/`, image: `${base}/daily/card/site.png`,
+    canonical: `${base}/`, url: `${base}/`, image: `${base}${lastTenCardPath('site')}`,
     alt: 'UpNDown: a card game you win together, and one small puzzle a day.', index: true
   };
 }
@@ -66,10 +66,10 @@ export function sitePreview(base: string): Preview {
 export function lastTenPreview(base: string, today: LastTenDay | null, embed = false): Preview {
   const home = `${base}/daily`;
   const shared = { description: RULES, canonical: home, url: home, index: !embed };
-  if (!today) return { ...shared, title: 'UpNDown Daily, the two-minute card puzzle', image: `${base}/daily/card/site.png`, alt: 'UpNDown, the home of UpNDown Daily.' };
+  if (!today) return { ...shared, title: 'UpNDown Daily, the two-minute card puzzle', image: `${base}${lastTenCardPath('site')}`, alt: 'UpNDown, the home of UpNDown Daily.' };
   return {
-    ...shared, title: `UpNDown Daily No. ${today.no}: can you find the one answer?`, image: `${base}/daily/card/day-${today.no}.png`,
-    alt: `UpNDown Daily puzzle No. ${today.no}: ten cards in three stacks, to be placed on an Up pile showing ${today.up} and a Down pile showing ${today.down}.`
+    ...shared, title: `UpNDown Daily No. ${today.no}: can you find the one answer?`, image: `${base}${lastTenCardPath(`day-${today.no}`)}`,
+    alt: `UpNDown Daily puzzle No. ${today.no}: ten cards in three stacks, to be placed on an Up pile and a Down pile. The cards shown are a sample.`
   };
 }
 
@@ -79,7 +79,7 @@ export function resultPreview(base: string, result: LastTenResult): Preview {
   return {
     title: `${clock} on UpNDown Daily No. ${result.no}. Can you beat it?`,
     description: `${lastTenVerdict(result)}. ${RULES}`,
-    canonical: `${base}/daily`, url: `${base}/daily/r/${code}`, image: `${base}/daily/card/${code}.png`,
+    canonical: `${base}/daily`, url: `${base}/daily/r/${code}`, image: `${base}${lastTenCardPath(code)}`,
     alt: `UpNDown Daily No. ${result.no} solved in ${clock}. ${lastTenVerdict(result)}.`, index: false
   };
 }
