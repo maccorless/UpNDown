@@ -39,6 +39,13 @@ describe('Google provider', () => {
     expect(auth).toBe('Bearer tok');
   });
 
+  it('asks for an address only when told to, and takes only one Google has verified', async () => {
+    const google = (body: unknown) => createGoogleProvider('c', 's', (async () => new Response(JSON.stringify(body))) as unknown as typeof fetch);
+    expect(new URL(google({}).startUrl({ redirectUri, state: 's', codeChallenge: 'c', withEmail: true })).searchParams.get('scope')).toBe('openid profile email');
+    expect(await google({ sub: '9', email: 'a@b.c', email_verified: true }).fetchProfile('t')).toEqual({ id: '9', name: null, email: 'a@b.c' });
+    for (const verified of [false, undefined]) expect(await google({ sub: '9', email: 'a@b.c', email_verified: verified }).fetchProfile('t')).toEqual({ id: '9', name: null });
+  });
+
   it('tolerates a missing name but not a missing account id', async () => {
     const make = (body: unknown) => createGoogleProvider('c', 's', (async () => new Response(JSON.stringify(body))) as unknown as typeof fetch);
     expect(await make({ sub: '9' }).fetchProfile('t')).toEqual({ id: '9', name: null });

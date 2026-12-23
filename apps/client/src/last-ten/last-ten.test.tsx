@@ -325,6 +325,18 @@ describe('days, take-backs and the fastest five', () => {
     await waitFor(() => expect(readSave(stored.text).done).toEqual({}));
     expect(readSave(stored.text).player).not.toBe(me);
   });
+  it('has a way to the statistics for the owner only, and not during a game', async () => {
+    let owner = false;
+    const Account: LastTenHost['Account'] = ({ onUser }) => <button type="button" onClick={() => onUser('ada', owner)}>who</button>;
+    render(<LastTen host={withDays(kept(), { Account }).host} />);
+    fireEvent.click(await screen.findByText('who'));
+    expect(screen.queryByRole('link', { name: 'Stats' })).toBeNull();
+    owner = true;
+    fireEvent.click(screen.getByText('who'));
+    expect(screen.getByRole('link', { name: 'Stats' }).getAttribute('href')).toBe('/daily/stats');
+    fireEvent.click(screen.getByTestId('lt-start'));
+    expect(screen.queryByRole('link', { name: 'Stats' })).toBeNull();
+  });
   it('keeps the open day on the board when an account\'s days arrive late', async () => {
     let answer: (past: never[]) => void = () => undefined;
     const Account: LastTenHost['Account'] = ({ onUser }) => <button type="button" onClick={() => onUser('ada')}>who</button>;

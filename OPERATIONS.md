@@ -43,6 +43,8 @@
 
 ## Is UpNDown Daily working as a business?
 
+Open `/daily/stats` with the account of `OWNER_EMAIL`: the two goals, each day, each puzzle, each player, and today's fastest five. After the first time, a Stats button is at the top right of the front page and the puzzle's page. The same numbers as JSON, without signing in:
+
 With `LAST_TEN_COUNTING=on` and `LAST_TEN_STATS_KEY` set:
 
 ```bash

@@ -100,6 +100,10 @@ export class MemoryProfileStore implements ProfileStore {
     return this.users.has(userId) ? this.confirmed.has(userId) : null;
   }
 
+  private readonly ownerMarks = new Map<string, string>();
+  async setOwnerMark(userId: string, mark: string): Promise<void> { this.ownerMarks.set(userId, mark); }
+  async getOwnerMark(userId: string): Promise<string | null> { return this.ownerMarks.get(userId) ?? null; }
+
   async confirmPlayerName(userId: string, name: string): Promise<boolean> {
     const user = this.users.get(userId);
     if (!user) return false;

@@ -9,7 +9,7 @@ const localSolitaire: GameSettings = { ...defaultSolitaireSettings, handSize: 6 
 const localMultiplayer: GameSettings = { ...defaultMultiplayerSettings, handSize: 8 };
 const serverSolitaire: GameSettings = { ...defaultSolitaireSettings, handSize: 9 };
 
-const makeAuth = (overrides: Partial<AuthState> = {}): AuthState => ({
+const makeAuth = (overrides: Partial<AuthState> = {}): AuthState => ({ owner: false,
   status: 'signedIn',
   storage: 'ok', userId: null, playerName: 'Abraham Lincoln', settings: { playerName: 'Abraham Lincoln' }, loginMessage: null,
   nameConfirmed: true, confirmName: async (name: string) => name,

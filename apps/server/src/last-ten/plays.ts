@@ -17,6 +17,13 @@ const MOST_SECONDS = 1_000_000;
 export interface GradingRow { no: number; player: string; seconds: number; backs: number; checks: number }
 export interface PuzzleRow { no: number; started: number; solved: number; clean: number }
 
+/** For the owner's page: every play the server saw, not only first ones. */
+export interface PuzzleTotals { no: number; started: number; solved: number; clean: number; backs: number; checks: number; seconds: number | null }
+export interface PlayerTotals { name: string | null; member: boolean; started: number; solved: number; clean: number; backs: number; checks: number; seconds: number | null; last: Date }
+const TOTALS = `count(*)::int as started, count(finished_at)::int as solved, (count(*) filter (where finished_at is not null and backs + checks = 0))::int as clean,
+  coalesce(sum(backs), 0)::int as backs, coalesce(sum(checks), 0)::int as checks, round(percentile_cont(0.5) within group (order by seconds))::int as seconds`;
+const MOST_PLAYERS = 100;
+
 export class LastTenPlays {
   private readonly timer: NodeJS.Timeout;
   private readonly shared = new Map<number, { at: number; board: Promise<LastTenBoard> }>();
@@ -133,7 +140,7 @@ export class LastTenPlays {
   }
 
   /** A browser's plays join the account signed in there, with results from before plays were kept. Answers with all the account's. */
-  async join(userId: string, player: string, results: readonly LastTenPast[], now: number): Promise<Array<LastTenPast>> {
+  async join(userId: string, player: string, results: readonly LastTenPast[], network: string | null, now: number): Promise<Array<LastTenPast>> {
     const today = lastTenToday(now);
     const known = results.flatMap(({ code, backs, late }) => {
       const r = unpackLastTenResult(code);
@@ -142,14 +149,18 @@ export class LastTenPlays {
     await this.within(async (client) => {
       await client.query('update last_ten_plays set user_id = (select id from users where id = $1) where player = $2 and user_id is null', [userId, player]);
       // Never over a play the server saw, from this browser or another.
-      await client.query(
+      const added = await client.query<{ no: number }>(
         `insert into last_ten_plays (puzzle_no, player, user_id, place, started_at, finished_at, seconds, backs, checks, wrong, bar, imported)
          select distinct on (r.no) r.no, $2, u.id, 'site', $3::timestamptz, $3::timestamptz, r.seconds, r.backs, r.checks, r.wrong, case when r.late then 'late' else 'begun' end, true
          from unnest($4::int[], $5::int[], $6::int[], $7::int[], $8::text[], $9::boolean[]) as r(no, seconds, backs, checks, wrong, late) join users u on u.id = $1
          where not exists (select 1 from last_ten_plays p where p.user_id = $1 and p.puzzle_no = r.no and p.finished_at is not null)
-         on conflict (puzzle_no, player) do nothing`,
+         on conflict (puzzle_no, player) do nothing returning puzzle_no as no`,
         [userId, player, new Date(now), known.map((r) => r.no), known.map((r) => r.seconds), known.map((r) => r.backs), known.map((r) => r.nudges), known.map((r) => r.wrong.join('')), known.map((r) => r.late)]
       );
+      // Today's, solved without the server seeing it start: its connection has had its play all the same.
+      if (network !== null && added.rows.some((r) => r.no === today)) {
+        await client.query('insert into last_ten_addresses (puzzle_no, address_hash) values ($1, $2) on conflict do nothing', [today, this.addressHash(today, network)]);
+      }
     });
     const all = await this.db()!.query<{ no: number; seconds: number; backs: number; checks: number; wrong: string; late: boolean }>(
       `select distinct on (puzzle_no) puzzle_no as no, seconds, backs, checks, wrong,
@@ -174,6 +185,19 @@ export class LastTenPlays {
        from last_ten_plays where not imported group by puzzle_no order by puzzle_no`
     );
     return { plays: plays.rows, puzzles: puzzles.rows };
+  }
+
+  async puzzles(): Promise<PuzzleTotals[]> {
+    return (await this.db()!.query<PuzzleTotals>(`select puzzle_no as no, ${TOTALS} from last_ten_plays where not imported group by puzzle_no order by puzzle_no desc`)).rows;
+  }
+
+  /** The ones who have solved most, then the latest. Guests have no name, and members only one they chose. */
+  async players(): Promise<PlayerTotals[]> {
+    return (await this.db()!.query<PlayerTotals>(
+      `select case when u.name_confirmed then u.settings->>'playerName' end as name, u.id is not null as member, t.started, t.solved, t.clean, t.backs, t.checks, t.seconds, t.last
+       from (select coalesce(user_id, player) as who, max(started_at) as last, ${TOTALS} from last_ten_plays where not imported group by 1) t
+       left join users u on u.id = t.who order by t.solved desc, t.last desc limit $1`, [MOST_PLAYERS]
+    )).rows;
   }
 
   /** Addresses go after two days, and what guests played after 400. */

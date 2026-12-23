@@ -87,6 +87,70 @@ describe('auth routes', () => {
     return { jar, callback };
   }
 
+  describe('the owner\'s statistics page', () => {
+    const OWNER = 'owner@example.com';
+    const ask = async (jar: Jar = new Map()): Promise<{ jar: Jar; to: URL; callback: Response }> => {
+      const start = await get('/auth/google/start?owner=1&return=/elsewhere', jar);
+      absorb(jar, start);
+      const to = new URL(start.headers.get('location') as string);
+      const callback = await get(`/auth/google/callback?code=c0de&state=${to.searchParams.get('state')}`, jar);
+      absorb(jar, callback);
+      return { jar, to, callback };
+    };
+    const me = async (jar: Jar) => (await get('/api/me', jar)).json();
+
+    it('opens for the account Google confirms as OWNER_EMAIL, and stays open on ordinary sign-ins', async () => {
+      await boot({ ownerEmail: OWNER }, { email: 'Owner@Example.com' });
+      const plain = await signIn();
+      expect((await me(plain.jar)).owner).toBeUndefined();
+      expect((await get('/daily/stats', plain.jar)).status).toBe(403);
+      const { jar, to, callback } = await ask();
+      expect(to.searchParams.get('email')).toBe('1');
+      expect(callback.headers.get('location')).toBe(`${BASE}/daily/stats/in`);
+      expect((await me(jar)).owner).toBe(true);
+      expect(await server.auth.ownerFromCookie(cookieHeader(jar))).toBe(true);
+      // The same account, signed in elsewhere before and after.
+      expect((await me(plain.jar)).owner).toBe(true);
+      expect((await me((await signIn()).jar)).owner).toBe(true);
+      expect(await server.auth.ownerFromCookie(undefined)).toBe(false);
+    });
+
+    it.each([['another address', 'someone@example.com'], ['an address Google has not verified', undefined]])('refuses %s: no session, no account', async (_what, email) => {
+      await boot({ ownerEmail: OWNER }, email ? { email } : {});
+      const { jar, callback } = await ask();
+      expect(callback.headers.get('location')).toBe(`${BASE}/daily/stats?refused=1`);
+      expect(jar.size).toBe(0);
+      expect(store.users.size).toBe(0);
+    });
+
+    it('asks nobody for an address on an ordinary sign-in, or where there is no owner', async () => {
+      await boot({ ownerEmail: OWNER });
+      expect((await get('/auth/google/start')).headers.get('location')).not.toContain('email');
+      await server.auth.stop();
+      await new Promise<void>((resolve) => server.io.close(() => resolve()));
+      await boot({}, { email: OWNER });
+      const { jar, to } = await ask();
+      expect(to.searchParams.get('email')).toBeNull();
+      expect((await me(jar)).owner).toBeUndefined();
+      expect(await server.auth.ownerFromCookie(cookieHeader(jar))).toBeNull();
+      expect((await get('/daily/stats', jar)).status).toBe(403);
+    });
+
+    it('shuts out a marked account when OWNER_EMAIL changes, and a mark copied to another account', async () => {
+      const { ownerMark } = await import('../src/auth/sessions.js');
+      await boot({ ownerEmail: OWNER });
+      const { jar } = await signIn();
+      const [userId] = [...store.users.keys()] as [string];
+      const secret = 's'.repeat(40);
+      await store.setOwnerMark(userId, ownerMark(secret, userId, 'before@example.com'));
+      expect((await me(jar)).owner).toBeUndefined();
+      await store.setOwnerMark(userId, ownerMark(secret, 'someone-else', OWNER));
+      expect((await me(jar)).owner).toBeUndefined();
+      await store.setOwnerMark(userId, ownerMark(secret, userId, OWNER));
+      expect((await me(jar)).owner).toBe(true);
+    });
+  });
+
   it('says auth is on, lists google, and answers as JSON rather than the client page', async () => {
     await boot();
     const res = await get('/api/auth/config');

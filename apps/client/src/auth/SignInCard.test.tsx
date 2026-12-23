@@ -13,6 +13,7 @@ const makeAuth = (overrides: Partial<AuthState> = {}): AuthState => ({
   signIn: vi.fn(),
   signOut: vi.fn(async () => undefined),
   nameConfirmed: true,
+  owner: false,
   confirmName: async (name: string) => name,
   dismissLoginMessage: vi.fn(),
   ...overrides

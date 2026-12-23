@@ -6,6 +6,7 @@ Created: 09-Nov-2026 19:09 CST
 
 | Date | ID | Change |
 |------|----|--------|
+| 2026-12-23 | — | Feat: a private statistics page for the site's owner; a solve that reaches an account after the event uses up its connection's place on the day's fastest five |
 | 2026-12-23 | — | Feat: Last Ten is now called UpNDown Daily, at /daily; links to /last-ten still work |
 | 2026-12-23 | — | Feat: Last Ten has a calendar of your days with times, take-backs and checks, and missed days can be played from it; signing in keeps it on every device; the day's five fastest without help are listed (first play per account and internet connection, timed by the server). Every play is kept under a random browser number or the account, so the puzzles can be graded by how people really do |
 | 2026-12-22 | — | Fix: Last Ten keeps results and runs when it is open in two tabs, shows the new puzzle after a night left open, fits a phone on its side, keeps the rules in view while you play, and says why a card is refused at any time; Nudge is now Check; it stands first on the front page |

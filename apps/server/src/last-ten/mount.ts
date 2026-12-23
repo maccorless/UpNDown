@@ -14,6 +14,7 @@ import { playerNetwork } from './address.js';
 import { LastTenPlays, playSecret } from './plays.js';
 import { PicturesBusy, PictureStore, siteCardSvg } from './pictures.js';
 import { fillPreview, lastTenPreview, printedAddress, resultPreview, siteBase, sitePreview, type Preview } from './previews.js';
+import { privatePage, STATS_PERIODS, statsPage } from './stats-page.js';
 import { bearerOf, sameSecret } from './secrets.js';
 
 const MINUTE = 60_000;
@@ -33,6 +34,8 @@ export interface LastTenOptions {
   pool: () => Pool | undefined;
   /** The account whose session cookie this is, if any. */
   userOf: (cookie: string | undefined) => Promise<string | null>;
+  /** Whether it is the site owner's session. Null: this server has no owner. */
+  ownerOf: (cookie: string | undefined) => Promise<boolean | null>;
 }
 
 // UpNDown Daily's routes: the API, the pages with their link previews, the pictures, the embed and the partner feed. Mount before the
@@ -138,7 +141,7 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
     if (!userId) { res.status(401).json({}); return; }
     const body = lastTenAccountSchema.safeParse(req.body);
     if (!body.success) { refuse(res); return; }
-    res.json({ results: await plays.join(userId, body.data.player, body.data.results, Date.now()) });
+    res.json({ results: await plays.join(userId, body.data.player, body.data.results, playerNetwork(req, options.trustedProxyHops), Date.now()) });
   }));
   if (statsOn) {
     // How hard each puzzle proved, whoever happened to play it. packages/engine/tools/last-ten-learn.ts reads this.
@@ -270,6 +273,31 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
     const known = result && playable(bank, result.no, now);
     await sendPage(res, 'last-ten.html', known ? resultPreview(base, result) : lastTenPreview(base, todays(now)));
   }));
+  // ---- The owner's statistics ----
+  // Written out here, whole, and only for the owner: nobody else is sent any of it, or a page that could ask for it.
+  const ownerPage = (res: Response, status: number, html: string): void => {
+    res.set({ 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
+    res.status(status).type('html').send(html);
+  };
+  app.get('/daily/stats/in', (_req, res) => { ownerPage(res, 200, '<!doctype html><html lang="en"><title>One moment</title><meta http-equiv="refresh" content="0;url=/daily/stats"><a href="/daily/stats">Go on</a></html>'); });
+  app.get('/daily/stats', options.legacyRedirect, run(async (req, res) => {
+    if (!limiter.allow(req, 'last-ten.owner', 60, MINUTE)) { tooMany(res); return; }
+    const owner = await options.ownerOf(req.headers.cookie);
+    if (owner !== true) { ownerPage(res, 403, privatePage(owner !== null, req.query.refused !== undefined)); return; }
+    const now = Date.now();
+    const days = STATS_PERIODS.find((n) => String(n) === req.query.days) ?? 30;
+    const today = dailyDateOf(now);
+    const no = lastTenToday(now);
+    const [read, proved, players, board] = await Promise.all([
+      counts ? counts.read(dailyDateOf(now - (days - 1) * DAY_MS)) : null, plays.puzzles(), plays.players(), plays.board(no, null, null)
+    ]);
+    ownerPage(res, 200, statsPage({
+      days, counting, now, board, players, totals: read && summarise(read.counts, read.times, today),
+      puzzles: proved.flatMap((p) => { const day = playable(bank, p.no, now); return day ? [{ ...p, date: day.date, grade: day.grade }] : []; })
+    }));
+  }));
+
   // Its addresses under its first name, Last Ten, for links already shared.
   app.get('/last-ten/r/:code', (req, res) => { res.redirect(301, `/daily/r/${encodeURIComponent(String(req.params.code))}`); });
   app.get('/last-ten', (_req, res) => { res.redirect(301, '/daily'); });

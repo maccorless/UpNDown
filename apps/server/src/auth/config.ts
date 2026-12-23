@@ -7,6 +7,8 @@ export interface AuthSettings {
   googleClientId: string;
   googleClientSecret: string;
   legacyHost: string | undefined;
+  /** The Google address whose account may see the site's statistics. Lower case. */
+  ownerEmail?: string | undefined;
 }
 
 export type AuthSettingsResult =
@@ -50,7 +52,8 @@ export function resolveAuthSettings(env: Record<string, string | undefined>): Au
       stateSecret: value('AUTH_STATE_SECRET') as string,
       googleClientId: value('GOOGLE_CLIENT_ID') as string,
       googleClientSecret: value('GOOGLE_CLIENT_SECRET') as string,
-      legacyHost: value('LEGACY_HOST') ?? value('RAILWAY_PUBLIC_DOMAIN')
+      legacyHost: value('LEGACY_HOST') ?? value('RAILWAY_PUBLIC_DOMAIN'),
+      ownerEmail: value('OWNER_EMAIL')?.toLowerCase()
     }
   };
 }

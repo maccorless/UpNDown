@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { LastTenBoard, LastTenCount, LastTenDay, LastTenFinish, LastTenPast, LastTenPlace, LastTenResult, LastTenStart } from '@upndown/shared-types';
 
-export interface AccountProps { onUser: (id: string | null) => void; onNamed: () => void; solved: number; streak: number }
+export interface AccountProps { onUser: (id: string | null, owner?: boolean) => void; onNamed: () => void; solved: number; streak: number }
 
 // Where the puzzle is being played. The game itself is the same on the site, inside other sites and on Reddit.
 export interface LastTenHost {

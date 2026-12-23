@@ -66,6 +66,8 @@ export interface ProfileStore {
   getNameConfirmed(userId: string): Promise<boolean | null>;
   // Stores a name the player chose and marks it confirmed. False when the account is gone.
   confirmPlayerName(userId: string, name: string): Promise<boolean>;
+  setOwnerMark(userId: string, mark: string): Promise<void>;
+  getOwnerMark(userId: string): Promise<string | null>;
   createSession(userId: string, tokenHash: Buffer, expiresAt: Date): Promise<void>;
   findSession(tokenHash: Buffer, now: Date): Promise<StoredSession | null>;
   touchSession(tokenHash: Buffer, lastSeenAt: Date, expiresAt: Date): Promise<void>;
@@ -196,6 +198,15 @@ export class PgProfileStore implements ProfileStore {
       [userId, name]
     );
     return (result.rowCount ?? 0) > 0;
+  }
+
+  async setOwnerMark(userId: string, mark: string): Promise<void> {
+    await this.pool.query('update users set owner_mark = $2 where id = $1', [userId, Buffer.from(mark, 'base64url')]);
+  }
+
+  async getOwnerMark(userId: string): Promise<string | null> {
+    const row = (await this.pool.query<{ owner_mark: Buffer | null }>('select owner_mark from users where id = $1', [userId])).rows[0];
+    return row?.owner_mark?.toString('base64url') ?? null;
   }
 
   async createSession(userId: string, tokenHash: Buffer, expiresAt: Date): Promise<void> {

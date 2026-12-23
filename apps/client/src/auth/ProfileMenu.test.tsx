@@ -13,6 +13,7 @@ const makeAuth = (overrides: Partial<AuthState> = {}): AuthState => ({
   signIn: vi.fn(),
   signOut: vi.fn(async () => undefined),
   nameConfirmed: true,
+  owner: false,
   confirmName: async (name: string) => name,
   dismissLoginMessage: vi.fn(),
   ...overrides
@@ -51,6 +52,13 @@ describe('ProfileMenu', () => {
       fireEvent.click(screen.getByRole('menuitem', { name: 'Profile', hidden: true }));
       expect(onOpenProfile).toHaveBeenCalled();
     });
+  });
+
+  it('has a way to the statistics for the owner only', () => {
+    const { rerender } = render(<ProfileMenu auth={makeAuth({ owner: true })} locked={false} />);
+    expect(screen.getByRole('link', { name: 'Stats' }).getAttribute('href')).toBe('/daily/stats');
+    rerender(<ProfileMenu auth={makeAuth()} locked={false} />);
+    expect(screen.queryByRole('link', { name: 'Stats' })).toBeNull();
   });
 
   it('labels the menu button with the player name, or "Signed in" when the account has none', () => {

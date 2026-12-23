@@ -9,6 +9,7 @@ const makeAuth = (overrides: Partial<AuthState> = {}): AuthState => ({
   userId: null,
   playerName: null,
   nameConfirmed: true,
+  owner: false,
   settings: null,
   loginMessage: null,
   signIn: vi.fn(),

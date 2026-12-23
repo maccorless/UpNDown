@@ -60,6 +60,7 @@
         <li><strong>What:</strong> the puzzle, when you started and finished, your time, how often you took plays back or used Check, where wrong turns were made, whether you played on our site or in a page of another one, and, if your time is not listed, why (for example, that somebody on the same internet connection played first).</li>
         <li><strong>Whose:</strong> as a guest, the record is under a random number your browser made up. It tells us that two plays came from the same browser, not who you are, and it goes when you clear your browser data. If you sign in, this browser's plays, and results kept in it from before, are added to your account.</li>
         <li><strong>The fastest five:</strong> anyone can see the day's five fastest solves without help. Signed-in players are shown by the player name they confirmed, guests as "Guest".</li>
+        <li><strong>Who else sees it:</strong> the owner of the site can see, for each player, how many puzzles they started and solved, their take-backs, checks and usual time, and when they last played, under the confirmed player name or as "Guest". Nobody else can.</li>
         <li><strong>One play from each internet connection:</strong> to hold the list to that, when you press Start we keep a scrambled form of your IP address (a keyed hash, different for every puzzle) for about two days. It is not kept with your play, and we never store the address itself.</li>
         <li><strong>How long:</strong> a guest's plays are deleted after 400 days. Plays with an account stay until the account is deleted.</li>
       </ul>
@@ -79,7 +80,7 @@
 
     <section>
       <h2>Signing in with Google</h2>
-      <p>Signing in is optional. We ask Google only for your basic profile (the <code>openid</code> and <code>profile</code> scopes). We do not request your email address, contacts, Drive or any other Google data.</p>
+      <p>Signing in is optional. We ask Google only for your basic profile (the <code>openid</code> and <code>profile</code> scopes). We do not request your email address, contacts, Drive or any other Google data. The one exception is the private statistics page, which only the owner of the site can open: anyone who asks to be let in there is asked for their email address, which is compared with the owner's and not kept.</p>
       <p>We store:</p>
       <ul>
         <li>Your Google account identifier, so we can recognize you next time. It is not shown to anyone.</li>
@@ -92,7 +93,7 @@
         <li>Your Daily Deal score for each day you play it, which we work out from the game's card plays your browser sends (the plays themselves are not kept), stored with your account but shown to others only without your name: everyone who plays that day sees how the day's scores spread, as counts in bands of ten points. Nobody can see whose scores they are.</li>
         <li>On your device, while signed in: finished results that could not be sent yet (for example while offline) wait in your browser's local storage, labelled with your account's internal number, and are sent and removed as soon as the server can be reached.</li>
       </ul>
-      <p>Your statistics are private to you. Other players only ever see the player name you use in a game and, if you are among the day's fastest at UpNDown Daily, that name with your time.</p>
+      <p>Your statistics are private to you, apart from what the site's owner sees of <a href="#last-ten">UpNDown Daily</a>. Other players only ever see the player name you use in a game and, if you are among the day's fastest at UpNDown Daily, that name with your time.</p>
     </section>
     <section>
       <h2>Server logs</h2>

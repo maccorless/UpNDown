@@ -46,7 +46,8 @@ export function ProfileMenu({ auth, locked, currentName, onOpenProfile, movedNot
   // Nothing until sign-in is known, so the menu never flashes the wrong state. A guest gets a menu too: their profile lives on the device.
   if (!ready) return null;
 
-  return (
+  return (<>
+    {auth.owner && !locked ? <a className="secondary link-button" href="/daily/stats">Stats</a> : null}
     <div className="profile-menu" data-locked={locked && signedIn ? 'true' : undefined}>
       <button
         ref={triggerRef}
@@ -111,5 +112,5 @@ export function ProfileMenu({ auth, locked, currentName, onOpenProfile, movedNot
         {locked && signedIn ? <p id={hintId} className="profile-menu-hint">Leave the game to sign out.</p> : null}
       </div>
     </div>
-  );
+  </>);
 }

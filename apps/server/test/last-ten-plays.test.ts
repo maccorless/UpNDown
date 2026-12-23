@@ -51,6 +51,7 @@ describe.skipIf(!url)('plays by player, against Postgres', () => {
   let base: string;
   let stop: () => Promise<void>;
   let database = true;
+  let owned = true;
   // The signed-in account is whatever the test puts in the cookie.
   const call = async (method: string, route: string, body?: unknown, { ip = '203.0.113.1', user, player, key }: { ip?: string; user?: string; player?: string; key?: string } = {}) => {
     const reply = await fetch(`${base}/api/last-ten/${route}`, {
@@ -93,7 +94,7 @@ describe.skipIf(!url)('plays by player, against Postgres', () => {
     const lastTen = mountLastTen(app, {
       env: { LAST_TEN_DIR: path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../packages/engine/puzzles'), LAST_TEN_STATS_KEY: STATS, AUTH_STATE_SECRET: 'x'.repeat(40) },
       log: () => undefined, trustedProxyHops: 1, allowedOrigins: [], clientDistDir: undefined, cors: pass, legacyRedirect: pass,
-      pool: () => (database ? pool : undefined), userOf: async (cookie) => cookie ?? null
+      pool: () => (database ? pool : undefined), userOf: async (cookie) => cookie ?? null, ownerOf: async (cookie) => (owned ? cookie === 'the-owner' : null)
     } as Parameters<typeof mountLastTen>[1]);
     const server = app.listen(0, '127.0.0.1');
     await new Promise((resolve) => { server.once('listening', resolve); });
@@ -112,6 +113,51 @@ describe.skipIf(!url)('plays by player, against Postgres', () => {
     await pool.query('truncate last_ten_plays, last_ten_addresses, users cascade');
   });
   afterEach(() => { vi.useRealTimers(); });
+
+  it('takes today\'s solve that arrives with an account as its connection\'s play', async () => {
+    const ada = await account('Ada Lovelace');
+    const today = [{ code: '20-90-0000000000-0', backs: 1, late: false }];
+    expect((await call('POST', 'account', { player: randomUUID(), results: today }, { user: ada, ip: '203.0.113.50' })).status).toBe(200);
+    // The same person, in a private window.
+    expect(await solve(20, 31, { ip: '203.0.113.50' })).toMatchObject({ top: [], mine: { bar: 'address' } });
+    // Opening the page again from somewhere else does not use up that connection too.
+    await call('POST', 'account', { player: randomUUID(), results: today }, { user: ada, ip: '203.0.113.51' });
+    expect((await solve(20, 40, { ip: '203.0.113.51' })).mine).toEqual({ place: 1, seconds: 40 });
+    // An earlier day's result claims nothing today.
+    await call('POST', 'account', { player: randomUUID(), results: [{ code: '19-90-0000000000-0', backs: 0, late: false }] }, { user: await account('Bob Stone'), ip: '203.0.113.52' });
+    expect((await solve(20, 50, { ip: '203.0.113.52' })).mine).toEqual({ place: 2, seconds: 50 });
+  });
+
+  it('shows the statistics to the owner, and nothing of them to anyone else', async () => {
+    const page = async (cookie?: string, query = '') => {
+      const reply = await fetch(`${base}/daily/stats${query}`, { headers: { 'x-forwarded-for': '203.0.113.9', ...(cookie ? { cookie } : {}) } });
+      return { status: reply.status, headers: reply.headers, text: await reply.text() };
+    };
+    const ada = await account('<b>Ada</b> & Co');
+    await solve(20, 61, { ip: '198.51.100.1', user: ada });
+    await solve(20, 45, { ip: '198.51.100.2', backs: 3, checks: 1 });
+    for (const cookie of [undefined, ada, 'the-owner-not']) {
+      const no = await page(cookie);
+      expect([no.status, no.headers.get('cache-control')]).toEqual([403, 'private, no-store']);
+      expect(no.text).not.toMatch(/<table|Ada|1:01|Started/);
+    }
+    const mine = await page('the-owner', '?days=7');
+    expect(mine.status).toBe(200);
+    expect(mine.headers.get('cache-control')).toBe('private, no-store');
+    expect(mine.headers.get('content-security-policy')).toContain("default-src 'none'");
+    expect(mine.text).toContain('<a href="?days=7" aria-current="page">');
+    expect(mine.text).toContain('<th scope="row">20</th><td class="l">Jan\u00a09</td><td class="l">');
+    expect(mine.text).toContain('<td>2</td><td>2</td><td>1</td><td>1.5</td><td>0.5</td><td>0:53</td>');
+    expect(mine.text).toContain('<th scope="row">Guest</th>');
+    // A name is text, whatever is in it. No later puzzle is on the page.
+    expect(mine.text).not.toMatch(/<b>Ada|<script/);
+    expect(mine.text).toContain('Ada');
+    owned = false;
+    const nobody = await page('the-owner');
+    owned = true;
+    expect(nobody.status).toBe(403);
+    expect(nobody.text).not.toContain('/auth/google');
+  });
 
   it('lists the five fastest without help, by the server\'s clock, named only where a player chose a name', async () => {
     const ada = await account('Ada Lovelace');

@@ -32,6 +32,6 @@ export const sourceOf = (rows: ResultRow[] = [], pages: Array<{ rows: ResultRow[
 export const viewOf = (over: Partial<ProfileView> = {}): ProfileView => ({ source: sourceOf(), state: 'ready', data: dataFor([]), reload: () => undefined, storageStatus: 'ok', ...over });
 
 export const authOf = (over: Partial<AuthState> = {}): AuthState => ({
-  status: 'guest', storage: 'ok', userId: null, playerName: null, nameConfirmed: true, settings: null, loginMessage: null,
+  status: 'guest', storage: 'ok', userId: null, playerName: null, nameConfirmed: true, settings: null, owner: false, loginMessage: null,
   signIn: () => undefined, signOut: async () => undefined, confirmName: async (name) => name, dismissLoginMessage: () => undefined, ...over
 });

@@ -7,13 +7,13 @@ import type { AccountProps } from './host.js';
 // Signing in on the puzzle's own page. It is the same account as in the full game.
 export const LastTenAccount = ({ onUser, onNamed, solved, streak }: AccountProps): JSX.Element | null => {
   const auth = useAuth();
-  const { status, userId } = auth;
+  const { status, userId, owner } = auth;
   const tell = useRef(onUser);
   tell.current = onUser;
   useEffect(() => {
     if (status === 'guest') tell.current(null);
-    if (status === 'signedIn' && userId) tell.current(userId);
-  }, [status, userId]);
+    if (status === 'signedIn' && userId) tell.current(userId, owner);
+  }, [status, userId, owner]);
 
   if (status === 'guest') {
     return (

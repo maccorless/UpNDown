@@ -14,6 +14,8 @@ export interface AuthRuntime {
   legacyRedirect: RequestHandler;
   isEnabled(): boolean;
   sessionFromCookie(cookieHeader: string | undefined): Promise<SessionInfo | null>;
+  /** Whether this session cookie is the site owner's. `null`: nobody can be (no OWNER_EMAIL, or no login). */
+  ownerFromCookie(cookieHeader: string | undefined): Promise<boolean | null>;
   onSessionRevoked(listener: (sessionId: string) => void): void;
   // Fire and forget. A no-op when auth is off. Failures are logged here, once, and the rows are dropped: no retry, no queue.
   recordResults(rows: GameResultRow[]): void;
@@ -74,7 +76,7 @@ export function createAuthRuntime(
     }
   };
 
-  const { router, stop: stopRouter, sessionFromCookie } = createAuthRouter({
+  const { router, stop: stopRouter, sessionFromCookie, isOwner } = createAuthRouter({
     services: () => services,
     trustedProxyHops: options.trustedProxyHops ?? 0,
     log,
@@ -98,6 +100,11 @@ export function createAuthRuntime(
       : null)),
     isEnabled: () => services !== null,
     sessionFromCookie,
+    async ownerFromCookie(cookieHeader) {
+      if (!services?.settings.ownerEmail) return null;
+      const session = await sessionFromCookie(cookieHeader);
+      return session !== null && isOwner(session.userId);
+    },
     onSessionRevoked: (listener) => { revokedListeners.push(listener); },
     recordResults(rows) {
       const current = services;

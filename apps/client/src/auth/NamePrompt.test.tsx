@@ -11,7 +11,7 @@ const makeAuth = (overrides: Partial<AuthState> = {}): AuthState => ({
   userId: null,
   playerName: 'Grover Arthur',
   nameConfirmed: false,
-  settings: null,
+  settings: null, owner: false,
   loginMessage: null,
   signIn: vi.fn(),
   signOut: vi.fn(async () => undefined),

@@ -22,6 +22,8 @@ export interface AuthState {
   signOut: () => Promise<void>;
   // Saves the name the player chose (or accepted) and marks it theirs. Resolves to the saved name, or null if it failed.
   confirmName: (name: string) => Promise<string | null>;
+  /** The site's owner, who has a statistics page. The server checks again before it shows it. */
+  owner: boolean;
   dismissLoginMessage: () => void;
 }
 
@@ -42,6 +44,7 @@ export function useAuth(navigate: (url: string) => void = (url) => window.locati
   const [userId, setUserId] = useState<string | null>(null);
   const [playerName, setPlayerName] = useState<string | null>(null);
   const [nameConfirmed, setNameConfirmed] = useState(true);
+  const [owner, setOwner] = useState(false);
   const [settings, setSettings] = useState<StoredSettings | null>(null);
   const [loginMessage, setLoginMessage] = useState<LoginMessage | null>(null);
   const [storage, setStorage] = useState<AuthState['storage']>('unknown');
@@ -58,7 +61,8 @@ export function useAuth(navigate: (url: string) => void = (url) => window.locati
       const me = await fetch('/api/me', { ...sameOrigin, signal: controller.signal });
       if (me.status === 401) return setStatus('guest');
       if (!me.ok) return setStatus('disabled');
-      const body = await me.json() as { userId?: string; playerName?: string | null; nameConfirmed?: boolean; settings?: unknown };
+      const body = await me.json() as { userId?: string; playerName?: string | null; nameConfirmed?: boolean; settings?: unknown; owner?: boolean };
+      setOwner(body.owner === true);
       setUserId(typeof body.userId === 'string' ? body.userId : null);
       setPlayerName(typeof body.playerName === 'string' ? body.playerName : null);
       // A server that does not say (an older one) must not trigger a prompt it cannot answer.
@@ -87,6 +91,7 @@ export function useAuth(navigate: (url: string) => void = (url) => window.locati
       // The seats this account saved in this browser go with it, so the next person here is not offered them.
       clearSignedInSeats();
       setUserId(null);
+      setOwner(false);
       setPlayerName(null);
       setNameConfirmed(true);
       setSettings(null);
@@ -116,5 +121,5 @@ export function useAuth(navigate: (url: string) => void = (url) => window.locati
 
   const dismissLoginMessage = useCallback(() => setLoginMessage(null), []);
 
-  return { status, storage, userId, playerName, nameConfirmed, settings, loginMessage, signIn, signOut, confirmName, dismissLoginMessage };
+  return { status, storage, userId, playerName, nameConfirmed, settings, owner, loginMessage, signIn, signOut, confirmName, dismissLoginMessage };
 }

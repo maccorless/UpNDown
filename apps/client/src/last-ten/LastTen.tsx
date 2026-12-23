@@ -23,6 +23,7 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
   const [picked, setPicked] = useState<number | null>(null);
   const [note, setNote] = useState('');
   const [asked, setAsked] = useState(false);
+  const [owner, setOwner] = useState(false);
   const [refused, setRefused] = useState<LastTenPile | null>(null);
   const [drag, setDrag] = useState<{ card: number; x: number; y: number; moved: boolean } | null>(null);
   const from = useRef({ x: 0, y: 0 });
@@ -49,7 +50,7 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
   // Signing in stays here, unseen, during a game: who is playing may only be known by then.
   const below = host.Account || host.past ? (
     <div className="lt-below" hidden={playing}>
-      {host.Account ? <host.Account onUser={(id) => { void user(id); }} onNamed={named} solved={Object.keys(view.save.done).length} streak={view.streak} /> : null}
+      {host.Account ? <host.Account onUser={(id, isOwner = false) => { setOwner(isOwner); void user(id); }} onNamed={named} solved={Object.keys(view.save.done).length} streak={view.streak} /> : null}
       {host.past && !playing ? <Days save={view.save} today={view.today} open={day.no} onOpen={goTo} /> : null}
     </div>
   ) : null;
@@ -130,6 +131,7 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
         <h1>UpNDown Daily</h1>
         <p>No. {day.no} {old ? <><span aria-hidden="true">·</span> {dayName(day.date)} </> : null}<span aria-hidden="true">·</span> {GRADES[day.grade]}</p>
         <p className="lt-clock" role="timer" aria-label={`Time ${lastTenClock(view.seconds)}`}>{lastTenClock(view.seconds)}</p>
+        {owner && !playing ? <a className="lt-stats" href="/daily/stats">Stats</a> : null}
       </header>
 
       <section className="lt-piles" aria-label="Piles">{pileButton('up')}{pileButton('down')}</section>

@@ -238,7 +238,8 @@ export function createRealtimeServer(
   const lastTen = mountLastTen(app, {
     env: process.env, log, trustedProxyHops: config.trustedProxyHops, allowedOrigins: config.allowedOrigins, clientDistDir: config.clientDistDir,
     cors: appCors, legacyRedirect: (req, res, next) => auth.legacyRedirect(req, res, next), pool: () => auth.pool(),
-    userOf: async (cookie) => (await auth.sessionFromCookie(cookie))?.userId ?? null
+    userOf: async (cookie) => (await auth.sessionFromCookie(cookie))?.userId ?? null,
+    ownerOf: (cookie) => auth.ownerFromCookie(cookie)
   });
   app.use(appCors);
   app.use(express.json());

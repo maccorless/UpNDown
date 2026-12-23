@@ -188,5 +188,10 @@ create table last_ten_addresses (
   primary key (puzzle_no, address_hash)
 );
 `
+  },
+  {
+    // Set on the site owner's account once Google has confirmed its address: a keyed hash, never the address.
+    id: '011_owner_mark',
+    sql: `alter table users add column owner_mark bytea;`
   }
 ];

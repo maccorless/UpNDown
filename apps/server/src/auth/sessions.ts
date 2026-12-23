@@ -43,6 +43,8 @@ export interface OAuthState {
   state: string;
   verifier: string;
   returnPath: string;
+  /** Asking for the owner's statistics page, not just signing in. */
+  owner?: boolean;
   expiresAtMs: number;
 }
 
@@ -75,6 +77,9 @@ export function safeEqual(a: string, b: string): boolean {
   const right = Buffer.from(b);
   return left.length === right.length && timingSafeEqual(left, right);
 }
+
+// What an owner's account is marked with. It fits one account, one address and one secret, so changing OWNER_EMAIL shuts it out.
+export const ownerMark = (secret: string, userId: string, email: string): string => sign(secret, `owner|${userId}|${email}`);
 
 export const pkceChallenge = (verifier: string): string => createHash('sha256').update(verifier).digest('base64url');
 

@@ -11,7 +11,7 @@ import { createIpRateLimiter } from './http-rate-limit.js';
 import type { AuthSettings } from './config.js';
 import type { Provider } from './providers.js';
 import {
-  oauthStateCookieName, OAUTH_STATE_TTL_MS, extendedExpiry, hashToken, initialExpiry, newSessionToken, pkceChallenge,
+  oauthStateCookieName, OAUTH_STATE_TTL_MS, extendedExpiry, hashToken, initialExpiry, newSessionToken, ownerMark, pkceChallenge,
   readCookie, safeEqual, sanitizeReturnPath, serializeCookie, sessionCookieName, sessionIdOf, signOAuthState,
   verifyOAuthState, SESSION_EXTEND_AFTER_MS
 } from './sessions.js';
@@ -25,6 +25,9 @@ const IMPORT_MAX_ROWS = 250;
 const IMPORT_MAX_BYTES = 90_000;
 const HISTORY_PAGE = 50;
 const DAY_MS = 24 * 3_600_000;
+export const OWNER_PAGE = '/daily/stats';
+// Where Google's answer leads: the session cookie is Strict, so it only arrives with a page our own page asks for.
+export const OWNER_PAGE_IN = `${OWNER_PAGE}/in`;
 
 type Log = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void;
 
@@ -53,6 +56,7 @@ export function createAuthRouter(options: AuthRouterOptions): {
   router: Router;
   stop: () => void;
   sessionFromCookie: (cookieHeader: string | undefined) => Promise<SessionInfo | null>;
+  isOwner: (userId: string) => Promise<boolean>;
 } {
   const { services, trustedProxyHops, log, onSessionRevoked } = options;
   const router = Router();
@@ -122,6 +126,14 @@ export function createAuthRouter(options: AuthRouterOptions): {
     return { userId: stored.userId, sessionId: sessionIdOf(tokenHash), expiresAt, extended };
   };
 
+  // The signed-in account Google has confirmed as OWNER_EMAIL. Nobody, where that is not set.
+  const isOwner = async (userId: string): Promise<boolean> => {
+    const current = services();
+    if (!current?.settings.ownerEmail) return false;
+    const mark = await current.store.getOwnerMark(userId);
+    return mark !== null && safeEqual(mark, ownerMark(current.settings.stateSecret, userId, current.settings.ownerEmail));
+  };
+
   router.get('/auth/:provider/start', withServices('auth.start', 10, 60_000, async (req, res, current) => {
     const provider = current.providers.get(String(req.params.provider));
     if (!provider) {
@@ -131,17 +143,21 @@ export function createAuthRouter(options: AuthRouterOptions): {
     const { settings } = current;
     const state = randomBytes(16).toString('hex');
     const verifier = randomBytes(32).toString('base64url');
+    // The only sign-in that asks Google for an address.
+    const owner = req.query.owner === '1' && settings.ownerEmail !== undefined;
     const cookie = signOAuthState(settings.stateSecret, {
       state,
       verifier,
-      returnPath: sanitizeReturnPath(req.query.return, settings.publicBaseUrl),
+      returnPath: owner ? OWNER_PAGE_IN : sanitizeReturnPath(req.query.return, settings.publicBaseUrl),
+      ...(owner ? { owner } : {}),
       expiresAtMs: Date.now() + OAUTH_STATE_TTL_MS
     });
     res.append('Set-Cookie', serializeCookie(oauthStateCookieName(secureOf(settings)), cookie, { maxAgeSec: OAUTH_STATE_TTL_MS / 1000, path: '/', secure: secureOf(settings), sameSite: 'Lax' }));
     res.redirect(302, provider.startUrl({
       redirectUri: `${settings.publicBaseUrl}/auth/${provider.id}/callback`,
       state,
-      codeChallenge: pkceChallenge(verifier)
+      codeChallenge: pkceChallenge(verifier),
+      ...(owner ? { withEmail: true } : {})
     }));
   }));
 
@@ -180,7 +196,15 @@ export function createAuthRouter(options: AuthRouterOptions): {
       });
       // Tokens are used once and dropped. Only the provider's user id is kept.
       const profile = await provider.fetchProfile(accessToken);
+      if (saved.owner && (!settings.ownerEmail || profile.email?.toLowerCase() !== settings.ownerEmail)) {
+        // Not signed in either, and no account made: they asked for one page, and it is not theirs. The address is not kept.
+        log('info', 'auth.owner_refused');
+        clearCookie(res, oauthStateCookieName(secure), '/', secure);
+        res.redirect(302, `${settings.publicBaseUrl}${OWNER_PAGE}?refused=1`);
+        return;
+      }
       const { userId } = await current.store.findOrCreateUser(provider.id, profile.id);
+      if (saved.owner) await current.store.setOwnerMark(userId, ownerMark(settings.stateSecret, userId, settings.ownerEmail!));
       const token = newSessionToken();
       const expiresAt = initialExpiry(new Date());
       await current.store.createSession(userId, hashToken(token), expiresAt);
@@ -216,7 +240,7 @@ export function createAuthRouter(options: AuthRouterOptions): {
     }
     refreshSessionCookie(req, res, session, current.settings);
     const parsed = storedSettingsSchema.safeParse(stored);
-    res.json({ userId: session.userId, playerName, nameConfirmed: (await current.store.getNameConfirmed(session.userId)) === true, settings: parsed.success ? parsed.data : { playerName } });
+    res.json({ userId: session.userId, playerName, nameConfirmed: (await current.store.getNameConfirmed(session.userId)) === true, settings: parsed.success ? parsed.data : { playerName }, ...((await isOwner(session.userId)) ? { owner: true } : {}) });
   }));
 
   // The whole document, last write wins. A body without a name keeps the stored one, so an account is never nameless.
@@ -530,5 +554,5 @@ export function createAuthRouter(options: AuthRouterOptions): {
     }
   };
 
-  return { router, stop: limiter.stop, sessionFromCookie };
+  return { router, isOwner, stop: limiter.stop, sessionFromCookie };
 }
