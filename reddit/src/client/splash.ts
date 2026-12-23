@@ -39,7 +39,7 @@ if (drawn) draw(data.n as number, data.g as number, data.p as string);
 const friend = unpackLastTenResult(getShareData() ?? '');
 if (friend) at('line').textContent = `A friend solved ${friend.no === data?.n ? 'this' : `No. ${friend.no}`} in ${lastTenClock(friend.seconds)}.`;
 
-at('play').addEventListener('click', (event) => requestExpandedMode(event, 'game', { title: 'Last Ten' }));
+at('play').addEventListener('click', (event) => requestExpandedMode(event, 'game', { title: 'UpNDown Daily' }));
 
 async function fill(): Promise<void> {
   if (!drawn) {

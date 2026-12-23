@@ -1,6 +1,6 @@
 import { lastTenClock, lastTenVerdict, type LastTenDay, type LastTenResult } from './last-ten.js';
 
-// The Last Ten picture, 1200 by 630 (the size link previews use), as SVG text. It shows the day's board, which gives nothing
+// The UpNDown Daily picture, 1200 by 630 (the size link previews use), as SVG text. It shows the day's board, which gives nothing
 // away, and beside it either an invitation or a result. The server turns it into a PNG; places without the server draw it on
 // a canvas. Everything in it is a number or a fixed phrase, so nothing needs escaping.
 export const LAST_TEN_CARD_SIZE = { width: 1200, height: 630 } as const;
@@ -30,7 +30,7 @@ function steps(r: LastTenResult, x: number, y: number): string {
   }).join('');
 }
 
-export function lastTenCardSvg(day: LastTenDay, result: LastTenResult | null, where = 'upndown.cloud/last-ten'): string {
+export function lastTenCardSvg(day: LastTenDay, result: LastTenResult | null, where = 'upndown.cloud/daily'): string {
   const { width, height } = LAST_TEN_CARD_SIZE;
   const split = 640;
   const board = [
@@ -51,14 +51,14 @@ export function lastTenCardSvg(day: LastTenDay, result: LastTenResult | null, wh
   const mid = (split + width) / 2;
   const side = result
     ? [
-        text(mid, 92, 40, 700, LAST_TEN_INK, `Last Ten No. ${day.no}`),
+        text(mid, 92, 40, 700, LAST_TEN_INK, `UpNDown Daily No. ${day.no}`),
         text(mid, 236, 150, 800, LAST_TEN_INK, lastTenClock(result.seconds)),
         text(mid, 296, 38, 600, LAST_TEN_INK, lastTenVerdict(result)),
         steps(result, mid - 209, 340),
         text(mid, 575, 30, 600, '#47587a', where)
       ].join('')
     : [
-        text(mid, 150, 100, 800, LAST_TEN_INK, 'Last Ten'),
+        text(mid, 140, 64, 800, LAST_TEN_INK, 'UpNDown Daily'),
         text(mid, 214, 38, 600, LAST_TEN_INK, `Puzzle No. ${day.no}`),
         text(mid, 326, 40, 600, LAST_TEN_INK, 'Ten cards. Two piles.'),
         text(mid, 380, 40, 600, LAST_TEN_INK, 'One answer.'),

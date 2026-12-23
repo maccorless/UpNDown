@@ -36,7 +36,7 @@ function read<T>(schema: z.ZodType<T>, body: string): T | null {
 // The result as a comment: green, amber or red for each of the ten steps, which says nothing about the answer.
 export function commentText(result: LastTenResult): string {
   const tiles = result.wrong.map((wrong) => (wrong === 0 ? '🟩' : wrong === 1 ? '🟨' : '🟥')).join('');
-  return `Last Ten No. ${result.no}: **${lastTenClock(result.seconds)}**. ${lastTenVerdict(result)}.\n\n${tiles}`;
+  return `UpNDown Daily No. ${result.no}: **${lastTenClock(result.seconds)}**. ${lastTenVerdict(result)}.\n\n${tiles}`;
 }
 
 export function createApp(ports: Ports, bank: Bank, picture: (day: LastTenDay) => string): (asked: Asked) => Promise<Answer> {

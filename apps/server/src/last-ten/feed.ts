@@ -60,17 +60,17 @@ export function feedBody(bank: LastTenBank, partner: boolean, now: number, base:
   }
   return {
     version: FEED_VERSION,
-    name: 'Last Ten, the daily card puzzle from UpNDown',
+    name: 'UpNDown Daily, the two-minute card puzzle',
     access: partner ? 'partner' : 'sample',
-    play: `${base}/last-ten`,
-    embed: `<script src="${base}/last-ten/embed.js" async></script>`,
+    play: `${base}/daily`,
+    embed: `<script src="${base}/daily/embed.js" async></script>`,
     today,
     nextAt: nextUtcMidnight(now),
     rules: RULES,
     fields: FIELDS,
     answers: 'Answers are not in the feed. Each puzzle has one, and a player who has placed all ten cards by the rules has found it.',
     puzzles: puzzles.map(({ no, date, grade, up, down, stacks }) => ({
-      no, date, grade, up, down, stacks, picture: no <= today ? `${base}/last-ten/card/day-${no}.png` : null
+      no, date, grade, up, down, stacks, picture: no <= today ? `${base}/daily/card/day-${no}.png` : null
     }))
   };
 }

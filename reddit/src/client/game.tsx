@@ -6,6 +6,6 @@ import './game.css';
 
 // Printed on the result's picture (build/vite-picture.ts puts it there). Subreddit names are letters, digits and "_".
 const name = context?.subredditName ?? '';
-globalThis.lastTenWhere = /^\w+$/.test(name) ? `r/${name}` : 'Last Ten on Reddit';
+globalThis.lastTenWhere = /^\w+$/.test(name) ? `r/${name}` : 'UpNDown Daily on Reddit';
 
 createRoot(document.getElementById('root')!).render(<LastTen host={redditHost()} />);

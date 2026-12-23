@@ -1,4 +1,4 @@
-# Putting Last Ten on Reddit
+# Putting UpNDown Daily on Reddit
 
 For the owner. `README.md` is the page Reddit's reviewers and moderators read.
 
@@ -8,7 +8,7 @@ For the owner. `README.md` is the page Reddit's reviewers and moderators read.
 2. In this folder: `npm ci`
 3. `npx devvit login`, and sign in with the Reddit account that will own the app. It must have accepted Reddit's developer terms at developers.reddit.com.
 4. Make a **public** subreddit for the game. Reddit asks for one that is not a test subreddit, and link previews only work on public ones.
-5. The name. The first upload finds that the app does not exist yet and opens Reddit's page to create it. Ask there for the name `last-ten`. It becomes the app's Reddit account, so it must be free: 3 to 20 lower-case letters, digits and hyphens. The tool writes the name you got into `devvit.json`; commit that.
+5. The name. The first upload finds that the app does not exist yet and opens Reddit's page to create it. Ask there for the name `upndown-daily`. It becomes the app's Reddit account, so it must be free: 3 to 20 lower-case letters, digits and hyphens. The tool writes the name you got into `devvit.json`; commit that.
 
 ## Every version
 

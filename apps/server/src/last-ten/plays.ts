@@ -4,7 +4,7 @@ import { packLastTenResult, shortPlayerName, unpackLastTenResult, type LastTenBa
 import { lastTenToday, nextUtcMidnight } from './bank.js';
 import type { Log } from './log.js';
 
-// Every play of Last Ten, by player: for the board, a signed-in player's calendar, and grading the puzzles by how people really do.
+// Every play of UpNDown Daily, by player: for the board, a signed-in player's calendar, and grading the puzzles by how people really do.
 const SWEEP_MS = 60 * 60_000;
 /** A game still going at midnight may finish this much later and count for its day, as in the browser. */
 const GRACE_MS = 60 * 60_000;

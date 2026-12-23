@@ -122,7 +122,7 @@ export function reminderCalendar(no: number, url: string, now: Date): string {
   const two = (n: number): string => String(n).padStart(2, '0');
   const at = new Date(now.getTime() + 86_400_000);
   const local = `${at.getFullYear()}${two(at.getMonth() + 1)}${two(at.getDate())}T${two(at.getHours())}${two(at.getMinutes())}00`;
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//UpNDown//Last Ten//EN', 'BEGIN:VEVENT', `UID:last-ten-${no}@upndown`,
-    `DTSTAMP:${lastTenDate(no).replaceAll('-', '')}T000000Z`, `DTSTART:${local}`, 'DURATION:PT5M', 'RRULE:FREQ=DAILY', 'SUMMARY:Last Ten: today\'s puzzle',
-    `DESCRIPTION:${url}`, `URL:${url}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Last Ten: today\'s puzzle', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//UpNDown//Daily//EN', 'BEGIN:VEVENT', `UID:last-ten-${no}@upndown`,
+    `DTSTAMP:${lastTenDate(no).replaceAll('-', '')}T000000Z`, `DTSTART:${local}`, 'DURATION:PT5M', 'RRULE:FREQ=DAILY', 'SUMMARY:UpNDown Daily: today\'s puzzle',
+    `DESCRIPTION:${url}`, `URL:${url}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:UpNDown Daily: today\'s puzzle', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
 }

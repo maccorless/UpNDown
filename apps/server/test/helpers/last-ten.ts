@@ -50,7 +50,7 @@ export async function lastTenRig(options: { day?: number; env?: Record<string, s
   if (open) writeFileSync(path.join(puzzles, 'last-ten-open.txt'), bankText(open));
   if (locked) writeFileSync(path.join(puzzles, 'last-ten-bank.enc'), lockBank(bankText(locked), key));
   writeFileSync(path.join(distDir, 'index.html'), PAGE('UpNDown'));
-  writeFileSync(path.join(distDir, 'last-ten.html'), PAGE('Last Ten'));
+  writeFileSync(path.join(distDir, 'last-ten.html'), PAGE('UpNDown Daily'));
   for (const name of VARS) delete process.env[name];
   const env: Record<string, string | undefined> = {
     LAST_TEN_DIR: puzzles, LAST_TEN_KEY: key.toString('base64url'), PUBLIC_BASE_URL: 'https://play.example', ALLOWED_ORIGINS: 'https://play.example', CLIENT_DIST_DIR: distDir, ...options.env

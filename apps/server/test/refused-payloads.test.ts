@@ -19,7 +19,7 @@ describe('a message that fails its check', () => {
     await new Promise<void>((resolve) => { if (server.httpServer.listening) resolve(); else server.httpServer.once('listening', () => resolve()); });
     socket = connect(`http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}`, { transports: ['websocket'], forceNew: true });
     await new Promise<void>((resolve) => { socket.once('connect', () => resolve()); });
-    // What starting up warns about (Last Ten without its key) is not what these tests are about.
+    // What starting up warns about (UpNDown Daily without its key) is not what these tests are about.
     lines.length = 0;
     stop = async () => { socket.disconnect(); await server.stop().catch(() => undefined); };
   });

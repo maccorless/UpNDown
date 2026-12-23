@@ -41,7 +41,7 @@
 4. Validate multiplayer smoke path:
    - create -> join -> start -> play -> end turn.
 
-## Is Last Ten working as a business?
+## Is UpNDown Daily working as a business?
 
 With `LAST_TEN_COUNTING=on` and `LAST_TEN_STATS_KEY` set:
 

@@ -1,7 +1,7 @@
 import type { LastTenPuzzle } from '@upndown/shared-types';
 import { afterLastTenPlay, lastTenCardsLeft, lastTenIsBackTen, lastTenPlays, lastTenStranded, solveLastTen, type LastTenPlay } from './last-ten.js';
 
-// How hard and how good a Last Ten puzzle is likely to be. Nothing is hidden, so a play is right or wrong; what makes it hard is
+// How hard and how good a UpNDown Daily puzzle is likely to be. Nothing is hidden, so a play is right or wrong; what makes it hard is
 // how far ahead you must look to see which. Added to that are two made-up players who try the puzzle once and prefer the closest
 // card (a backward 10 counts as the closest of all): the quick one looks no further, the careful one never strands a card. A
 // prediction: real solving times are the test of it.

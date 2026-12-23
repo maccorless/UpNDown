@@ -35,7 +35,7 @@ export interface LastTenOptions {
   userOf: (cookie: string | undefined) => Promise<string | null>;
 }
 
-// Last Ten's routes: the API, the pages with their link previews, the pictures, the embed and the partner feed. Mount before the
+// UpNDown Daily's routes: the API, the pages with their link previews, the pictures, the embed and the partner feed. Mount before the
 // app-wide cors(), which refuses other sites. `sendIndex` answers with the main site's page, its link preview filled in.
 export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex: RequestHandler; stop: () => Promise<void> } {
   const { env, log, clientDistDir, pool } = options;
@@ -69,7 +69,7 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
     const now = Date.now();
     const today = todays(now);
     if (!today) {
-      res.set('Cache-Control', 'no-store').status(503).json({ error: 'Last Ten is not available on this server right now.' });
+      res.set('Cache-Control', 'no-store').status(503).json({ error: 'UpNDown Daily is not available on this server right now.' });
       return;
     }
     res.set('Cache-Control', untilMidnight('public', 300, now)).json({ today: shown(today), counting, now, nextAt: nextUtcMidnight(now) });
@@ -192,10 +192,10 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
   app.use('/api/last-ten', api);
 
   // ---- The feed, for any site ----
-  app.options('/feed/last-ten.json', (_req, res) => {
+  app.options(['/feed/daily.json', '/feed/last-ten.json'], (_req, res) => {
     res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Allow-Headers': 'Authorization, If-None-Match', 'Access-Control-Max-Age': '86400' }).status(204).end();
   });
-  app.get('/feed/last-ten.json', (_req, res, next) => {
+  app.get(['/feed/daily.json', '/feed/last-ten.json'], (_req, res, next) => {
     res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'ETag' });
     res.vary('Authorization');
     next();
@@ -216,7 +216,7 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
   });
 
   // ---- Pictures ----
-  app.get('/last-ten/card/:file', run(async (req, res) => {
+  app.get(['/daily/card/:file', '/last-ten/card/:file'], run(async (req, res) => {
     const now = Date.now();
     const name = /^(.+)\.png$/.exec(String(req.params.file))?.[1] ?? '';
     const dayNo = /^day-([1-9]\d{0,4})$/.exec(name)?.[1];
@@ -255,23 +255,26 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
     // Always asked for again (cheaply, by ETag): the preview changes every day and the page's scripts with every release.
     res.set('Cache-Control', 'no-cache').type('html').send(fillPreview(html, preview));
   };
-  app.get('/last-ten/embed.js', (_req, res) => {
+  app.get(['/daily/embed.js', '/last-ten/embed.js'], (_req, res) => {
     res.set({ 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' }).type('js').send(EMBED_SCRIPT);
   });
-  app.get('/last-ten/embed', run(async (_req, res) => {
+  app.get(['/daily/embed', '/last-ten/embed'], run(async (_req, res) => {
     // The one page other sites may frame.
     res.removeHeader('X-Frame-Options');
     res.set('Content-Security-Policy', 'frame-ancestors *');
     await sendPage(res, 'last-ten.html', lastTenPreview(base, todays(Date.now()), true));
   }));
-  app.get(['/last-ten', '/last-ten/r/:code'], options.legacyRedirect, run(async (req, res) => {
+  app.get(['/daily', '/daily/r/:code'], options.legacyRedirect, run(async (req, res) => {
     const now = Date.now();
     const result = unpackLastTenResult(String(req.params.code));
     const known = result && playable(bank, result.no, now);
     await sendPage(res, 'last-ten.html', known ? resultPreview(base, result) : lastTenPreview(base, todays(now)));
   }));
+  // Its addresses under its first name, Last Ten, for links already shared.
+  app.get('/last-ten/r/:code', (req, res) => { res.redirect(301, `/daily/r/${encodeURIComponent(String(req.params.code))}`); });
+  app.get('/last-ten', (_req, res) => { res.redirect(301, '/daily'); });
   // The built file under its own name would show the mark instead of a preview.
-  app.get(['/last-ten.html', '/last-ten/*'], (_req, res) => { res.redirect(302, '/last-ten'); });
+  app.get(['/last-ten.html', '/daily/*', '/last-ten/*'], (_req, res) => { res.redirect(302, '/daily'); });
 
   return {
     sendIndex: run(async (_req, res) => { await sendPage(res, 'index.html', sitePreview(base)); }),

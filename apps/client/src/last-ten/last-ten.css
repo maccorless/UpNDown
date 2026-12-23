@@ -1,4 +1,4 @@
-/* Last Ten. Its own look, the same in light and dark: Up's teal and Down's coral side by side over ink. */
+/* UpNDown Daily. Its own look, the same in light and dark: Up's teal and Down's coral side by side over ink. */
 .lt {
   --ink: #0c1f3f;
   --up: #087f72;
@@ -25,6 +25,7 @@
 .lt-head h1 { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.1; }
 .lt-head p { margin: 0; }
 .lt-head .lt-clock { margin-inline-start: auto; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 379px) { .lt-head { gap: 8px; } .lt-head h1 { font-size: 19px; white-space: nowrap; } .lt-head p { font-size: 14px; white-space: nowrap; } }
 
 .lt-piles { display: grid; grid-template-columns: 1fr 1fr; }
 .lt .lt-pile {

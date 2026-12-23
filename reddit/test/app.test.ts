@@ -134,7 +134,7 @@ describe('the daily post', () => {
     await Promise.all([post(cron, {}, {}), post(cron, {}, {}), post('/internal/triggers/on-app-install', {}, {})]);
     await post(cron, {}, {});
     expect(posts).toHaveLength(1);
-    expect(posts[0]).toMatchObject({ title: 'Last Ten No. 2: ten cards, one answer', entry: 'default', subredditName: 'LastTen', postData: { n: 2, p: LINES[1], g: 2 }, styles: { shareImageUrl: 'https://i.redd.it/m.png' } });
+    expect(posts[0]).toMatchObject({ title: 'UpNDown Daily No. 2: ten cards, one answer', entry: 'default', subredditName: 'LastTen', postData: { n: 2, p: LINES[1], g: 2 }, styles: { shareImageUrl: 'https://i.redd.it/m.png' } });
     expect(Buffer.byteLength(JSON.stringify(posts[0]!.postData))).toBeLessThan(2000);
     expect(comments).toEqual([expect.objectContaining({ id: 't3_post1', runAs: 'APP', sticky: true })]);
   });
@@ -199,7 +199,7 @@ describe('commenting a result', () => {
     expect((await post('/api/comment', { no: 2 }, ANN)).json).toEqual({ how: 'already' });
     expect(comments).toHaveLength(2);
     expect(comments[1]).toMatchObject({ id: await resultsComment(ports, 2), runAs: 'USER' });
-    expect(comments[1]!.text).toBe('Last Ten No. 2: **1:23**. 1 wrong turn.\n\n🟨🟩🟩🟩🟩🟩🟩🟩🟩🟩');
+    expect(comments[1]!.text).toBe('UpNDown Daily No. 2: **1:23**. 1 wrong turn.\n\n🟨🟩🟩🟩🟩🟩🟩🟩🟩🟩');
     expect((await post('/api/comment', { no: 2 }, { postData: { n: 2 } })).status).toBe(401);
   });
   it('can be tried again when Reddit refuses', async () => {

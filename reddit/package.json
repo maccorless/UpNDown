@@ -32,7 +32,7 @@
     "icon": "tsx build/icon.ts",
     "shots": "tsx preview/shots.ts"
   },
-  "description": "Last Ten, a daily card puzzle, as a Reddit app",
+  "description": "UpNDown Daily, a daily card puzzle, as a Reddit app",
   "engines": {
     "node": ">=22.2"
   }

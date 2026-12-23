@@ -56,20 +56,20 @@ const RULES = 'Ten cards, two piles, one answer. A new two-minute card puzzle ev
 export function sitePreview(base: string): Preview {
   return {
     title: 'UpNDown: a card game you win together',
-    description: 'Play cards up and down four piles until none are left, alone or with up to six people, or solve the daily puzzle, Last Ten. Free, in your browser.',
-    canonical: `${base}/`, url: `${base}/`, image: `${base}/last-ten/card/site.png`,
+    description: 'Play cards up and down four piles until none are left, alone or with up to six people, or solve the daily puzzle, UpNDown Daily. Free, in your browser.',
+    canonical: `${base}/`, url: `${base}/`, image: `${base}/daily/card/site.png`,
     alt: 'UpNDown: a card game you win together, and one small puzzle a day.', index: true
   };
 }
 
 // `today` is null when there is no puzzle to show; the page then says so itself.
 export function lastTenPreview(base: string, today: LastTenDay | null, embed = false): Preview {
-  const home = `${base}/last-ten`;
+  const home = `${base}/daily`;
   const shared = { description: RULES, canonical: home, url: home, index: !embed };
-  if (!today) return { ...shared, title: 'Last Ten, the daily card puzzle', image: `${base}/last-ten/card/site.png`, alt: 'UpNDown, the home of Last Ten.' };
+  if (!today) return { ...shared, title: 'UpNDown Daily, the two-minute card puzzle', image: `${base}/daily/card/site.png`, alt: 'UpNDown, the home of UpNDown Daily.' };
   return {
-    ...shared, title: `Last Ten No. ${today.no}: can you find the one answer?`, image: `${base}/last-ten/card/day-${today.no}.png`,
-    alt: `Last Ten puzzle No. ${today.no}: ten cards in three stacks, to be placed on an Up pile showing ${today.up} and a Down pile showing ${today.down}.`
+    ...shared, title: `UpNDown Daily No. ${today.no}: can you find the one answer?`, image: `${base}/daily/card/day-${today.no}.png`,
+    alt: `UpNDown Daily puzzle No. ${today.no}: ten cards in three stacks, to be placed on an Up pile showing ${today.up} and a Down pile showing ${today.down}.`
   };
 }
 
@@ -77,10 +77,10 @@ export function resultPreview(base: string, result: LastTenResult): Preview {
   const code = packLastTenResult(result);
   const clock = lastTenClock(result.seconds);
   return {
-    title: `${clock} on Last Ten No. ${result.no}. Can you beat it?`,
+    title: `${clock} on UpNDown Daily No. ${result.no}. Can you beat it?`,
     description: `${lastTenVerdict(result)}. ${RULES}`,
-    canonical: `${base}/last-ten`, url: `${base}/last-ten/r/${code}`, image: `${base}/last-ten/card/${code}.png`,
-    alt: `Last Ten No. ${result.no} solved in ${clock}. ${lastTenVerdict(result)}.`, index: false
+    canonical: `${base}/daily`, url: `${base}/daily/r/${code}`, image: `${base}/daily/card/${code}.png`,
+    alt: `UpNDown Daily No. ${result.no} solved in ${clock}. ${lastTenVerdict(result)}.`, index: false
   };
 }
 
@@ -100,5 +100,5 @@ export function siteBase(publicBaseUrl: string | undefined, allowedOrigins: read
 export function printedAddress(base: string): string | undefined {
   const { host, hostname } = new URL(base);
   if (hostname === 'localhost' || hostname === '127.0.0.1') return undefined;
-  return host.length > 27 ? 'Last Ten, from UpNDown' : `${host}/last-ten`;
+  return host.length > 27 ? 'UpNDown Daily' : `${host}/daily`;
 }

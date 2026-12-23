@@ -1,4 +1,4 @@
-// Makes the printable Last Ten book from puzzles the daily never uses:
+// Makes the printable UpNDown Daily book from puzzles the daily never uses:
 //   npx tsx tools/last-ten-book/make.ts <spare file> --count 200 --out <dir>
 // The spare file (last-ten-bank.ts --spare) has a packed puzzle and its difficulty on each line. Writes last-ten-interior.pdf
 // (6 by 9 inches, black only), last-ten-cover.pdf (front, with bleed) and last-ten-cover.png (front, cut size, 300 dpi).

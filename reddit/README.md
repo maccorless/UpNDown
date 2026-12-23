@@ -1,6 +1,6 @@
-# Last Ten
+# UpNDown Daily
 
-Last Ten is a daily card puzzle that plays inside a Reddit post. It takes about two minutes, it needs no luck, and every puzzle has exactly one answer.
+UpNDown Daily is a daily card puzzle that plays inside a Reddit post. It takes about two minutes, it needs no luck, and every puzzle has exactly one answer.
 
 **Who it is for:** anyone who likes a short daily puzzle, and communities that want one new thing to solve and talk about each day.
 
@@ -28,7 +28,7 @@ Logged-out visitors can play too. Their game is not saved.
 ## For moderators
 
 1. Install the app. It puts up today's puzzle at once and then one each day. There is nothing to set.
-2. To open today's post, or make it again if it was removed, use **Last Ten: put up today's puzzle** in the subreddit's menu.
+2. To open today's post, or make it again if it was removed, use **UpNDown Daily: put up today's puzzle** in the subreddit's menu.
 3. To stop the daily posts, uninstall the app.
 
 The app needs to be able to post, comment and pin its own comment.

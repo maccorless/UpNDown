@@ -4,10 +4,10 @@ import { LastTenAccount } from './LastTenAccount.js';
 import type { LastTenHost } from './host.js';
 import { LAST_TEN_KEY, reminderCalendar } from './save.js';
 
-// Last Ten on our own site, and in a frame on somebody else's.
+// UpNDown Daily on our own site, and in a frame on somebody else's.
 
 export function linkedResult(path: string): LastTenResult | null {
-  const code = /^\/last-ten\/r\/([\d-]+)$/.exec(path)?.[1];
+  const code = /^\/(?:daily|last-ten)\/r\/([\d-]+)$/.exec(path)?.[1];
   return code ? unpackLastTenResult(code) : null;
 }
 // The friend's result this page was opened with. The address becomes the plain one, so passing it on or keeping it as a bookmark
@@ -15,19 +15,19 @@ export function linkedResult(path: string): LastTenResult | null {
 export function takeFriend(): LastTenResult | null {
   const linked = linkedResult(location.pathname);
   if (linked) {
-    history.replaceState({ lastTenFriend: packLastTenResult(linked) }, '', '/last-ten');
+    history.replaceState({ lastTenFriend: packLastTenResult(linked) }, '', '/daily');
     return linked;
   }
   const kept = (history.state as { lastTenFriend?: unknown } | null)?.lastTenFriend;
   return typeof kept === 'string' ? unpackLastTenResult(kept) : null;
 }
-const site = (): string => `${location.origin}/last-ten`;
+const site = (): string => `${location.origin}/daily`;
 export const shareLink = (result: LastTenResult): string => `${site()}/r/${packLastTenResult(result)}`;
-export const shareText = (result: LastTenResult): string => `I solved Last Ten No. ${result.no} in ${lastTenClock(result.seconds)}. ${lastTenVerdict(result)}. Can you beat it? Ten cards, two minutes, free:\n${shareLink(result)}`;
+export const shareText = (result: LastTenResult): string => `I solved UpNDown Daily No. ${result.no} in ${lastTenClock(result.seconds)}. ${lastTenVerdict(result)}. Can you beat it? Ten cards, two minutes, free:\n${shareLink(result)}`;
 
 // The PNG the link preview shows, fetched as soon as the puzzle is solved: a phone lets a page share only right after a tap.
 let picture: { code: string; file: File } | null = null;
-const pictureUrl = (result: LastTenResult): string => `/last-ten/card/${packLastTenResult(result)}.png`;
+const pictureUrl = (result: LastTenResult): string => `/daily/card/${packLastTenResult(result)}.png`;
 async function fetchPicture(result: LastTenResult): Promise<void> {
   const code = packLastTenResult(result);
   if (picture?.code === code) return;
@@ -178,6 +178,6 @@ export function webHost(place: 'site' | 'embed'): LastTenHost {
         <p className="lt-links"><a href={pictureUrl(result)} download={`last-ten-${result.no}.png`}>Save the picture</a></p>
       </>
     ),
-    foot: place === 'site' ? <a href="/">Play the full game, UpNDown</a> : <a href="/last-ten" target="_blank" rel="noopener">Last Ten by UpNDown</a>
+    foot: place === 'site' ? <a href="/">Play the full game, UpNDown</a> : <a href="/daily" target="_blank" rel="noopener">UpNDown Daily</a>
   };
 }

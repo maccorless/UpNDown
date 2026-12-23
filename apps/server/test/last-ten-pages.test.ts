@@ -16,19 +16,19 @@ describe('pages and their link previews', () => {
 
   it('previews today\'s puzzle with absolute addresses, whatever the Host header says', async () => {
     rig = await lastTenRig({ day: 40 });
-    const reply = await rig.get('/last-ten', { host: 'evil.example', 'x-forwarded-host': 'evil.example' });
+    const reply = await rig.get('/daily', { host: 'evil.example', 'x-forwarded-host': 'evil.example' });
     expect(reply.status).toBe(200);
     expect(reply.text).not.toContain('evil');
     expect(reply.text).not.toContain('<!--preview-->');
     expect(reply.text.match(/<title>/g)).toHaveLength(1);
-    expect(reply.text).toContain('<link rel="canonical" href="https://play.example/last-ten" />');
-    expect(content(reply.text, 'og:title')).toContain('Last Ten No. 40');
-    expect(content(reply.text, 'og:image')).toBe('https://play.example/last-ten/card/day-40.png');
+    expect(reply.text).toContain('<link rel="canonical" href="https://play.example/daily" />');
+    expect(content(reply.text, 'og:title')).toContain('UpNDown Daily No. 40');
+    expect(content(reply.text, 'og:image')).toBe('https://play.example/daily/card/day-40.png');
     expect(content(reply.text, 'og:image:width')).toBe('1200');
     expect(content(reply.text, 'og:image:height')).toBe('630');
     expect(content(reply.text, 'og:image:alt')).toBeTruthy();
     expect(content(reply.text, 'twitter:card')).toBe('summary_large_image');
-    expect(content(reply.text, 'twitter:image')).toBe('https://play.example/last-ten/card/day-40.png');
+    expect(content(reply.text, 'twitter:image')).toBe('https://play.example/daily/card/day-40.png');
     expect(reply.headers['cache-control']).toBe('no-cache');
     expect(reply.headers['x-frame-options']).toBe('DENY');
     expect(reply.headers['content-security-policy']).toBeUndefined();
@@ -36,19 +36,19 @@ describe('pages and their link previews', () => {
 
   it('previews a result with its time and its own picture', async () => {
     rig = await lastTenRig({ day: 40 });
-    const { text } = await rig.get(`/last-ten/r/${CODE}`);
-    expect(content(text, 'og:title')).toBe('1:42 on Last Ten No. 12. Can you beat it?');
-    expect(content(text, 'og:image')).toBe(`https://play.example/last-ten/card/${CODE}.png`);
+    const { text } = await rig.get(`/daily/r/${CODE}`);
+    expect(content(text, 'og:title')).toBe('1:42 on UpNDown Daily No. 12. Can you beat it?');
+    expect(content(text, 'og:image')).toBe(`https://play.example/daily/card/${CODE}.png`);
     // Facebook reads the preview of og:url, so it must be this link and not the plain page.
-    expect(content(text, 'og:url')).toBe(`https://play.example/last-ten/r/${CODE}`);
+    expect(content(text, 'og:url')).toBe(`https://play.example/daily/r/${CODE}`);
     expect(content(text, 'og:description')).toContain('3 wrong turns');
   });
 
   it('falls back to today for a code that is broken, of a coming day, or an attack', async () => {
     rig = await lastTenRig({ day: 40 });
-    const today = (await rig.get('/last-ten')).text;
+    const today = (await rig.get('/daily')).text;
     for (const code of ['nonsense', CODE.replace('12-', '41-'), CODE.replace('12-', '101-'), '%22%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E', '$%26']) {
-      const reply = await rig.get(`/last-ten/r/${code}`);
+      const reply = await rig.get(`/daily/r/${code}`);
       expect(reply.status).toBe(200);
       expect(reply.text).toBe(today);
     }
@@ -60,37 +60,43 @@ describe('pages and their link previews', () => {
       const { text } = await rig.get(target);
       expect(content(text, 'og:title')).toContain('UpNDown');
       expect(content(text, 'og:url')).toBe('https://play.example/');
-      expect(content(text, 'og:image')).toBe('https://play.example/last-ten/card/site.png');
+      expect(content(text, 'og:image')).toBe('https://play.example/daily/card/site.png');
       expect(text).not.toContain('<!--preview-->');
     }
-    expect((await rig.get('/last-ten.html')).headers.location).toBe('/last-ten');
-    expect((await rig.get('/last-ten/whatever')).headers.location).toBe('/last-ten');
+    expect((await rig.get('/last-ten.html')).headers.location).toBe('/daily');
+    // Links shared under its first name.
+    expect((await rig.get('/last-ten')).headers.location).toBe('/daily');
+    expect((await rig.get(`/last-ten/r/${CODE}`)).headers.location).toBe(`/daily/r/${CODE}`);
+    expect((await rig.get(`/last-ten/card/${CODE}.png`)).status).toBe(200);
+    expect((await rig.get('/last-ten/embed.js')).text).toContain('/daily/embed');
+    expect((await rig.get('/last-ten/embed')).status).toBe(200);
+    expect((await rig.get('/daily/whatever')).headers.location).toBe('/daily');
   });
 
   it('says so when the page is not there', async () => {
     rig = await lastTenRig({ day: 40 });
     rmSync(path.join(rig.distDir, 'last-ten.html'));
-    expect((await rig.get('/last-ten')).status).toBe(404);
+    expect((await rig.get('/daily')).status).toBe(404);
     expect((await rig.get('/')).status).toBe(200);
   });
 
   it('lets other sites frame the embed page and nothing else', async () => {
     rig = await lastTenRig({ day: 40 });
-    const embed = await rig.get('/last-ten/embed');
+    const embed = await rig.get('/daily/embed');
     expect(embed.status).toBe(200);
     expect(embed.headers['x-frame-options']).toBeUndefined();
     expect(embed.headers['content-security-policy']).toBe('frame-ancestors *');
-    for (const target of ['/', '/last-ten', `/last-ten/r/${CODE}`, '/last-ten/embed.js', '/last-ten/card/day-1.png', '/api/last-ten/today', '/health', '/last-ten/embed/x', '/privacy.html']) {
+    for (const target of ['/', '/daily', `/daily/r/${CODE}`, '/daily/embed.js', '/daily/card/day-1.png', '/api/last-ten/today', '/health', '/daily/embed/x', '/privacy.html']) {
       expect((await rig.get(target)).headers['x-frame-options']).toBe('DENY');
     }
-    const script = await rig.get('/last-ten/embed.js', { origin: 'https://someone.example' });
+    const script = await rig.get('/daily/embed.js', { origin: 'https://someone.example' });
     expect(script.headers['content-type']).toMatch(/javascript/);
     expect(script.headers['access-control-allow-origin']).toBe('*');
   });
 
   it('draws the day\'s and a result\'s picture as small PNGs, kept for good', async () => {
     rig = await lastTenRig({ day: 40 });
-    for (const target of ['/last-ten/card/day-40.png', `/last-ten/card/${CODE}.png`, '/last-ten/card/site.png']) {
+    for (const target of ['/daily/card/day-40.png', `/daily/card/${CODE}.png`, '/daily/card/site.png']) {
       const reply = await rig.get(target, { origin: 'https://someone.example' });
       expect(reply.status).toBe(200);
       expect(reply.headers['content-type']).toBe('image/png');
@@ -100,8 +106,8 @@ describe('pages and their link previews', () => {
       expect(reply.body.length).toBeGreaterThan(25_000);
       expect(reply.headers['cache-control']).toMatch(/^public, max-age=/);
     }
-    expect((await rig.get('/last-ten/card/day-1.png')).headers['cache-control']).toBe('public, max-age=31536000, immutable');
-    for (const bad of ['day-0.png', 'day-1.svg', 'x.png', 'day-1.png.png', '..%2f..%2fpackage.png']) expect((await rig.get(`/last-ten/card/${bad}`)).status).toBe(404);
+    expect((await rig.get('/daily/card/day-1.png')).headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    for (const bad of ['day-0.png', 'day-1.svg', 'x.png', 'day-1.png.png', '..%2f..%2fpackage.png']) expect((await rig.get(`/daily/card/${bad}`)).status).toBe(404);
   });
 
   it('answers a result with the day\'s picture when too many are being drawn, and nobody keeps it as the result\'s', async () => {
@@ -111,11 +117,11 @@ describe('pages and their link previews', () => {
       const real = await original<typeof import('@resvg/resvg-js')>();
       return { ...real, renderAsync: async (...args: Parameters<typeof real.renderAsync>) => { await new Promise((resolve) => { setTimeout(resolve, 100); }); return real.renderAsync(...args); } };
     });
-    const replies = await Promise.all(Array.from({ length: 40 }, (_, i) => rig.get(`/last-ten/card/12-${100 + i}-0000000000-0.png`)));
+    const replies = await Promise.all(Array.from({ length: 40 }, (_, i) => rig.get(`/daily/card/12-${100 + i}-0000000000-0.png`)));
     expect(replies.map((r) => r.status)).toEqual(Array(40).fill(200));
     const plain = replies.filter((r) => r.headers['x-last-ten-picture'] === 'plain');
     expect(plain.length).toBeGreaterThan(0);
-    const day = await rig.get('/last-ten/card/day-12.png');
+    const day = await rig.get('/daily/card/day-12.png');
     for (const reply of plain) {
       expect(reply.headers['cache-control']).toBe('no-store');
       expect(reply.body.equals(day.body)).toBe(true);
@@ -184,7 +190,7 @@ describe('the embed script', () => {
     const frame = { style: {} as Record<string, string>, contentWindow: {}, src: '' };
     const listeners: Array<(event: unknown) => void> = [];
     const parentNode = { insertBefore: vi.fn() };
-    const script = { src: 'https://play.example/last-ten/embed.js', getAttribute: (name: string) => attributes[name] ?? null, parentNode, nextSibling: null };
+    const script = { src: 'https://play.example/daily/embed.js', getAttribute: (name: string) => attributes[name] ?? null, parentNode, nextSibling: null };
     const target = { appendChild: vi.fn() };
     const document = { currentScript: script, head: {}, body: {}, readyState: 'complete', createElement: () => frame, querySelector: () => target, addEventListener: vi.fn() };
     new Function('document', 'window', EMBED_SCRIPT)(document, { addEventListener: (_type: string, listener: (event: unknown) => void) => listeners.push(listener) });
@@ -192,7 +198,7 @@ describe('the embed script', () => {
   }
   it('puts the frame where the script stands, or in the element named', () => {
     const plain = load();
-    expect(plain.frame.src).toBe('https://play.example/last-ten/embed');
+    expect(plain.frame.src).toBe('https://play.example/daily/embed');
     expect(plain.parentNode.insertBefore).toHaveBeenCalledWith(plain.frame, null);
     const named = load({ 'data-target': '#puzzle' });
     expect(named.target.appendChild).toHaveBeenCalledWith(named.frame);

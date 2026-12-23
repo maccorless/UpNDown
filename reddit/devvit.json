@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "last-ten",
+  "name": "upndown-daily",
   "post": {
     "dir": "dist/client",
     "entrypoints": {
@@ -18,7 +18,7 @@
   "menu": {
     "items": [
       {
-        "label": "Last Ten: put up today's puzzle",
+        "label": "UpNDown Daily: put up today's puzzle",
         "description": "Opens today's post, or makes it if it is missing.",
         "location": "subreddit",
         "forUserType": "moderator",

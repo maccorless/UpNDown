@@ -6,7 +6,7 @@ import {
 
 const packed = '67.44.23.41.72.90.92.33.37.31.28.82';
 
-describe('Last Ten days', () => {
+describe('UpNDown Daily days', () => {
   it('numbers days from the first puzzle, a Monday', () => {
     expect(lastTenNumber(LAST_TEN_EPOCH)).toBe(1);
     expect(new Date(`${LAST_TEN_EPOCH}T00:00:00Z`).getUTCDay()).toBe(1);

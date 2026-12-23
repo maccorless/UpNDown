@@ -13,12 +13,12 @@ const keyOf = (no: number): string => `post:${no}`;
 export type PostId = `t3_${string}`;
 export type CommentId = `t1_${string}`;
 
-export const postTitle = (no: number): string => `Last Ten No. ${no}: ten cards, one answer`;
+export const postTitle = (no: number): string => `UpNDown Daily No. ${no}: ten cards, one answer`;
 export const RESULTS_COMMENT = [
   '**Results go here.** Finished? Use *Comment my result* in the game, or just reply with your time.',
   'Talk about the puzzle itself anywhere else in the thread, and please hide the order of the cards with spoiler tags: `>!like this!<`.'
 ].join('\n\n');
-const FALLBACK = 'Last Ten is a daily card puzzle: ten cards, two piles, exactly one answer. It plays inside this post in the Reddit app and on reddit.com.';
+const FALLBACK = 'UpNDown Daily is a daily card puzzle: ten cards, two piles, exactly one answer. It plays inside this post in the Reddit app and on reddit.com.';
 
 export const findPost = async ({ redis }: Pick<Ports, 'redis'>, no: number): Promise<PostId | undefined> =>
   await redis.hGet(keyOf(no), 'id') as PostId | undefined;

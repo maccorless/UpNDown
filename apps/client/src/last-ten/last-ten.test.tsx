@@ -32,7 +32,7 @@ const begin = async (): Promise<void> => { fireEvent.click(await screen.findByTe
 beforeEach(() => { vi.stubGlobal('scrollTo', () => undefined); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-describe('Last Ten on screen', () => {
+describe('UpNDown Daily on screen', () => {
   it('is solved by the answer, counted, saved and shared', async () => {
     const { host, kept, counts, share } = hostWith();
     render(<LastTen host={host} />);
@@ -208,14 +208,14 @@ it('the front page says how today stands', () => {
   };
   expect(say({})).toContain('today\'s puzzle');
   expect(say({ 10: '10-9-0000000000-0', 11: '11-9-0000000000-0' })).toContain('Keep your 2-day run going.');
-  expect(say({ 12: '12-102-0000000000-0' })).toBe('Last Ten · solved in 1:42The next one opens in about 12 hours.');
+  expect(say({ 12: '12-102-0000000000-0' })).toBe('UpNDown Daily · solved in 1:42The next one opens in about 12 hours.');
   localStorage.clear();
 });
 
 it('opening a friend\'s link leaves the plain address behind, and a reload still knows the friend', () => {
-  history.replaceState(null, '', '/last-ten/r/12-102-0010020000-0');
+  history.replaceState(null, '', '/daily/r/12-102-0010020000-0');
   expect(takeFriend()?.seconds).toBe(102);
-  expect(location.pathname).toBe('/last-ten');
+  expect(location.pathname).toBe('/daily');
   expect(takeFriend()?.seconds).toBe(102);
   history.replaceState(null, '', '/');
 });
@@ -238,9 +238,9 @@ describe('what is kept', () => {
 
 it('a shared result is one line and a link, read back from the path', () => {
   const result = unpackLastTenResult('12-102-0010020000-0')!;
-  expect(shareText(result)).toBe(`I solved Last Ten No. 12 in 1:42. 3 wrong turns. Can you beat it? Ten cards, two minutes, free:\n${location.origin}/last-ten/r/12-102-0010020000-0`);
-  expect(linkedResult('/last-ten/r/12-102-0010020000-0')).toEqual(result);
-  expect(linkedResult('/last-ten')).toBeNull();
+  expect(shareText(result)).toBe(`I solved UpNDown Daily No. 12 in 1:42. 3 wrong turns. Can you beat it? Ten cards, two minutes, free:\n${location.origin}/daily/r/12-102-0010020000-0`);
+  expect(linkedResult('/daily/r/12-102-0010020000-0')).toEqual(result);
+  expect(linkedResult('/daily')).toBeNull();
 });
 
 describe('days, take-backs and the fastest five', () => {

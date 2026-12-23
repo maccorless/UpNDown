@@ -127,7 +127,7 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
   return (
     <main className={`lt${status === 'done' ? '' : ` lt-${status}`}`}>
       <header className="lt-head">
-        <h1>Last Ten</h1>
+        <h1>UpNDown Daily</h1>
         <p>No. {day.no} {old ? <><span aria-hidden="true">·</span> {dayName(day.date)} </> : null}<span aria-hidden="true">·</span> {GRADES[day.grade]}</p>
         <p className="lt-clock" role="timer" aria-label={`Time ${lastTenClock(view.seconds)}`}>{lastTenClock(view.seconds)}</p>
       </header>

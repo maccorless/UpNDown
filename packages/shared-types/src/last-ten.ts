@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { dailyDateOf, dailyDayNumber } from './daily.js';
 
-// Last Ten: the daily puzzle. Ten cards in three short stacks, all face up, one Up pile and one Down pile. Only the front card
+// UpNDown Daily: the daily puzzle. Ten cards in three short stacks, all face up, one Up pile and one Down pile. Only the front card
 // of a stack can be played, and all ten must be. Every puzzle has exactly one answer: which cards go on each pile, in what
 // order. Puzzle 1 is LAST_TEN_EPOCH's, and there is one a day (UTC, like the Daily Deal).
 export const LAST_TEN_EPOCH = '2026-12-21';

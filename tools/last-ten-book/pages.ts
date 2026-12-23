@@ -1,4 +1,4 @@
-// The Last Ten book as HTML pages, 6 by 9 inches, black ink only. make.ts prints them.
+// The UpNDown Daily book as HTML pages, 6 by 9 inches, black ink only. make.ts prints them.
 import type { LastTenPuzzle } from '../../packages/shared-types/src/last-ten.js';
 import { LAST_TEN_DOWN, LAST_TEN_INK, LAST_TEN_UP } from '../../packages/shared-types/src/last-ten-card.js';
 import { afterLastTenPlay, type LastTenPile, type LastTenPlay } from '../../packages/engine/src/last-ten.js';
@@ -11,9 +11,9 @@ const PUZZLES_A_PAGE = 2;
 const FIRST_PUZZLE_PAGE = 7;
 const ANSWERS_FIRST_PAGE = 32;
 const ANSWERS_A_PAGE = 38;
-const SITE = 'upndown.cloud/last-ten';
-// QR code of https://upndown.cloud/last-ten, 29 rows of 29 modules, each row a number in base 36.
-const QR = '8t9lz3 4jbo01 6hct3x 6h27h9 6giov1 4ieerl 8tz2pr 15csg 4j98zy 5kgk6u 8uwaxc 65dddk 901up 7dlnn7 2brtho 1yv2xx 12ikgc 8snzhz 6qz2ux 5knhow 62r4zb mty0 8tndy4 4iri8h 6gqku0 6gd5wu 6gauim 4ibkxp 8tw7i4';
+const SITE = 'upndown.cloud/daily';
+// QR code of https://upndown.cloud/daily, 29 rows of 29 modules, each row a number in base 36.
+const QR = '8tcfpb 4iquyp 6h6r19 6heue5 6h8xul 4jagch 8tz2pr sz5s 6lmz5o 51sohd 2bxgls 1p6yka 5hh53g 2dg4fl 7qo0zw 3s8llu 3zvkss 8h4stx 6h7p78 4ryswi 4ntl9z 11tlr 8tdie4 4jfoy9 6h3zzr 6h0yi4 6h9t6m 4iwx2y 8ucs1o';
 
 // Six cards, one answer (make.ts checks both), for "How to play".
 export const EXAMPLE: LastTenPuzzle = { up: 45, down: 76, stacks: [[20, 54], [34, 37], [28, 44]] };
@@ -146,7 +146,7 @@ h3{font-size:12pt;font-weight:800;line-height:1.2}
 .key .run{display:inline-flex;vertical-align:-2pt}
 
 .title{display:flex;flex-direction:column}
-.title h1{font-size:76pt;line-height:.86;letter-spacing:-.02em;margin:1.1in 0 20pt}
+.title h1{font-size:64pt;line-height:.86;letter-spacing:-.02em;margin:1.1in 0 20pt}
 .title p{font-size:15pt;line-height:1.4}
 .title .stacks{width:240pt;margin-top:.7in}
 .title .maker{margin-top:auto;font-size:12pt;font-weight:600}
@@ -170,8 +170,8 @@ export function interiorHtml(book: readonly BookPuzzle[], exampleAnswer: readonl
   const answerPageOf = (no: number): number => answersFrom + answerPages.findIndex((page) => page.some((p) => p.no === no));
 
   const pages: { body: string; name?: string; foot?: string }[] = [
-    { name: 'title', body: `<h1>Last<br>Ten</h1><p>${count} puzzles.<br>Ten cards, two piles, one answer.</p>${stacks([[7, 8, 9, 10], [4, 5, 6], [1, 2, 3]])}<p class="maker">UpNDown</p>` },
-    { name: 'copyright', body: `<p>Last Ten: ${count} puzzles</p><p>Copyright &copy; ${year} UpNDown. All rights reserved.</p><p>No part of this book may be copied or passed on without permission, except pages copied for your own use.</p><p>Every puzzle in this book was checked by computer and has exactly one answer. None of them is used in the daily puzzle at ${SITE}.</p><p>Set in Outfit, by The Outfit Project Authors, under the SIL Open Font License 1.1.</p>` },
+    { name: 'title', body: `<h1>UpNDown<br>Daily</h1><p>${count} puzzles.<br>Ten cards, two piles, one answer.</p>${stacks([[7, 8, 9, 10], [4, 5, 6], [1, 2, 3]])}<p class="maker">UpNDown</p>` },
+    { name: 'copyright', body: `<p>UpNDown Daily: ${count} puzzles</p><p>Copyright &copy; ${year} UpNDown. All rights reserved.</p><p>No part of this book may be copied or passed on without permission, except pages copied for your own use.</p><p>Every puzzle in this book was checked by computer and has exactly one answer. None of them is used in the daily puzzle at ${SITE}.</p><p>Set in Outfit, by The Outfit Project Authors, under the SIL Open Font License 1.1.</p>` },
     { body: `<h1>How to play</h1><p class="lead">Ten cards lie in three stacks. Move all ten onto two piles, one card at a time.</p>
 <div class="rule"><div class="pic">${arrow('up')}<div class="mini">45</div><div class="mini">54</div></div><div><h3>The Up pile climbs</h3>Each card you put there must be higher than the last one.</div></div>
 <div class="rule"><div class="pic">${arrow('down')}<div class="mini">76</div><div class="mini">28</div></div><div><h3>The Down pile falls</h3>Each card you put there must be lower than the last one.</div></div>
@@ -204,14 +204,14 @@ export function interiorHtml(book: readonly BookPuzzle[], exampleAnswer: readonl
       const head = i > 0 ? '' : `<h1>Answers</h1><p class="key">Each line starts with the card already on the pile. A box marks a backward 10. To play an answer through, take from either line whichever next card is at the front of its stack.</p>`;
       return { body: `${head}<div class="answers">${column(page.slice(0, half))}${column(page.slice(half))}</div>`, foot: `Answers ${page[0]!.no} to ${page.at(-1)!.no}` };
     }),
-    { name: 'end', body: `<h1>One more tomorrow</h1><p>There is a new Last Ten every day,<br>free to play, at</p>${qr()}<p><b>${SITE}</b></p>` }
+    { name: 'end', body: `<h1>One more tomorrow</h1><p>There is a new UpNDown Daily puzzle every day,<br>free to play, at</p>${qr()}<p><b>${SITE}</b></p>` }
   ];
   if (pages.length % 2 === 1) pages.splice(-1, 0, { name: 'notes', body: `<h1>Notes</h1>${'<div></div>'.repeat(20)}` });
   const body = pages.map(({ body: inner, name = '', foot = '' }, i) => {
     const bare = i < 2 || name === 'end';
     return `<div class="page ${i % 2 === 1 ? 'left' : ''} ${name}">${inner}${bare ? '' : `<footer><b>${i + 1}</b><span>${foot}</span></footer>`}</div>`;
   }).join('');
-  return { html: document_(`Last Ten: ${count} puzzles`, fonts(fontDir) + CSS, body), pages: pages.length };
+  return { html: document_(`UpNDown Daily: ${count} puzzles`, fonts(fontDir) + CSS, body), pages: pages.length };
 }
 
 // The front cover: 6 by 9 inches, with an eighth of an inch more on every side to be cut off.
@@ -221,7 +221,7 @@ export function coverHtml(book: readonly BookPuzzle[], fontDir: string): string 
   const css = `@page{size:6.25in 9.25in;margin:0}*{box-sizing:border-box;margin:0;padding:0}
 body{position:relative;width:6.25in;height:9.25in;overflow:hidden;background:${LAST_TEN_INK};color:#fff;font:600 17pt/1.35 Outfit;-webkit-print-color-adjust:exact}
 header{height:3.68in;padding:.62in .58in 0;background:#fff;color:${LAST_TEN_INK}}
-h1{font-size:120pt;font-weight:800;line-height:.82;letter-spacing:-.015em}
+h1{font-size:74pt;font-weight:800;line-height:.82;letter-spacing:-.015em}
 .halves{display:flex;height:1.62in}.half{display:flex;flex:1;align-items:center;justify-content:center;gap:22pt}
 .up{background:${LAST_TEN_UP}}.down{background:${LAST_TEN_DOWN}}.arrow{width:46pt;height:48pt}
 .card,.front{background:#fff;color:${LAST_TEN_INK};border-radius:11pt;font-weight:800;text-align:center}
@@ -231,5 +231,5 @@ h1{font-size:120pt;font-weight:800;line-height:.82;letter-spacing:-.015em}
 .behind{height:42pt;margin-bottom:-13pt;padding-top:3pt;border:2pt solid ${LAST_TEN_INK};border-radius:11pt 11pt 0 0;background:#c9d3e6;color:${LAST_TEN_INK};font-size:18pt;font-weight:600;line-height:1.3}
 .front{position:relative;height:84pt;font-size:46pt;line-height:84pt}
 footer{position:absolute;left:.625in;right:.625in;bottom:.62in;display:flex;justify-content:space-between;font-size:15pt;line-height:1}`;
-  return document_('Last Ten: cover', fonts(fontDir) + css, `<header><h1>Last<br>Ten</h1></header><div class="halves">${half('up')}${half('down')}</div>${stacks(puzzle.stacks)}<footer><span>${book.length} puzzles, one answer each</span><span>UpNDown</span></footer>`);
+  return document_('UpNDown Daily: cover', fonts(fontDir) + css, `<header><h1>UpNDown<br>Daily</h1></header><div class="halves">${half('up')}${half('down')}</div>${stacks(puzzle.stacks)}<footer><span>${book.length} puzzles, one answer each</span><span>UpNDown</span></footer>`);
 }

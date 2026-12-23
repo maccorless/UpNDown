@@ -4,7 +4,7 @@ import { LastTen } from './LastTen.js';
 import { webHost } from './web-host.js';
 import './page.css';
 
-const embedded = location.pathname.startsWith('/last-ten/embed');
+const embedded = /^\/(?:daily|last-ten)\/embed/.test(location.pathname);
 const host = webHost(embedded ? 'embed' : 'site');
 const root = document.getElementById('root')!;
 if (embedded) {

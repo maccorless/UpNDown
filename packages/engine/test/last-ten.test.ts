@@ -22,7 +22,7 @@ function answersByHand(start: LastTenPuzzle): Set<string> {
   return found;
 }
 
-describe('Last Ten rules', () => {
+describe('UpNDown Daily rules', () => {
   it('are the game\'s own', () => {
     for (let top = 2; top <= 99; top += 1) {
       for (let value = 2; value <= 99; value += 1) {

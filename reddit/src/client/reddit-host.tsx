@@ -10,7 +10,7 @@ const post = (path: string, body: object): Promise<Response> =>
   fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 // No link: Reddit's share sheet adds the one to this post.
-export const shareText = (result: LastTenResult): string => `Last Ten No. ${result.no}: ${lastTenClock(result.seconds)}. ${lastTenVerdict(result)}. Can you beat it?`;
+export const shareText = (result: LastTenResult): string => `UpNDown Daily No. ${result.no}: ${lastTenClock(result.seconds)}. ${lastTenVerdict(result)}. Can you beat it?`;
 
 export function redditHost(): LastTenHost {
   let today: TodayReply | null = null;
@@ -26,7 +26,7 @@ export function redditHost(): LastTenHost {
     try {
       const response = await post('/api/latest', {});
       const { id } = await response.json() as { id?: `t3_${string}` };
-      if (response.ok && id && id !== context.postId) { navigateToPost(id, { presentation: 'expanded', title: 'Last Ten' }); return; }
+      if (response.ok && id && id !== context.postId) { navigateToPost(id, { presentation: 'expanded', title: 'UpNDown Daily' }); return; }
     } catch { /* Said below. */ }
     showToast('The next puzzle is not up yet. Look in the subreddit in a few minutes.');
   };
@@ -70,7 +70,7 @@ export function redditHost(): LastTenHost {
     shareLabel: 'Share your result',
     async share(_day, result) {
       try {
-        await showShareSheet({ title: `Last Ten No. ${result.no}`, text: shareText(result), data: packLastTenResult(result) });
+        await showShareSheet({ title: `UpNDown Daily No. ${result.no}`, text: shareText(result), data: packLastTenResult(result) });
         return 'shared';
       } catch {
         return 'failed';

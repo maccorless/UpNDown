@@ -1,4 +1,4 @@
-// What GET /last-ten/embed.js answers. A site puts <script src="https://…/last-ten/embed.js" async></script> where the puzzle should
+// What GET /daily/embed.js answers. A site puts <script src="https://…/daily/embed.js" async></script> where the puzzle should
 // be. data-target="#id" puts it in that element instead, and data-max-width sets the widest it may be, in pixels.
 export const EMBED_SCRIPT = `(function () {
   'use strict';
@@ -8,8 +8,8 @@ export const EMBED_SCRIPT = `(function () {
   var target = script.getAttribute('data-target');
   var width = parseInt(script.getAttribute('data-max-width') || '', 10);
   var frame = document.createElement('iframe');
-  frame.src = origin + '/last-ten/embed';
-  frame.title = 'Last Ten, a daily card puzzle';
+  frame.src = origin + '/daily/embed';
+  frame.title = 'UpNDown Daily, a daily card puzzle';
   frame.loading = 'lazy';
   frame.allow = 'clipboard-write; web-share';
   frame.style.cssText = 'display:block;width:100%;height:720px;border:0;margin:0 auto;max-width:' + (width > 0 ? width : 560) + 'px';

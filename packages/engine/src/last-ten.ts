@@ -1,6 +1,6 @@
 import type { LastTenPuzzle, LastTenResult } from '@upndown/shared-types';
 
-// Last Ten's rules, its solver and its play. Two answers are the same answer when the same cards go on the same piles in the
+// UpNDown Daily's rules, its solver and its play. Two answers are the same answer when the same cards go on the same piles in the
 // same order; in which order the two piles are attended to does not matter, except that a card must reach the front of its
 // stack before it is played.
 export type LastTenPile = 'up' | 'down';

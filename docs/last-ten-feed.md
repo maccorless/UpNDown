@@ -1,11 +1,11 @@
-# Last Ten for other sites
+# UpNDown Daily for other sites
 
 Two ways to put the daily puzzle on a page.
 
 ## 1. Embed it (free, with our name under it)
 
 ```html
-<script src="https://upndown.cloud/last-ten/embed.js" async></script>
+<script src="https://upndown.cloud/daily/embed.js" async></script>
 ```
 
 It puts the puzzle where the script stands and sets its height by itself. `data-target="#id"` puts it in another element; `data-max-width="480"` keeps it narrow.
@@ -13,7 +13,7 @@ It puts the puzzle where the script stands and sets its height by itself. `data-
 ## 2. Take the feed (for partners, to show it in your own design)
 
 ```bash
-curl -H "Authorization: Bearer <your key>" https://upndown.cloud/feed/last-ten.json
+curl -H "Authorization: Bearer <your key>" https://upndown.cloud/feed/daily.json
 ```
 
 You get the last 7 days, today and the next 14 days, so a page can be prepared or printed ahead. Fetch it once a day; it answers `304` when nothing changed. Please do not show a puzzle before its `date` (UTC). Without a key the same address gives a free sample: up to seven puzzles, each at least a week old.

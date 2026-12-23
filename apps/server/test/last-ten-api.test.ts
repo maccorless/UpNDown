@@ -39,7 +39,7 @@ describe('coming puzzles', () => {
     rig = await lastTenRig({ day: 40, env: { LAST_TEN_FEED_KEYS: 'paper:abcdefghij0123456789' } });
     const code = (no: number): string => packLastTenResult({ no, seconds: 60, wrong: Array(10).fill(0), nudges: 0 });
     const strip = (r: Awaited<ReturnType<LastTenRig['get']>>) => ({ status: r.status, text: r.text, headers: { ...r.headers, date: '' } });
-    for (const path of [(no: number) => `/api/last-ten/${no}`, (no: number) => `/last-ten/card/day-${no}.png`, (no: number) => `/last-ten/card/${code(no)}.png`]) {
+    for (const path of [(no: number) => `/api/last-ten/${no}`, (no: number) => `/daily/card/day-${no}.png`, (no: number) => `/daily/card/${code(no)}.png`]) {
       const coming = strip(await rig.get(path(41)));
       expect(coming.status).toBe(404);
       expect(coming.headers['cache-control']).toBe('no-store');
@@ -51,7 +51,7 @@ describe('coming puzzles', () => {
   it('are in no public answer', async () => {
     rig = await lastTenRig({ day: 40 });
     const secrets = Array.from({ length: 60 }, (_, i) => packedPuzzle(41 + i));
-    for (const path of ['/api/last-ten/today', '/api/last-ten/41', '/api/last-ten/041', '/api/last-ten/40.9', '/api/last-ten/1e9', '/api/last-ten/-1', '/api/last-ten/0', '/feed/last-ten.json', '/last-ten', '/last-ten/embed', '/last-ten/r/41-60-0000000000-0']) {
+    for (const path of ['/api/last-ten/today', '/api/last-ten/41', '/api/last-ten/041', '/api/last-ten/40.9', '/api/last-ten/1e9', '/api/last-ten/-1', '/api/last-ten/0', '/feed/last-ten.json', '/daily', '/daily/embed', '/daily/r/41-60-0000000000-0']) {
       const { text } = await rig.get(path);
       for (const secret of secrets) expect(text).not.toContain(secret);
     }
@@ -93,7 +93,7 @@ describe('unlocking the bank', () => {
     expect(off.headers['cache-control']).toBe('no-store');
     expect((await rig.get('/api/last-ten/1')).status).toBe(404);
     expect((await rig.get('/feed/last-ten.json')).status).toBe(503);
-    expect((await rig.get('/last-ten')).text).toContain('/last-ten/card/site.png');
+    expect((await rig.get('/daily')).text).toContain('/daily/card/site.png');
     expect((await rig.get('/health')).status).toBe(200);
   });
 });

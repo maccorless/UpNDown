@@ -1,4 +1,4 @@
-// Finds good Last Ten puzzles: npx tsx tools/last-ten-find.ts <seconds> <out file>. Run one per processor. The search is not
+// Finds good UpNDown Daily puzzles: npx tsx tools/last-ten-find.ts <seconds> <out file>. Run one per processor. The search is not
 // seeded on purpose: anyone could otherwise run it again and read the coming years' puzzles.
 import { randomInt } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
