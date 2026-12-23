@@ -2,3 +2,15 @@
 html { background: #0c1f3f; }
 body { margin: 0; overflow-x: clip; }
 .lt-embedded .lt { min-height: 640px; }
+
+/* The version, in the corner. It takes no room and no taps. */
+.version-tag {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 0px);
+  left: calc(env(safe-area-inset-left) + 6px);
+  z-index: 5;
+  margin: 0;
+  color: #c9d3e6;
+  font: 600 10px/1 Outfit, sans-serif;
+  pointer-events: none;
+}

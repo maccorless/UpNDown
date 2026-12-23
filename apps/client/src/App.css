@@ -3727,3 +3727,21 @@ button.daily-card:focus-visible {
   line-height: 1;
   cursor: pointer;
 }
+
+/* The version, in the corner. It takes no room and no taps. */
+.version-tag {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 0px);
+  left: calc(env(safe-area-inset-left) + 6px);
+  z-index: 5;
+  margin: 0;
+  color: #33475f;
+  font-size: 10px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* In a game the logo stands in that corner too. */
+.board-mode .app-header h1 {
+  transform: translateY(4px);
+}

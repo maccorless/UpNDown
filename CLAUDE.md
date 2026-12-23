@@ -100,7 +100,7 @@ apps/client/src/version.ts
 export const APP_VERSION = '1.00';   // ← bump by 0.01 each commit
 ```
 
-It is displayed in the lower-right corner of the Settings dialog. Do **not** use `package.json` version fields for display purposes — those follow npm semver conventions which are unrelated.
+It is displayed in the upper left corner of every screen (`VersionTag.tsx`; not in the embed or on Reddit) and in the lower-right corner of the Settings dialog. Do **not** use `package.json` version fields for display purposes — those follow npm semver conventions which are unrelated.
 
 ---
 
@@ -200,7 +200,7 @@ Server-push events (no ack): `server:ready`, `game:updated`, `game:reactionsUpda
 ## Test Baseline
 
 ```
-apps/client:          609 tests across 68 files — must all pass
+apps/client:          610 tests across 69 files — must all pass
 apps/server:          619 tests across 65 files (54 more need Postgres) — must all pass
 packages/engine:      242 tests across 22 files — must all pass
 packages/profile:     81 tests across 6 files — must all pass
