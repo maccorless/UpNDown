@@ -21,6 +21,7 @@ export function LastTenLink(): JSX.Element {
     <a className="daily-card last-ten-card" href="/daily" data-testid="last-ten-link">
       <span className="daily-card-title">{said.title}</span>
       <span className="daily-card-desc">{said.more}</span>
+      <span className="daily-card-desc">Easiest on Monday, hardest on Sunday: a tribute to the New York Times crossword.</span>
     </a>
   );
 }

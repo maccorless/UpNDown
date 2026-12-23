@@ -147,6 +147,7 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
             <li>One answer, no luck: look at what each play leaves you.</li>
           </ul>
           <button type="button" className="lt-main" onClick={() => { start(); window.scrollTo(0, 0); }} data-testid="lt-start">{view.begun ? 'Carry on' : 'Start'}</button>
+          {host.place === 'site' ? <p className="lt-small">Easiest on Monday, hardest on Sunday: our tribute to the New York Times crossword.</p> : null}
           {old ? <p className="lt-small">A missed day fills your calendar. It does not count for your days in a row or the top five. <button type="button" className="lt-link" onClick={() => { void goTo(view.today); }}>Back to today</button></p> : null}
           {view.board ? <Board board={view.board} old={old} /> : null}
           {!old && view.streak > 0 ? <p className="lt-small">{view.streak === 1 ? 'You solved yesterday\'s. Make it two in a row.' : `${view.streak} days in a row so far.`}</p> : null}

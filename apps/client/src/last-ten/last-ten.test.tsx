@@ -208,7 +208,7 @@ it('the front page says how today stands', () => {
   };
   expect(say({})).toContain('today\'s puzzle');
   expect(say({ 10: '10-9-0000000000-0', 11: '11-9-0000000000-0' })).toContain('Keep your 2-day run going.');
-  expect(say({ 12: '12-102-0000000000-0' })).toBe('UpNDown Daily · solved in 1:42The next one opens in about 12 hours.');
+  expect(say({ 12: '12-102-0000000000-0' })).toBe('UpNDown Daily · solved in 1:42The next one opens in about 12 hours.Easiest on Monday, hardest on Sunday: a tribute to the New York Times crossword.');
   localStorage.clear();
 });
 
