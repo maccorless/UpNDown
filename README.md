@@ -34,7 +34,7 @@ UpNDown/
 
 ## Prerequisites
 
-- Node.js 20+
+- Node.js 20.19+
 - npm 10+
 
 ## Local Development

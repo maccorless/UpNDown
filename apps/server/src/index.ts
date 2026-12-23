@@ -28,6 +28,7 @@ import { resolveClientIp } from './client-ip.js';
 import { GameManager, RejoinRefused, specialOf } from './game-manager.js';
 import { loadHintAdvisor, loadRobotBrain } from './robot-brain.js';
 import { loadTableRobot, type TableRobot } from './table-robot/index.js';
+import { logMessage, playerMessage } from './payload-error.js';
 import { pickRobotPause, robotPauseFromEnv } from './robot-pause.js';
 import { toPlayerView } from './player-view.js';
 import { AdvisoryLock, type WriterLock } from './live/advisory-lock.js';
@@ -197,10 +198,6 @@ function log(level: LogLevel, event: string, fields: Record<string, unknown> = {
     return;
   }
   console.log(line);
-}
-
-function normalizeError(err: unknown, fallback: string): string {
-  return err instanceof Error ? err.message : fallback;
 }
 
 // `live` is for tests: a store and lock to save games with. In production they are made from the database once it is usable.
@@ -527,7 +524,8 @@ export function createRealtimeServer(
       try {
         parsed = rejoinGamePayloadSchema.parse(payload);
       } catch (err) {
-        reply(ack, { ok: false, error: normalizeError(err, 'Unable to rejoin game') });
+        log('warn', 'game.rejoin_failed', { socketId: socket.id, error: logMessage(err, 'Unable to rejoin game') });
+        reply(ack, { ok: false, error: 'Unable to rejoin game' });
         return;
       }
       try {
@@ -536,7 +534,7 @@ export function createRealtimeServer(
         await finishRejoin(socket, gameId, previousPlayerId, gameState, ack);
       } catch (err) {
         const reason = err instanceof RejoinRefused ? err.reason : undefined;
-        log('warn', 'game.rejoin_failed', { socketId: socket.id, reason, error: normalizeError(err, 'Unable to rejoin game') });
+        log('warn', 'game.rejoin_failed', { socketId: socket.id, reason, error: logMessage(err, 'Unable to rejoin game') });
         reply(ack, { ok: false, error: 'Unable to rejoin game', ...(reason ? { reason } : {}) });
       }
     });
@@ -591,8 +589,8 @@ export function createRealtimeServer(
           data: { gameState: viewOf(gameState, socket.id), playerId: socket.id, rejoinToken: manager.getRejoinToken(gameState.gameId, socket.id) }
         });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to create game');
-        log('warn', 'game.create_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to create game');
+        log('warn', 'game.create_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -616,8 +614,8 @@ export function createRealtimeServer(
           data: { gameState: viewOf(gameState, socket.id), playerId: socket.id, rejoinToken: manager.getRejoinToken(gameState.gameId, socket.id) }
         });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to join game');
-        log('warn', 'game.join_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to join game');
+        log('warn', 'game.join_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -633,8 +631,8 @@ export function createRealtimeServer(
         const games = manager.listJoinableGames(connectedPlayerIds);
         reply(ack, { ok: true, data: { games } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to list games');
-        log('warn', 'game.list_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to list games');
+        log('warn', 'game.list_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -651,8 +649,8 @@ export function createRealtimeServer(
         const game = manager.lookupJoinableGame(parsed.gameId);
         reply(ack, { ok: true, data: { game } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to lookup game');
-        log('warn', 'game.lookup_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to lookup game');
+        log('warn', 'game.lookup_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -674,8 +672,8 @@ export function createRealtimeServer(
         log('info', 'game.started', { socketId: socket.id, gameId: gameState.gameId });
         reply(ack, { ok: true, data: { gameState: viewOf(gameState, socket.id) } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to start game');
-        log('warn', 'game.start_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to start game');
+        log('warn', 'game.start_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -696,8 +694,8 @@ export function createRealtimeServer(
         log('info', 'game.started', { socketId: socket.id, gameId: gameState.gameId, again: true });
         reply(ack, { ok: true, data: { gameState: viewOf(gameState, socket.id) } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to play again');
-        log('warn', 'game.play_again_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to play again');
+        log('warn', 'game.play_again_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -720,8 +718,8 @@ export function createRealtimeServer(
         broadcastState(gameState.gameId, gameState);
         reply(ack, { ok: true, data: { gameState: viewOf(gameState, socket.id) } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to play card');
-        log('warn', 'game.play_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to play card');
+        log('warn', 'game.play_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -737,8 +735,8 @@ export function createRealtimeServer(
         const parsed = gameIdSchema.parse(payload);
         reply(ack, { ok: true, data: manager.createInvite(socket.id, parsed.gameId) });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to make an invitation');
-        log('warn', 'game.invite_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to make an invitation');
+        log('warn', 'game.invite_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -767,8 +765,8 @@ export function createRealtimeServer(
         log('info', 'game.join_requested', { socketId: socket.id, gameId: parsed.gameId });
         reply(ack, { ok: true, data: { requestId: request.requestId } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to ask to join');
-        log('warn', 'game.request_join_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to ask to join');
+        log('warn', 'game.request_join_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -803,8 +801,8 @@ export function createRealtimeServer(
         log('info', 'game.player_admitted', { gameId: parsed.gameId, socketId: result.playerId });
         reply(ack, { ok: true, data: { gameState: viewOf(result.state, socket.id) } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to answer the request');
-        log('warn', 'game.resolve_join_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to answer the request');
+        log('warn', 'game.resolve_join_failed', { socketId: socket.id, error: logMessage(err, message) });
         // When the request is gone as a result, the person waiting is told why instead of waiting for ever.
         if (parsed && waiting) {
           const stillWaiting = manager.pendingJoinRequests(parsed.gameId).some((r) => r.requestId === parsed!.requestId);
@@ -825,8 +823,8 @@ export function createRealtimeServer(
         broadcastState(gameState.gameId, gameState);
         reply(ack, { ok: true, data: { gameState: viewOf(gameState, socket.id) } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to add a robot');
-        log('warn', 'game.add_robot_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to add a robot');
+        log('warn', 'game.add_robot_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -842,8 +840,8 @@ export function createRealtimeServer(
         broadcastState(gameState.gameId, gameState);
         reply(ack, { ok: true, data: { gameState: viewOf(gameState, socket.id) } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to remove the robot');
-        log('warn', 'game.remove_robot_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to remove the robot');
+        log('warn', 'game.remove_robot_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -863,8 +861,8 @@ export function createRealtimeServer(
         broadcastState(gameState.gameId, gameState);
         reply(ack, { ok: true, data: { gameState: viewOf(gameState, socket.id) } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to skip');
-        log('warn', 'game.skip_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to skip');
+        log('warn', 'game.skip_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -879,8 +877,8 @@ export function createRealtimeServer(
         const parsed = skipPayloadSchema.parse(payload);
         reply(ack, { ok: true, data: manager.hintAdvice(socket.id, parsed) });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to give a hint');
-        log('warn', 'game.hint_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to give a hint');
+        log('warn', 'game.hint_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -899,8 +897,8 @@ export function createRealtimeServer(
         broadcastState(gameState.gameId, gameState);
         reply(ack, { ok: true, data: { gameState: viewOf(gameState, socket.id) } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to change auto-mark');
-        log('warn', 'game.set_auto_mark_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to change auto-mark');
+        log('warn', 'game.set_auto_mark_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -917,8 +915,8 @@ export function createRealtimeServer(
         broadcastState(gameState.gameId, gameState);
         reply(ack, { ok: true, data: { gameState: viewOf(gameState, socket.id) } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to trade');
-        log('warn', 'game.trade_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to trade');
+        log('warn', 'game.trade_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -937,8 +935,8 @@ export function createRealtimeServer(
         io.to(gameState.gameId).emit('game:reactionsUpdated', manager.getReactions(gameState.gameId));
         reply(ack, { ok: true, data: { gameState: viewOf(gameState, socket.id) } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to end turn');
-        log('warn', 'game.end_turn_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to end turn');
+        log('warn', 'game.end_turn_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -954,8 +952,8 @@ export function createRealtimeServer(
         broadcastState(gameState.gameId, gameState);
         reply(ack, { ok: true, data: { gameState: viewOf(gameState, socket.id) } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to undo');
-        log('warn', 'game.undo_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to undo');
+        log('warn', 'game.undo_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -974,8 +972,8 @@ export function createRealtimeServer(
         log('info', 'game.ended', { socketId: socket.id, gameId: gameState.gameId });
         reply(ack, { ok: true, data: { gameState: viewOf(gameState, socket.id) } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to end game');
-        log('warn', 'game.end_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to end game');
+        log('warn', 'game.end_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -993,8 +991,8 @@ export function createRealtimeServer(
         broadcastState(gameState.gameId, gameState);
         reply(ack, { ok: true, data: { gameState: viewOf(gameState, socket.id) } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to update settings');
-        log('warn', 'game.update_settings_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to update settings');
+        log('warn', 'game.update_settings_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -1019,8 +1017,8 @@ export function createRealtimeServer(
         log('info', 'game.player_kicked', { socketId: socket.id, gameId: parsed.gameId, kickedPlayerId: parsed.targetPlayerId });
         reply(ack, { ok: true, data: { gameState: viewOf(gameState, socket.id) } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to kick player');
-        log('warn', 'game.kick_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to kick player');
+        log('warn', 'game.kick_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -1044,8 +1042,8 @@ export function createRealtimeServer(
         log('info', 'game.left', { socketId: socket.id, gameId: parsed.gameId });
         reply(ack, { ok: true, data: { gameState: gameState ? viewOf(gameState, socket.id) : null } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to leave game');
-        log('warn', 'game.leave_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to leave game');
+        log('warn', 'game.leave_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -1067,8 +1065,8 @@ export function createRealtimeServer(
         }
         reply(ack, { ok: true, data: {} });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to set reaction');
-        log('warn', 'game.set_reaction_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to set reaction');
+        log('warn', 'game.set_reaction_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -1091,8 +1089,8 @@ export function createRealtimeServer(
         if (kind !== 'nas' && status !== 'out-of-range') announceCheat(parsed.gameId, kind);
         reply(ack, { ok: true, data: { result } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to look up card');
-        log('warn', 'game.card_lookup_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to look up card');
+        log('warn', 'game.card_lookup_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -1110,8 +1108,8 @@ export function createRealtimeServer(
         announceCheat(parsed.gameId, 'monty');
         reply(ack, { ok: true, data: { cells } });
       } catch (err) {
-        const message = normalizeError(err, 'Unable to use the full Monty');
-        log('warn', 'game.full_monty_failed', { socketId: socket.id, error: message });
+        const message = playerMessage(err, 'Unable to use the full Monty');
+        log('warn', 'game.full_monty_failed', { socketId: socket.id, error: logMessage(err, message) });
         reply(ack, { ok: false, error: message });
       }
     });
@@ -1178,7 +1176,7 @@ if (process.env.NODE_ENV !== 'test') {
         process.exit(exitCode);
       })
       .catch((err) => {
-        log('error', 'server.stop_failed', { signal, error: normalizeError(err, 'Failed to stop server') });
+        log('error', 'server.stop_failed', { signal, error: logMessage(err, 'Failed to stop server') });
         process.exit(1);
       });
   };
@@ -1187,11 +1185,11 @@ if (process.env.NODE_ENV !== 'test') {
   process.on('SIGINT', () => shutdown('SIGINT', 0));
   process.on('unhandledRejection', (reason) => {
     log('error', 'process.unhandled_rejection', {
-      reason: reason instanceof Error ? reason.message : String(reason)
+      reason: logMessage(reason, String(reason))
     });
   });
   process.on('uncaughtException', (error) => {
-    log('error', 'process.uncaught_exception', { error: normalizeError(error, 'Unknown uncaught exception') });
+    log('error', 'process.uncaught_exception', { error: logMessage(error, 'Unknown uncaught exception') });
     shutdown('uncaughtException', 1);
   });
 }

@@ -203,5 +203,5 @@ export function chooseAction(obs: Observation, weights: StrategyWeights = DEFAUL
   // The minimum is met. Keep going only while the move is cheap; otherwise end the turn and leave the piles as they are.
   // A wild card is not a cheap extra: once the minimum is met it is kept for later.
   const wild = obs.hand.find((card) => card.id === best.cardId)?.wild;
-  return (best.backwardTen && !wild) || best.gap <= weights.stopGap ? { type: 'play', cardId: best.cardId, pileId: best.pileId } : { type: 'endTurn' };
+  return !wild && (best.backwardTen || best.gap <= weights.stopGap) ? { type: 'play', cardId: best.cardId, pileId: best.pileId } : { type: 'endTurn' };
 }

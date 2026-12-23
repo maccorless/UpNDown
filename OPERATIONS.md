@@ -18,7 +18,7 @@
   - `server.started`, `server.stopping`, `server.stopped`
   - `socket.connected`, `socket.disconnected`
   - `game.created`, `game.joined`, `game.rejoined`, `game.started`, `game.ended`, `game.left`, `game.player_kicked`
-  - `game.*_failed` error events and `game.*_rate_limited`
+  - `game.*_failed` error events and `game.*_rate_limited`. For a message that fails its schema, `error` holds the first three problems and how many more there were, never the whole list; the player gets one plain sentence
   - `game.orphans_reaped`, `game.abandoned_robots_only`
   - `game.results_recorded`, `game.result_write_failed` (results saved for signed-in players)
   - `auth.enabled`, `auth.disabled` (with the reason), `auth.*_failed`

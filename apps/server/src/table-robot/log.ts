@@ -26,7 +26,7 @@ export interface TableLog {
 }
 
 const count = z.number().int().min(0).max(1000);
-const logSchema = z.object({ run: z.string().max(100), rows: z.array(z.array(count).max(FIXED + 12)).min(1).max(MOST_ROWS), drew: z.record(z.array(z.array(count).max(20)).max(MOST_ROWS)) });
+const logSchema = z.object({ run: z.string().max(100), rows: z.array(z.array(count).max(FIXED + 12)).min(1).max(MOST_ROWS), drew: z.record(z.string(), z.array(z.array(count).max(20)).max(MOST_ROWS)) });
 
 const limitOf = (s: GameSettings, k: 'skip' | 'trade'): Limit => s.cheatLimits?.[k] ?? 'off';
 const settingsOf = (s: GameSettings): Settings => ({ lo: s.minCardValue, hi: s.maxCardValue, hand: s.handSize, minCards: s.minCardsPerTurn, refill: s.autoRefillHand, skip: limitOf(s, 'skip'), trade: limitOf(s, 'trade'), silent: s.silentTable ?? false });
