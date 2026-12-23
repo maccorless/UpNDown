@@ -3125,14 +3125,18 @@ button.mode-card:not(:disabled):active {
   outline-offset: 2px;
 }
 
-.hint-banner {
+.hint-stack {
   position: fixed;
   left: 50%;
   top: 12px;
   transform: translateX(-50%);
+  width: max-content;
   max-width: min(92vw, 32rem);
   z-index: 49;
   pointer-events: none;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
 }
 
 .hint-banner:not(:empty) {

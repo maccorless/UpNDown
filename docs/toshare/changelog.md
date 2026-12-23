@@ -6,6 +6,7 @@ Created: 09-Nov-2026 19:09 CST
 
 | Date | ID | Change |
 |------|----|--------|
+| 2026-12-22 | — | Feat: hints in the standard solitaire game (cards 2 to 99, a hand of 7, no wild cards) come from a stronger robot that also remembers the cards played (never the order of the draw pile) and gives its estimate of the chance of winning. It thinks off the page's own thread, and a notice reads "Downloading hint model" while its file is downloading, which starts with the game if hints are on; every other game, and any failure, gets the hint as before |
 | 2026-12-22 | — | Fix: rules the host changes in the waiting room (such as wild cards) are remembered for their next table; before, they lasted for that table only |
 | 2026-12-22 | — | Feat: on your turn, a card you can play right now as a backward 10 has flames on it; cards 10 apart are linked by shading alone (the arcs are gone) |
 | 2026-12-22 | — | Fix: after a game ends and the results are closed, the board offers Results/play again and Leave table, and the Victory banner can be hidden by tap (it needed Escape) |

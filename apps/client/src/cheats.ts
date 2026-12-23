@@ -1,6 +1,7 @@
 import { buildNetInput, carryAfterUndo, chooseAction, explainMove, loadNetwork, NET_END, networkLogits, observe, type Action, type Network, type NetworkWeights } from '@upndown/engine';
 import { cheatLimitOf, isNasName, type CheatKind, type CheatUsedEvent, type GameState, type PlayerStatistics } from '@upndown/shared-types';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { prepareSoloRobot, soloRobotHint } from './solo-robot.js';
 
 export const CHEAT_TITLES: Record<CheatKind, string> = {
   lookup: 'Card seeker',
@@ -155,8 +156,9 @@ function hintWithoutReasons(action: Action, state: GameState, playerId: string |
   return { text: 'Hint: no play is possible.' };
 }
 
-// Solitaire is played in the browser, so its hint is worked out here, with the screen-only network when its file can be fetched (about 2 MB, once, the
-// first time a hint is asked for) and the written strategy otherwise (offline, or any failure). The network sees only what the player sees, and gives reasons.
+// Solitaire is played in the browser, so its hint is worked out here. The standard game (cards 2 to 99, a hand of 7, no wild cards) asks the solitaire
+// robot (solo-robot.ts), which also remembers the cards played. Any other game, or a robot that cannot answer, uses the screen-only network when its file can
+// be fetched (about 2 MB, once, the first time it is needed) and the written strategy otherwise (offline, or any failure). None of them is told the draw order.
 let soloNetwork: Promise<Network | null> | null = null;
 function loadSoloNetwork(): Promise<Network | null> {
   soloNetwork ??= fetch('/models/hint.json')
@@ -169,6 +171,10 @@ function loadSoloNetwork(): Promise<Network | null> {
 
 export async function soloHint(state: GameState, playerId: string): Promise<HintView> {
   const rule = chooseAction(observe(state, playerId));
+  if (rule.type === 'play') {
+    const robot = await soloRobotHint(state);
+    if (robot) return describeHint(robot.action, state, playerId, robot.reasons);
+  }
   // The network has never seen a wild card: with any in the deck, the written strategy answers.
   if (rule.type === 'play' && !state.settings.wildCards) {
     try {
@@ -196,4 +202,25 @@ export function moveKey(state: GameState | null, playerId: string | null): strin
   if (!state) return '';
   const hand = state.players.find((player) => player.id === playerId)?.hand.map((card) => card.id).join(',') ?? '';
   return [state.gameId, state.gamePhase, state.currentPlayerIndex, state.cardsPlayedThisTurn, state.statistics.turns, state.foundationPiles.map((pile) => pile.topCard.id).join(','), hand].join('|');
+}
+
+// The hint on screen. It goes when the game moves on, and one that was still being worked out when that happened is never shown.
+// `solo` is the solitaire game being played, if there is one, and `runId` which one. If it can ask for a hint, the robot's file starts downloading when the game
+// starts or is resumed (or hints come on), so the first hint need not wait. Once for each game: after a failure, asking for a hint tries again.
+export function useHint(boardKey: string, solo: GameState | null = null, runId = ''): { hint: HintView | null; setHint: (hint: HintView | null) => void; showHint: (coming: Promise<HintView>) => Promise<void> } {
+  const [hint, setHint] = useState<HintView | null>(null);
+  const board = useRef(boardKey);
+  board.current = boardKey;
+  useEffect(() => { setHint(null); }, [boardKey]);
+  const game = solo ? runId : null;
+  const hints = !!solo && cheatStatuses(solo, solo.players[0]?.id ?? null, null).some((cheat) => cheat.kind === 'hint' && cheat.available);
+  const latest = useRef(solo);
+  latest.current = solo;
+  useEffect(() => { if (game !== null && latest.current) prepareSoloRobot(latest.current, hints); }, [game, hints]);
+  const showHint = async (coming: Promise<HintView>): Promise<void> => {
+    const asked = board.current;
+    const found = await coming;
+    if (board.current === asked) setHint(found);
+  };
+  return { hint, setHint, showHint };
 }

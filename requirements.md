@@ -316,7 +316,7 @@ End-game statistics modal shows:
 20. Game ID invite link with one-click copy
 21. Player kick (lobby and active game) with card return to draw pile
 22. Trade cheat (swap a hand card for the next draw card; replaces the name-gated Nas swap)
-23. Hint cheat (a trained network that sees only what a player can see, with the written strategy as the fallback; the suggested card and pile are lit up with the advice in words and up to three reasons), card seeker cheat (Ctrl/Cmd-P; the answer is private; others are notified), skip cheat (Ctrl/Cmd-S), cheats panel and notices
+23. Hint cheat (a trained network that sees only what a player can see, with the written strategy as the fallback; in the standard solitaire game, a stronger robot that also remembers the cards played, never the order of the draw pile, thinks in a web worker, and falls back to that network after 4 seconds or on any failure, with a "Downloading hint model" notice while its file is downloading, which starts in the background when such a game starts or is resumed with hints on, and never otherwise (each set of rules has its own file, and only one is held at a time); the suggested card and pile are lit up with the advice in words and up to three reasons), card seeker cheat (Ctrl/Cmd-P; the answer is private; others are notified), skip cheat (Ctrl/Cmd-S), cheats panel and notices
 24. Rate limiting on all Socket.IO events
 25. TTL-based orphan room reaping
 26. In-memory state storage, with saving of games in progress to Postgres where one is connected

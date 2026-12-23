@@ -17,3 +17,5 @@ export * from './network.js';
 export * from './explain.js';
 export * from './monty.js';
 export * from './daily.js';
+export * from './solo-brain.js';
+export * from './solo-explain.js';
