@@ -2,7 +2,7 @@
 
 ## Runtime Characteristics (v1)
 
-- Multiplayer game state is in memory, and where a database is connected (login fully configured, see `DEPLOYMENT.md`) games being played are also saved to it (`live_games`) and restored when the server starts.
+- Multiplayer game state is in memory, and where a database is connected (login fully configured, see `DEPLOYMENT.md`) games being played are also saved to it (`live_games`) and restored when the server starts. The `robot_log` column holds the moves and marks the table robot remembers; a game without it, or with one that does not match the saved game (possible after a rollback to an older version), is played on by the older robot.
 - Without a database (the Skiff version) a server restart clears active games.
 - Orphaned game cleanup:
   - Lobby games with no connected players: removed after 5 minutes.
@@ -24,6 +24,8 @@
   - `auth.enabled`, `auth.disabled` (with the reason), `auth.*_failed`
   - `live.loaded`, `live.active`, `live.write_failed`, `live.lock_lost` (saving games in progress)
   - `robots.brain`, `hints.brain` (which strategy robots and hints use)
+  - `robots.table` (whether the table robot for two is on, and any failure of its thread; after a failure the older robot plays and a new thread may start 10 seconds later). A missing network file (at start), a file that will not load (when the first game for it starts) and thread failures are logged at `warn`; `TABLE_ROBOT=off` is `info`
+  - `game.robot_step` (with `tableRobot`: `moved` or `no answer`, and `ms`, how long the table waited for it, when that robot was asked)
   - `cors.origin_rejected` (names the refused origin)
 
 ## Common Operational Checks

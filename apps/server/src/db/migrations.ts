@@ -127,5 +127,11 @@ create table daily_results (
   primary key (day, user_id)
 );
 `
+  },
+  {
+    // What the table robot remembers of a game being played: the moves and marks since the deal. Nullable: a game without it is played on by the
+    // older robot. A container from before this names its columns and leaves this one as it was, so on loading it is checked against the state.
+    id: '008_live_robot_log',
+    sql: 'alter table live_games add column robot_log jsonb;'
   }
 ];

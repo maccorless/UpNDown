@@ -53,13 +53,13 @@ export class PgGameStore implements GameStore {
 
   async upsert(room: StoredRoom, version: number): Promise<'written' | 'stale'> {
     const result = await this.pool.query(
-      `insert into live_games (game_id, state, seat_users, token_hashes, run_id, version, updated_at)
-       values ($1, $2::jsonb, $3::jsonb, $4::jsonb, $5, $6, $7)
+      `insert into live_games (game_id, state, seat_users, token_hashes, run_id, version, updated_at, robot_log)
+       values ($1, $2::jsonb, $3::jsonb, $4::jsonb, $5, $6, $7, $8::jsonb)
        on conflict (game_id) do update
          set state = excluded.state, seat_users = excluded.seat_users, token_hashes = excluded.token_hashes,
-             run_id = excluded.run_id, version = excluded.version, updated_at = excluded.updated_at
+             run_id = excluded.run_id, version = excluded.version, updated_at = excluded.updated_at, robot_log = excluded.robot_log
          where live_games.version < excluded.version`,
-      [room.gameId, JSON.stringify(room.state), JSON.stringify(room.seatUsers), JSON.stringify(room.tokenHashes), room.runId, version, new Date(room.updatedAtMs)]
+      [room.gameId, JSON.stringify(room.state), JSON.stringify(room.seatUsers), JSON.stringify(room.tokenHashes), room.runId, version, new Date(room.updatedAtMs), room.robotLog ? JSON.stringify(room.robotLog) : null]
     );
     return (result.rowCount ?? 0) > 0 ? 'written' : 'stale';
   }
@@ -71,8 +71,8 @@ export class PgGameStore implements GameStore {
   async loadRecent(sinceMs: number): Promise<StoredRow[]> {
     const { rows } = await this.pool.query<{
       game_id: string; state: unknown; seat_users: Record<string, string>; token_hashes: Record<string, string>;
-      run_id: string | null; version: number; updated_at: Date;
-    }>('select game_id, state, seat_users, token_hashes, run_id, version, updated_at from live_games where updated_at >= $1', [new Date(sinceMs)]);
+      run_id: string | null; version: number; updated_at: Date; robot_log: unknown;
+    }>('select game_id, state, seat_users, token_hashes, run_id, version, updated_at, robot_log from live_games where updated_at >= $1', [new Date(sinceMs)]);
     return rows.map((row) => ({
       version: row.version,
       room: {
@@ -81,7 +81,8 @@ export class PgGameStore implements GameStore {
         seatUsers: row.seat_users,
         tokenHashes: row.token_hashes,
         runId: row.run_id,
-        updatedAtMs: row.updated_at.getTime()
+        updatedAtMs: row.updated_at.getTime(),
+        robotLog: row.robot_log
       }
     }));
   }

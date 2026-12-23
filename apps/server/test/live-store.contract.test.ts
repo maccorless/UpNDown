@@ -33,6 +33,18 @@ function contract(make: () => Promise<GameStore>): void {
     expect(row!.room.state.players.map((p) => p.name)).toEqual(['Ann', 'Bob']);
   });
 
+  it('stores what the table robot remembers, replaces it with each write, and reads a game without it as having none', async () => {
+    const store = await make();
+    const robotLog = { run: 'run-1', rows: [[0, 0, 0, 0, 0, 0, 84, 7, 7, 0, 5]], drew: { 1: [[0, 0, 3, 9]] } };
+    const saved = async () => (await store.loadRecent(0)).find((r) => r.room.gameId === 'LLLLLL')!.room.robotLog ?? null;
+    await store.upsert(room('LLLLLL'), 1);
+    expect(await saved()).toBeNull();
+    await store.upsert(room('LLLLLL', { robotLog }), 2);
+    expect(await saved()).toEqual(robotLog);
+    await store.upsert(room('LLLLLL', { robotLog: null }), 3);
+    expect(await saved()).toBeNull();
+  });
+
   it('refuses a write that is not newer than what is stored, so a stale writer cannot overwrite', async () => {
     const store = await make();
     await store.upsert(room('BBBBBB', { runId: 'new' }), 5);

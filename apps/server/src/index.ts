@@ -27,6 +27,7 @@ import { createIpRateLimiter } from './auth/http-rate-limit.js';
 import { resolveClientIp } from './client-ip.js';
 import { GameManager, RejoinRefused, specialOf } from './game-manager.js';
 import { loadHintAdvisor, loadRobotBrain } from './robot-brain.js';
+import { loadTableRobot, type TableRobot } from './table-robot/index.js';
 import { pickRobotPause, robotPauseFromEnv } from './robot-pause.js';
 import { toPlayerView } from './player-view.js';
 import { AdvisoryLock, type WriterLock } from './live/advisory-lock.js';
@@ -206,7 +207,7 @@ function normalizeError(err: unknown, fallback: string): string {
 export function createRealtimeServer(
   port?: number,
   authOverrides?: AuthTestOverrides,
-  timing: { noticeMs?: number; kickMs?: number; robotDelayMs?: number; joinRequestTtlMs?: number } = {},
+  timing: { noticeMs?: number; kickMs?: number; robotDelayMs?: number; joinRequestTtlMs?: number; tableRobot?: TableRobot | null } = {},
   live?: { store: GameStore; lock: WriterLock; intervalMs?: number; retryMs?: number }
 ) {
   const config = loadRuntimeConfig(port);
@@ -302,7 +303,8 @@ export function createRealtimeServer(
     }
   });
 
-  const manager = new GameManager({ onResults: (rows) => auth.recordResults(rows), robotBrain: loadRobotBrain(process.env, (message) => log('info', 'robots.brain', { message })), hintAdvisor: loadHintAdvisor(process.env, (message) => log('info', 'hints.brain', { message })), ...timing });
+  const tableRobot = timing.tableRobot !== undefined ? timing.tableRobot : loadTableRobot(process.env, (message, level) => log(level, 'robots.table', { message }));
+  const manager = new GameManager({ tableRobot, onResults: (rows) => auth.recordResults(rows), robotBrain: loadRobotBrain(process.env, (message) => log('info', 'robots.brain', { message })), hintAdvisor: loadHintAdvisor(process.env, (message) => log('info', 'hints.brain', { message })), ...timing });
   // The account behind a socket, from the session cookie at the handshake. Guests have none.
   const userIdOf = (socket: Socket): string | undefined => (typeof socket.data.userId === 'string' ? socket.data.userId : undefined);
   // A connection is in one game at a time. A seat in a lobby or a finished game is simply left (the client forgot to);
@@ -349,24 +351,32 @@ export function createRealtimeServer(
   const robotTimers = new Set<NodeJS.Timeout>();
   const robotPlanned = new Map<string, string>();
   const robotPause = robotPauseFromEnv();
+  let stopped = false;
   // A pause after EACH robot step (every card it plays and its end of turn, not once per turn), in which the others (people, and robots re-marking their piles) can react. Tests fix it with timing.robotDelayMs.
   const robotDelay = (gameId: string): number => timing.robotDelayMs ?? pickRobotPause(robotPause, manager.hasHumanSeat(gameId), Math.random, manager.peekState(gameId)?.settings.robotPauseMs);
   const scheduleRobot = (gameId: string): void => {
     const due = manager.robotToAct(gameId);
-    if (!due || robotPlanned.get(gameId) === due.turnKey) return;
+    if (stopped || !due || robotPlanned.get(gameId) === due.turnKey) return;
     robotPlanned.set(gameId, due.turnKey);
     const timer = setTimeout(() => {
       robotTimers.delete(timer);
+      const from = performance.now();
+      const thinking = manager.askTableRobot(gameId, due.turnKey);
+      if (!thinking) { act(null); return; }
+      // The step stays planned while it thinks, so nothing plans it twice.
+      void thinking.then((move) => { if (!stopped) act({ ms: Math.round(performance.now() - from), move }); });
+    }, robotDelay(gameId));
+    const act = (thought: { ms: number; move: Parameters<typeof manager.robotStep>[2] } | null): void => {
       if (robotPlanned.get(gameId) === due.turnKey) robotPlanned.delete(gameId);
-      const done = manager.robotStep(gameId, due.turnKey);
+      const done = manager.robotStep(gameId, due.turnKey, thought?.move ?? null);
       const state = manager.peekState(gameId);
       if (!done || !state) return;
       if (done.special) io.to(gameId).emit('game:specialPlay', { pileId: done.special.pileId, playerId: done.robotId, lifeline: done.special.lifeline });
       // Marks are brought up to date in broadcastState: a person's own marks stay up through their turn.
       if (done.step === 'skip' || done.step === 'trade') announceCheatBy(gameId, done.robotId, done.step);
-      log('info', 'game.robot_step', { gameId, step: done.step });
+      log('info', 'game.robot_step', { gameId, step: done.step, ...(thought ? { tableRobot: thought.move ? 'moved' : 'no answer', ms: thought.ms } : {}) });
       broadcastState(gameId, state);
-    }, robotDelay(gameId));
+    };
     timer.unref();
     robotTimers.add(timer);
   };
@@ -1130,10 +1140,13 @@ export function createRealtimeServer(
   });
 
   const stop = async (): Promise<void> => {
+    stopped = true;
     clearInterval(cleanupTimer);
+    // Before the wait below: robots do nothing more, and nothing new is planned. The next server plans the step again from the saved game.
+    for (const timer of robotTimers) clearTimeout(timer);
+    tableRobot?.stop();
     await persistence?.stop();
     for (const timer of reconnectionTimers) clearTimeout(timer);
-    for (const timer of robotTimers) clearTimeout(timer);
     await auth.stop();
     await new Promise<void>((resolve, reject) => {
       io.close(() => {

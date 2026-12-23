@@ -7,6 +7,7 @@ Created: 09-Nov-2026 19:09 CST
 | Date | ID | Change |
 |------|----|--------|
 | 2026-12-23 | — | Feat: a new player's first solitaire game says it is set to Easy, and that Settings can make it harder |
+| 2026-12-23 | — | Feat: at a standard table of two (cards 2 to 99, a hand of 7, no wild cards, not silent, Skip and Trade off) the robot is a much stronger one that remembers the moves and marks since the deal and thinks ahead. It knows only what a person in its seat could know. It thinks in a thread of its own; if it is late or fails, the robot from before makes the move. `TABLE_ROBOT=off` switches it off |
 | 2026-12-23 | — | Fix: unlimited trades are now one a turn (in solitaire, one before each card played); before, a robot could trade for ever and the table never moved on. Robots no longer make the skip that completes a round of skips and loses the game |
 | 2026-12-22 | — | Feat: hints in the standard solitaire game (cards 2 to 99, a hand of 7, no wild cards) come from a stronger robot that also remembers the cards played (never the order of the draw pile) and gives its estimate of the chance of winning. It thinks off the page's own thread, and a notice reads "Downloading hint model" while its file is downloading, which starts with the game if hints are on; every other game, and any failure, gets the hint as before |
 | 2026-12-22 | — | Fix: rules the host changes in the waiting room (such as wild cards) are remembered for their next table; before, they lasted for that table only |
