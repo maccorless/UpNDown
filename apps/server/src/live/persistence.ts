@@ -10,7 +10,7 @@ export const LIVE_RETENTION_MS = ACTIVE_TTL_MS;
 
 // Everything that is saved except the clock.
 const fingerprint = (room: ReturnType<GameManager['exportRoom']>): string =>
-  room ? JSON.stringify({ s: room.state, u: room.seatUsers, t: room.tokenHashes, r: room.runId }) : '';
+  room ? JSON.stringify({ s: room.state, u: room.seatUsers, t: room.tokenHashes, r: room.runId, l: room.robotLog }) : '';
 
 export type LiveStatus = 'waiting' | 'ok' | 'down';
 

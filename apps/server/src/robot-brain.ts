@@ -79,7 +79,8 @@ export class NetworkAdvisor implements HintAdvisor {
   }
 }
 
-function bundledModel(file: string, env: NodeJS.ProcessEnv, pathVar: string): string | undefined {
+// Where a model file is: the path in the environment, or packages/engine/models, found by walking up (the built server and the source tree differ in depth).
+export function bundledModel(file: string, env: NodeJS.ProcessEnv, pathVar: string): string | undefined {
   const candidates: string[] = [];
   if (env[pathVar]) candidates.push(env[pathVar]!);
   let dir = path.dirname(fileURLToPath(import.meta.url));

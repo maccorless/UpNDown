@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Card, GameSettings } from '@upndown/shared-types';
+import { defaultSolitaireSettings, type Card, type GameSettings } from '@upndown/shared-types';
 import { buildDeck } from '../src/init.js';
 import { EngineError } from '../src/errors.js';
 import { isValidPlay } from '../src/rules.js';
@@ -418,14 +418,41 @@ describe('trade', () => {
     const after = tradeCard(once, 'p1', once.players[0]!.hand[0]!.id);
     expect(() => tradeCard(after, 'p1', after.players[0]!.hand[0]!.id)).toThrow('already used');
     const unlimited = table({ trade: 'unlimited' });
-    const twice = tradeCard(tradeCard(unlimited, 'p1', unlimited.players[0]!.hand[0]!.id), 'p1', unlimited.players[0]!.hand[1]!.id);
-    expect(twice.statistics.players.p1!.tradesUsed).toBe(2);
+    const first = tradeCard(unlimited, 'p1', unlimited.players[0]!.hand[0]!.id);
+    const nextTurn = tradeCard({ ...first, tradedThisTurn: false }, 'p1', first.players[0]!.hand[0]!.id);
+    expect(nextTurn.statistics.players.p1!.tradesUsed).toBe(2);
   });
 
   it('is only for the active player, and needs a card in the draw pile', () => {
     const state = table({ trade: 'unlimited' });
     expect(() => tradeCard(state, 'p2', state.players[1]!.hand[0]!.id)).toThrow('active player');
     expect(() => tradeCard({ ...state, drawPile: [] }, 'p1', state.players[0]!.hand[0]!.id)).toThrow('draw pile');
+  });
+
+  // Without this a player (or a robot) could swap one dead card for another for ever.
+  it('allows one trade a turn even when trades are unlimited, and a new one on the next turn', () => {
+    const state = table({ trade: 'unlimited', skip: 'unlimited' });
+    const first = tradeCard(state, 'p1', state.players[0]!.hand[0]!.id);
+    expect(() => tradeCard(first, 'p1', first.players[0]!.hand[0]!.id)).toThrow('once a turn');
+    // Playing a card does not open another trade on the same turn.
+    const play = first.players[0]!.hand.flatMap((card) => first.foundationPiles.filter((pile) => isValidPlay(card, pile)).map((pile) => ({ card, pile })))[0]!;
+    const played = playCard(first, 'p1', play.card.id, play.pile.id);
+    expect(() => tradeCard(played, 'p1', played.players[0]!.hand[0]!.id)).toThrow('once a turn');
+    // The next player may trade, after a skip as after an ended turn.
+    const afterSkip = skipTurn(first, 'p1');
+    expect(tradeCard(afterSkip, 'p2', afterSkip.players[1]!.hand[0]!.id).statistics.players.p2!.tradesUsed).toBe(1);
+    const ended = endTurn({ ...played, cardsPlayedThisTurn: 9 }, 'p1');
+    expect(tradeCard(ended, 'p2', ended.players[1]!.hand[0]!.id).statistics.players.p2!.tradesUsed).toBe(1);
+  });
+
+  it('allows one trade between cards in solitaire, which has no turns', () => {
+    const settings = { ...defaultSolitaireSettings, cheatLimits: { lookup: 'off', skip: 'off', trade: 'unlimited', hint: 'off' } } as GameSettings;
+    const state = createStartedGameState({ gameId: 'SOLO01', hostId: 'p1', players: [{ id: 'p1', name: 'A' }], settings, isSolitaire: true, deck: buildDeck(settings) });
+    const traded = tradeCard(state, 'p1', state.players[0]!.hand[0]!.id);
+    expect(() => tradeCard(traded, 'p1', traded.players[0]!.hand[0]!.id)).toThrow('Play a card');
+    const play = traded.players[0]!.hand.flatMap((card) => traded.foundationPiles.filter((pile) => isValidPlay(card, pile)).map((pile) => ({ card, pile })))[0]!;
+    const played = playCard(traded, 'p1', play.card.id, play.pile.id);
+    expect(tradeCard(played, 'p1', played.players[0]!.hand[0]!.id).statistics.players.p1!.tradesUsed).toBe(2);
   });
 
   it('counts the swap as a trade for a game that still has the old Nas count', () => {

@@ -3125,14 +3125,18 @@ button.mode-card:not(:disabled):active {
   outline-offset: 2px;
 }
 
-.hint-banner {
+.hint-stack {
   position: fixed;
   left: 50%;
   top: 12px;
   transform: translateX(-50%);
+  width: max-content;
   max-width: min(92vw, 32rem);
   z-index: 49;
   pointer-events: none;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
 }
 
 .hint-banner:not(:empty) {
@@ -3141,6 +3145,13 @@ button.mode-card:not(:disabled):active {
   background: rgba(13, 27, 42, 0.96);
   color: #f1f5f9;
   border: 1px solid #ffd23f;
+}
+
+.first-game-note {
+  margin: 0.5rem 0;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--focus, #2f7bd9);
+  border-radius: 12px;
 }
 
 .setup-summary {

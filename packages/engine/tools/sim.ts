@@ -19,11 +19,12 @@ interface Setting { label: string; settings: GameSettings; players: number }
 
 // The tables a strategy is judged on.
 const SETTINGS: Record<string, Setting> = {
-  // The normal preset, which the earlier tuning used. The player default is Easy now; see normalSolitaireSettings.
-  solo: { label: 'solitaire, normal (99 cards, hand of 7, two cards a turn)', settings: { ...normalSolitaireSettings }, players: 1 },
+  // `solo` is what the earlier tuning used: Normal then, the Hard preset now. `solo-6` was Hard then, and is no preset now.
+  solo: { label: 'solitaire, hard preset (99 cards, hand of 7, two cards a turn)', settings: { ...normalSolitaireSettings, handSize: 7 }, players: 1 },
   'solo-trivial': { label: 'solitaire, trivial preset (29 cards, hand of 9, one card a turn)', settings: { ...defaultSolitaireSettings, maxCardValue: 29, handSize: 9, minCardsPerTurn: 1 }, players: 1 },
   'solo-easy': { label: 'solitaire, easy (59 cards, hand of 8, one card a turn)', settings: { ...defaultSolitaireSettings, maxCardValue: 59, handSize: 8, minCardsPerTurn: 1 }, players: 1 },
-  'solo-hard': { label: 'solitaire, hard preset (99 cards, hand of 6, three cards a turn)', settings: { ...normalSolitaireSettings, handSize: 6, minCardsPerTurn: 3 }, players: 1 },
+  'solo-normal': { label: 'solitaire, normal preset (99 cards, hand of 8, two cards a turn)', settings: { ...normalSolitaireSettings }, players: 1 },
+  'solo-6': { label: 'solitaire, a hand of 6 (99 cards, hand of 6, three cards a turn)', settings: { ...normalSolitaireSettings, handSize: 6, minCardsPerTurn: 3 }, players: 1 },
   table2: { label: 'two players, the default deck', settings: { ...defaultMultiplayerSettings, autoRefillHand: false, handSize: 7, minCardsPerTurn: 2 }, players: 2 },
   table4: { label: 'four players, the default deck', settings: { ...defaultMultiplayerSettings, autoRefillHand: false, handSize: 7, minCardsPerTurn: 2 }, players: 4 }
 };

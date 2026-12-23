@@ -18,6 +18,8 @@ const makeAuth = (overrides: Partial<AuthState> = {}): AuthState => ({
   ...overrides
 });
 
+// jsdom hides a closed popover, as a browser does, but cannot open one. So the menu's items are looked up with `hidden: true`, also where a test says that an
+// item is absent (without it that check would always pass).
 describe('ProfileMenu', () => {
   it('renders nothing until sign-in is known, so it never flashes the wrong state', () => {
     const { container } = render(<ProfileMenu auth={makeAuth({ status: 'loading' })} locked={false} />);
@@ -30,23 +32,23 @@ describe('ProfileMenu', () => {
       const auth = makeAuth({ status: 'guest' });
       render(<ProfileMenu auth={auth} locked={false} onOpenProfile={onOpenProfile} />);
       expect(screen.getByText('This device only')).toBeTruthy();
-      expect(screen.queryByRole('menuitem', { name: 'Sign out' })).toBeNull();
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Profile' }));
+      expect(screen.queryByRole('menuitem', { name: 'Sign out', hidden: true })).toBeNull();
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Profile', hidden: true }));
       expect(onOpenProfile).toHaveBeenCalledTimes(1);
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Sign in with Google' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Sign in with Google', hidden: true }));
       expect(auth.signIn).toHaveBeenCalledTimes(1);
     });
 
     it('offers only the profile when sign-in is not available here (auth off), since there is nothing to sign in to', () => {
       render(<ProfileMenu auth={makeAuth({ status: 'disabled' })} locked={false} />);
-      expect(screen.getByRole('menuitem', { name: 'Profile' })).toBeTruthy();
-      expect(screen.queryByRole('menuitem', { name: 'Sign in with Google' })).toBeNull();
+      expect(screen.getByRole('menuitem', { name: 'Profile', hidden: true })).toBeTruthy();
+      expect(screen.queryByRole('menuitem', { name: 'Sign in with Google', hidden: true })).toBeNull();
     });
 
     it('stays usable while seated in a game, because reading a profile changes nothing in the game', () => {
       const onOpenProfile = vi.fn();
       render(<ProfileMenu auth={makeAuth({ status: 'guest' })} locked onOpenProfile={onOpenProfile} />);
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Profile' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Profile', hidden: true }));
       expect(onOpenProfile).toHaveBeenCalled();
     });
   });
@@ -83,7 +85,7 @@ describe('ProfileMenu', () => {
   it('signs out from the menu when unlocked', () => {
     const auth = makeAuth();
     render(<ProfileMenu auth={auth} locked={false} />);
-    const item = screen.getByRole('menuitem', { name: 'Sign out' });
+    const item = screen.getByRole('menuitem', { name: 'Sign out', hidden: true });
     expect(item.hasAttribute('aria-disabled')).toBe(false);
     expect(screen.queryByText('Leave the game to sign out.')).toBeNull();
     fireEvent.click(item);
@@ -94,7 +96,7 @@ describe('ProfileMenu', () => {
   it('keeps Sign out focusable but inert while locked, and explains why', () => {
     const auth = makeAuth();
     render(<ProfileMenu auth={auth} locked />);
-    const item = screen.getByRole('menuitem', { name: 'Sign out' }) as HTMLButtonElement;
+    const item = screen.getByRole('menuitem', { name: 'Sign out', hidden: true }) as HTMLButtonElement;
     expect(item.getAttribute('aria-disabled')).toBe('true');
     expect(item.disabled).toBe(false);
     const hint = screen.getByText('Leave the game to sign out.');
@@ -123,7 +125,7 @@ describe('ProfileMenu', () => {
     it('Sign out calls the logout API once and the menu goes away', async () => {
       const fetchMock = stub();
       render(<Harness locked={false} />);
-      fireEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Sign out', hidden: true }));
       await waitFor(() => expect(screen.queryByRole('button', { name: 'Ken' })).toBeNull());
       expect(logouts(fetchMock)).toHaveLength(1);
     });
@@ -131,7 +133,7 @@ describe('ProfileMenu', () => {
     it('does not call the logout API while locked', async () => {
       const fetchMock = stub();
       render(<Harness locked />);
-      fireEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Sign out', hidden: true }));
       expect(logouts(fetchMock)).toHaveLength(0);
       expect(screen.getByRole('button', { name: 'Ken' })).toBeTruthy();
     });

@@ -43,6 +43,11 @@ describe('which cheats a player is offered', () => {
     expect(cheatStatuses(game({ skip: 'unlimited' }, { isSolitaire: true }), 'p1', null)).toEqual([]);
   });
 
+  it('grays trade out after one trade a turn, even when unlimited', () => {
+    expect(find(game({ trade: 'unlimited' }, { tradedThisTurn: true }), 'p1', 'trade')).toMatchObject({ available: false, reason: 'Only once a turn' });
+    expect(find(game({ trade: 'unlimited' }, { tradedThisTurn: true, isSolitaire: true }), 'p1', 'trade')).toMatchObject({ available: false, reason: 'Play a card before you trade again' });
+  });
+
   it('needs a selected card and a card in the draw pile to trade', () => {
     const state = game({ trade: 'once' });
     expect(find(state, 'p1', 'trade', null)).toMatchObject({ available: false, reason: 'Select a card in your hand first' });

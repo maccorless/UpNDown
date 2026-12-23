@@ -144,6 +144,9 @@ export interface GameState {
   isSolitaire: boolean;
   // Skips in a row with no card played in between; a full round of them ends the game as a loss.
   consecutiveSkips?: number | undefined;
+  // The player on turn has traded a card since the turn began (solitaire: since the last card played). One trade a turn is the
+  // most the rules allow, even where trades are unlimited. Absent means no.
+  tradedThisTurn?: boolean | undefined;
   // The cards each player played on their most recent turn, in the order played (an empty list after a skip), and the cards
   // played so far on the turn in progress. Public, so every player sees them. Absent in games saved before this existed.
   lastTurnPlays?: Record<string, Card[]> | undefined;
@@ -306,9 +309,9 @@ export const defaultSolitaireSettings: GameSettings = {
   allowCardLookup: false
 };
 
-// The Normal preset for solitaire. The training benchmark, the tuning report and the "standard settings" in the badges all mean
-// this, so it stays put when the default moves.
-export const normalSolitaireSettings: GameSettings = { ...defaultSolitaireSettings, maxCardValue: 99, handSize: 7, minCardsPerTurn: 2 };
+// The Normal preset for solitaire: a hand of 8. (Until version 1.83 it was 7, which is the Hard preset now.) Work measured on the
+// hand of 7, such as the training tables and the solitaire paper, names its hand itself and does not follow this.
+export const normalSolitaireSettings: GameSettings = { ...defaultSolitaireSettings, maxCardValue: 99, handSize: 8, minCardsPerTurn: 2 };
 
 // Cards in the deck for these settings (every value from the lowest to the highest). The four foundation piles are
 // created separately and do not come out of it.

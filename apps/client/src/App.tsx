@@ -1,5 +1,6 @@
-import { cheatStatuses, describeHint, keepCheatCounts, moveKey, soloHint, useCheatHotkeys, type HintView } from './cheats.js';
+import { cheatStatuses, describeHint, keepCheatCounts, moveKey, soloHint, useCheatHotkeys, useHint } from './cheats.js';
 import { CheatsPanel } from './CheatsPanel.js';
+import { HintBanner } from './HintBanner.js';
 import { InviteModal, JoinRequestModal } from './LateJoin.js';
 import { SeatChoice } from './SeatChoice.js';
 import { StorageNotice } from './StorageNotice.js';
@@ -116,8 +117,6 @@ export function App(): JSX.Element {
   // false: closed. 'panel': the cheats panel. 'skip': the panel, straight to the skip confirmation (the Ctrl/Cmd-S key).
   const [cheatsOpen, setCheatsOpen] = useState<false | 'panel' | 'skip'>(false);
   const [cheatNotice, setCheatNotice] = useState<string | null>(null);
-  // The current hint: lights up a card and a pile and says it in words. Gone as soon as the game moves on.
-  const [hint, setHint] = useState<HintView | null>(null);
   const cheatNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useDrawPileNotices(mode === 'solitaire' ? (solitaireActive ? solitaireState : null) : multiplayerState, timedNotice(setCheatNotice, cheatNoticeTimerRef));
   const [hostEndedModalGameId, setHostEndedModalGameId] = useState<string | null>(null);
@@ -846,7 +845,7 @@ export function App(): JSX.Element {
       try {
         const counted = recordCheatUse(solitaireState, SOLO_PLAYER_ID, 'hint');
         setSolitaireState(counted);
-        setHint(await soloHint(solitaireState, SOLO_PLAYER_ID));
+        await showHint(soloHint(solitaireState, SOLO_PLAYER_ID));
         setError(null);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unable to give a hint');
@@ -1245,9 +1244,9 @@ export function App(): JSX.Element {
   const cheatSelectedCardId = mode === 'multiplayer' ? multiplayerSelectedCardId : solitaireSelectedCardId;
   const cheatPlayerId = mode === 'multiplayer' ? playerId : SOLO_PLAYER_ID;
   const cheatStatusList = cheatState && cheatState.gamePhase === 'playing' ? cheatStatuses(cheatState, cheatPlayerId, cheatSelectedCardId) : [];
-  // The hint goes when the game moves on: any change to either game, or leaving it.
+  // The current hint: lights up a card and a pile and says it in words. It goes when the game moves on: any change to either game, or leaving it.
   const hintBoardKey = moveKey(mode === 'multiplayer' ? multiplayerState : (mode === 'solitaire' ? solitaireState : null), mode === 'multiplayer' ? playerId : SOLO_PLAYER_ID);
-  useEffect(() => { setHint(null); }, [hintBoardKey]);
+  const { hint, setHint, showHint } = useHint(hintBoardKey, mode === 'solitaire' && solitaireActive ? solitaireState : null, solitaireRunId);
   const cheatCan = (kind: 'lookup' | 'nas' | 'monty' | 'hint' | 'skip' | 'trade'): boolean => cheatStatusList.some((status) => status.kind === kind && status.available);
   useCheatHotkeys({
     active: cheatStatusList.length > 0,
@@ -1476,7 +1475,7 @@ export function App(): JSX.Element {
           {...(isGuidedRun(solitaireRunId) ? { coach: <GuidedCoach state={solitaireState} playerId={SOLO_PLAYER_ID} /> } : {})}
         />
         ) : (
-          <SolitaireSetup settings={solitaireConfig} enableSounds={enableSounds} showArrows={prefs.showArrows} onStart={handleSolitaireNewGame} onChangeSettings={handleOpenSettings} />
+          <SolitaireSetup settings={solitaireConfig} history={profileSource} enableSounds={enableSounds} showArrows={prefs.showArrows} onStart={handleSolitaireNewGame} onChangeSettings={handleOpenSettings} />
         )
       ) : mode === 'multiplayer' ? (
         <>
@@ -1670,7 +1669,7 @@ export function App(): JSX.Element {
 
       {/* Always present, so a screen reader announces a notice when its text appears. Plain div: the end-to-end specs select role=status strictly. */}
       <div className="cheat-notice" aria-live="polite">{cheatNotice}</div>
-      <div className="hint-banner" aria-live="polite" data-testid="hint-banner">{hint?.text ?? ''}</div>
+      <HintBanner text={hint?.text ?? ''} />
 
       <CardLookupToast toast={cardLookupToast} settings={mode === 'multiplayer' ? multiplayerState?.settings : solitaireState.settings} />
 

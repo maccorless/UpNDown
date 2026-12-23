@@ -129,8 +129,14 @@ create table daily_results (
 `
   },
   {
+    // What the table robot remembers of a game being played: the moves and marks since the deal. Nullable: a game without it is played on by the
+    // older robot. A container from before this names its columns and leaves this one as it was, so on loading it is checked against the state.
+    id: '008_live_robot_log',
+    sql: 'alter table live_games add column robot_log jsonb;'
+  },
+  {
     // Last Ten, the daily puzzle: totals per day and finishing times per puzzle. Nothing in them is about a person.
-    id: '008_last_ten_counts',
+    id: '009_last_ten_counts',
     sql: `
 create table last_ten_counts (
   day date not null,

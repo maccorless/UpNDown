@@ -7,13 +7,17 @@ export const DAILY_EPOCH = '2026-01-01';
 const DAY_MS = 86_400_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-// Normal solitaire, with undo and every cheat off.
-export const dailyDealSettings: GameSettings = {
+// The first day played with a hand of 8. The days before it keep the hand of 7 they were played with, so they can still be replayed.
+export const DAILY_HAND_OF_EIGHT = '2026-12-25';
+
+// The day's settings: Normal solitaire, with undo and every cheat off. Dates written this way sort as text.
+export const dailyDealSettings = (date: string): GameSettings => ({
   ...normalSolitaireSettings,
+  handSize: date < DAILY_HAND_OF_EIGHT ? 7 : 8,
   allowUndo: false,
   allowCardLookup: false,
   cheatLimits: { ...(Object.fromEntries(CHEAT_KINDS.map((kind) => [kind, 'off'])) as CheatLimits), undo: 'off' }
-};
+});
 
 export const dailyDateOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 

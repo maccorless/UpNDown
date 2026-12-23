@@ -31,7 +31,7 @@ describe('changing your name from the profile', () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(await screen.findByRole('button', { name: /Pat/ }));
-    await user.click(await screen.findByRole('menuitem', { name: /profile/i }));
+    await user.click(await screen.findByRole('menuitem', { name: /profile/i, hidden: true }));
     // The one place to change a name: the landing page no longer has a link of its own.
     expect(screen.getAllByRole('button', { name: 'Change name' })).toHaveLength(1);
     await screen.findByText('Your profile');

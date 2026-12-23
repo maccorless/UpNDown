@@ -2,7 +2,7 @@
 
 ## Runtime Characteristics (v1)
 
-- Multiplayer game state is in memory, and where a database is connected (login fully configured, see `DEPLOYMENT.md`) games being played are also saved to it (`live_games`) and restored when the server starts.
+- Multiplayer game state is in memory, and where a database is connected (login fully configured, see `DEPLOYMENT.md`) games being played are also saved to it (`live_games`) and restored when the server starts. The `robot_log` column holds the moves and marks the table robot remembers; a game without it, or with one that does not match the saved game (possible after a rollback to an older version), is played on by the older robot.
 - Without a database (the Skiff version) a server restart clears active games.
 - Orphaned game cleanup:
   - Lobby games with no connected players: removed after 5 minutes.
@@ -18,7 +18,7 @@
   - `server.started`, `server.stopping`, `server.stopped`
   - `socket.connected`, `socket.disconnected`
   - `game.created`, `game.joined`, `game.rejoined`, `game.started`, `game.ended`, `game.left`, `game.player_kicked`
-  - `game.*_failed` error events and `game.*_rate_limited`
+  - `game.*_failed` error events and `game.*_rate_limited`. For a message that fails its schema, `error` holds the first three problems and how many more there were, never the whole list; the player gets one plain sentence
   - `game.orphans_reaped`, `game.abandoned_robots_only`
   - `game.results_recorded`, `game.result_write_failed` (results saved for signed-in players)
   - `auth.enabled`, `auth.disabled` (with the reason), `auth.*_failed`
@@ -26,6 +26,8 @@
   - `robots.brain`, `hints.brain` (which strategy robots and hints use)
   - `last_ten.ready` (how many puzzles), `last_ten.first_weeks_only` (`LAST_TEN_KEY` missing or wrong), `last_ten.off` (no puzzle files), `last_ten.picture_failed`, `last_ten.counts_not_saved`
   - `last_ten.feed` (which partner took the feed), `last_ten.feed_key_ignored`, `last_ten.stats_key_ignored`
+  - `robots.table` (whether the table robot for two is on, and any failure of its thread; after a failure the older robot plays and a new thread may start 10 seconds later). A missing network file (at start), a file that will not load (when the first game for it starts) and thread failures are logged at `warn`; `TABLE_ROBOT=off` is `info`
+  - `game.robot_step` (with `tableRobot`: `moved` or `no answer`, and `ms`, how long the table waited for it, when that robot was asked)
   - `cors.origin_rejected` (names the refused origin)
 
 ## Common Operational Checks

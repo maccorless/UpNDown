@@ -19,3 +19,5 @@ export * from './monty.js';
 export * from './daily.js';
 export * from './last-ten.js';
 export * from './last-ten-grade.js';
+export * from './solo-brain.js';
+export * from './solo-explain.js';

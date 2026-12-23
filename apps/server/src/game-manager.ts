@@ -3,6 +3,7 @@ import type { Action } from '@upndown/engine';
 import { assertCheatAvailable, buildDeck, carryAfterUndo, undoRefusal, createStartedGameState, emptyPlayerStats, endTurn, chooseAction, fullMontyCells, observe, admitPlayer, playCard, recordCheatUse, autoMarkLevel, setAutoMarks, settleAfterRemoval, shuffle, skipTurn, tradeCard } from '@upndown/engine';
 import type { HintAdvisor, RobotBrain } from './robot-brain.js';
 import { pickRobotName } from './robot-names.js';
+import { addDeed, readLog, startLog, tableRobotFits, undoDeed, viewOf, type Deed, type TableLog, type TableRobot, type TableRobotAction, type View } from './table-robot/index.js';
 import type {
   CreateGamePayload,
   GameState,
@@ -52,6 +53,9 @@ interface GameRoom {
   pendingJoins: Map<string, PendingJoin>;
   // Cheats a signed-in account used before it was removed from the game, so being let back in does not refresh a "once".
   departedCheats: Map<string, Pick<PlayerStatistics, 'skipsUsed' | 'tradesUsed' | 'lookupsUsed' | 'nasChecksUsed' | 'montyUsed' | 'hintsUsed'>>;
+  // The moves and marks since the deal, for the table robot. Kept only at tables it plays at, never part of the game state and never sent to a client.
+  // Without it (null) the older robot plays.
+  robotLog: TableLog | null;
 }
 
 export interface PendingJoin {
@@ -90,6 +94,8 @@ export interface StoredRoom {
   tokenHashes: Record<string, string>;
   runId: string | null;
   updatedAtMs: number;
+  // What the table robot remembers. Missing in games saved before it, and null at tables it does not play at.
+  robotLog?: unknown;
 }
 
 function swapPlayerId(state: GameState, oldPlayerId: string, newPlayerId: string): void {
@@ -147,6 +153,8 @@ export interface GameManagerHooks {
   activeTtlMs?: number;
   // What robots decide with. Without one they use the written strategy.
   robotBrain?: RobotBrain | null;
+  // The stronger robot for tables of two at the standard rules. It thinks elsewhere and answers later. Without one, or without an answer, robotBrain plays.
+  tableRobot?: TableRobot | null;
   // What hints are worked out with, and explained by. Without one the written strategy gives the hint, without reasons.
   hintAdvisor?: HintAdvisor | null;
 }
@@ -425,7 +433,8 @@ export class GameManager {
       seatUsers: Object.fromEntries(room.userIdByPlayerId),
       tokenHashes: Object.fromEntries([...room.rejoinTokens].map(([id, token]) => [id, token.hash])),
       runId: room.runId,
-      updatedAtMs: room.updatedAtMs
+      updatedAtMs: room.updatedAtMs,
+      robotLog: room.robotLog ? structuredClone(room.robotLog) : null
     };
   }
 
@@ -433,6 +442,8 @@ export class GameManager {
   // apply and each player takes their seat back with their token (or, signed in, by account).
   importRoom(stored: StoredRoom, nowMs: number = Date.now()): boolean {
     if (this.rooms.has(stored.gameId) || stored.state.gamePhase !== 'playing') return false;
+    const robotLog = this.hooks.tableRobot && tableRobotFits(stored.state) ? readLog(stored.robotLog, stored.state, stored.runId) : null;
+    if (robotLog) this.hooks.tableRobot?.warm();
     this.rooms.set(stored.gameId, {
       gameState: stored.state,
       createdAtMs: nowMs,
@@ -445,7 +456,8 @@ export class GameManager {
       disconnectedAtMs: new Map(stored.state.players.filter((player) => !player.robot).map((player) => [player.id, nowMs])),
       invites: new Map(),
       pendingJoins: new Map(),
-      departedCheats: new Map()
+      departedCheats: new Map(),
+      robotLog
     });
     return true;
   }
@@ -530,7 +542,8 @@ export class GameManager {
       disconnectedAtMs: new Map(),
       invites: new Map(),
       pendingJoins: new Map(),
-      departedCheats: new Map()
+      departedCheats: new Map(),
+      robotLog: null
     });
     return state;
   }
@@ -656,7 +669,23 @@ export class GameManager {
     room.updatedAtMs = Date.now();
     // The engine checks for a win or loss as it deals, so a game can end the moment it starts.
     this.recordIfFinished(room, before, started);
+    room.robotLog = null;
+    if (this.hooks.tableRobot && started.gamePhase === 'playing' && started.players.some((p) => p.robot) && tableRobotFits(started)) {
+      room.robotLog = startLog(started, room.runId, this.getReactions(gameId));
+      this.hooks.tableRobot.warm();
+    }
     return started;
+  }
+
+  // Adds what the player on turn just did to the table robot's history. `marksBefore` is the board as it stood when they did it.
+  // Whatever goes wrong here only costs the history, never the move.
+  private noteDeed(room: GameRoom, before: GameState, deed: Deed, after: GameState, marksBefore: ReactionState): void {
+    if (!room.robotLog) return;
+    try {
+      if (after.gamePhase !== 'playing' || !addDeed(room.robotLog, before, deed, after, marksBefore)) room.robotLog = null;
+    } catch {
+      room.robotLog = null;
+    }
   }
 
   // The seated people whose own hand-placed mark is up on this pile. Auto-mark and robot marks are the server's doing, so
@@ -682,11 +711,15 @@ export class GameManager {
         room.turnUndoStack.shift();
       }
     }
+    const marksBefore = room.robotLog ? this.getReactions(payload.gameId) : {};
+    const card = previous.players[previous.currentPlayerIndex]!.hand.find((c) => c.id === payload.cardId)!;
     room.gameState = nextState;
     room.updatedAtMs = Date.now();
     this.refreshMarkOnPlayedPile(nextState, playerId, payload.pileId);
     this.recordIfFinished(room, previous, nextState);
-    return this.endTurnIfHandEmpty(room, playerId) ?? nextState;
+    const settled = this.endTurnIfHandEmpty(room, playerId) ?? nextState;
+    this.noteDeed(room, previous, { type: 'play', card: card.value, pile: payload.pileId }, settled, marksBefore);
+    return settled;
   }
 
   // A player who has just played the last card in their hand has nothing left to do this turn, so the turn ends by itself.
@@ -756,6 +789,7 @@ export class GameManager {
     // Cheats and marks counted since the snapshot are not undone with the play, and the undo itself is counted.
     const restored = carryAfterUndo(previous, room.gameState, playerId);
     room.gameState = restored;
+    if (room.robotLog && !undoDeed(room.robotLog, restored)) room.robotLog = null;
     room.updatedAtMs = Date.now();
     return restored;
   }
@@ -796,6 +830,7 @@ export class GameManager {
     room.turnUndoStack = [];
     room.updatedAtMs = Date.now();
     this.recordIfFinished(room, previous, nextState);
+    this.noteDeed(room, previous, { type: 'skip' }, nextState, room.robotLog ? this.getReactions(payload.gameId) : {});
     return nextState;
   }
 
@@ -822,6 +857,7 @@ export class GameManager {
     room.turnUndoStack = [];
     room.updatedAtMs = Date.now();
     this.recordIfFinished(room, previous, nextState);
+    this.noteDeed(room, previous, { type: 'trade' }, nextState, room.robotLog ? this.getReactions(payload.gameId) : {});
     return nextState;
   }
 
@@ -833,6 +869,7 @@ export class GameManager {
     room.turnUndoStack = [];
     room.updatedAtMs = Date.now();
     this.recordIfFinished(room, previous, nextState);
+    this.noteDeed(room, previous, { type: 'end' }, nextState, room.robotLog ? this.getReactions(gameId) : {});
     return nextState;
   }
 
@@ -861,6 +898,7 @@ export class GameManager {
       }));
     }
     room.runId = null;
+    room.robotLog = null;
 
     const nextState: GameState = {
       ...gameState,
@@ -1076,6 +1114,7 @@ export class GameManager {
       drawPile,
       currentPlayerIndex,
       cardsPlayedThisTurn,
+      tradedThisTurn: kickedPlayerIndex === gameState.currentPlayerIndex ? false : gameState.tradedThisTurn,
       statistics: {
         ...gameState.statistics,
         players: Object.fromEntries(players.map((player) => [
@@ -1087,6 +1126,7 @@ export class GameManager {
 
     const settled = settleAfterRemoval(nextState);
     room.gameState = settled;
+    room.robotLog = null;
     room.turnUndoStack = [];
     room.updatedAtMs = Date.now();
     this.recordIfFinished(room, gameState, settled);
@@ -1234,6 +1274,7 @@ export class GameManager {
     room.pendingJoins.delete(payload.requestId);
     // An admission is for good: undo must not be able to take the new player away again.
     room.turnUndoStack = [];
+    room.robotLog = null;
     room.updatedAtMs = nowMs;
     return { request, state: seated, playerId: request.socketId };
   }
@@ -1405,11 +1446,35 @@ export class GameManager {
     const current = room.gameState.players[room.gameState.currentPlayerIndex];
     if (!current?.robot || !this.hasConnectedHuman(gameId)) return null;
     // Names this exact moment: the run, whose turn, how far into it. A step planned for a moment that has passed does nothing.
-    return { robotId: current.id, turnKey: `${room.runId ?? ''}:${room.gameState.statistics.turns}:${room.gameState.cardsPlayedThisTurn}:${current.hand.length}` };
+    return { robotId: current.id, turnKey: `${room.runId ?? ''}:${room.gameState.players.length}:${room.gameState.statistics.turns}:${room.gameState.cardsPlayedThisTurn}:${current.hand.length}` };
   }
 
-  // One step for the robot whose turn it is. Returns what was done, or null when it was not (or is no longer) a robot's turn.
-  robotStep(gameId: string, expectedTurnKey: string): { robotId: string; step: 'play' | 'endTurn' | 'skip' | 'trade'; special: { pileId: number; lifeline: boolean } | null } | null {
+  // What the robot on turn would ask the table robot: its own seat's view. Null when that robot does not play here (another kind of table, no history,
+  // switched off), or the moment has passed.
+  tableRobotView(gameId: string, expectedTurnKey: string): View | null {
+    const due = this.robotToAct(gameId);
+    const room = this.rooms.get(gameId);
+    if (!due || due.turnKey !== expectedTurnKey || !room?.robotLog || !this.hooks.tableRobot) return null;
+    const { gameState } = room;
+    try {
+      if (tableRobotFits(gameState)) {
+        const view = viewOf(room.robotLog, gameState, gameState.currentPlayerIndex, room.runId, this.getReactions(gameId));
+        if (view) return view;
+      }
+    } catch { /* let the history go */ }
+    room.robotLog = null;
+    return null;
+  }
+
+  // The table robot's move for this moment, given later. Undefined when it is not asked, so that the older robot moves at once; null when it had no answer.
+  askTableRobot(gameId: string, expectedTurnKey: string): Promise<TableRobotAction | null> | undefined {
+    const view = this.tableRobotView(gameId, expectedTurnKey);
+    return view ? this.hooks.tableRobot!.choose(view).catch(() => null) : undefined;
+  }
+
+  // One step for the robot whose turn it is. Returns what was done, or null when it was not (or is no longer) a robot's turn. `wanted` is the table
+  // robot's move, if it gave one; the moment is checked here, after the thinking, so an answer that comes too late does nothing.
+  robotStep(gameId: string, expectedTurnKey: string, wanted: TableRobotAction | null = null): { robotId: string; step: 'play' | 'endTurn' | 'skip' | 'trade'; special: { pileId: number; lifeline: boolean } | null } | null {
     const due = this.robotToAct(gameId);
     if (!due || due.turnKey !== expectedTurnKey) return null;
     const state = this.requireRoom(gameId).gameState;
@@ -1417,13 +1482,16 @@ export class GameManager {
     // The written strategy decides cheats (skip, trade), which the network was not trained on; otherwise the network decides when there is one.
     const rule = chooseAction(observe(state, due.robotId));
     let brainAction: Action | null = null;
+    const wantedCard = wanted?.type === 'play' ? state.players[state.currentPlayerIndex]!.hand.find((c) => c.value === wanted.card) : undefined;
+    const wantedAction: Action | null = wanted?.type === 'end' ? { type: 'endTurn' } : wanted?.type === 'play' && wantedCard ? { type: 'play', cardId: wantedCard.id, pileId: wanted.pile } : null;
     // The network has never seen a wild card, so a deck with any is the written strategy's.
-    if (rule.type !== 'skip' && rule.type !== 'trade' && rule.type !== 'none' && !state.settings.wildCards) {
+    if (rule.type !== 'skip' && rule.type !== 'trade' && rule.type !== 'none' && !state.settings.wildCards && !wantedAction) {
       try { brainAction = this.hooks.robotBrain?.choose(state, due.robotId, this.getReactions(gameId)) ?? null; } catch { brainAction = null; }
     }
     // A move the network picks that the rules refuse falls back to the written strategy's, so a robot never stalls.
     let action: Action = rule;
-    for (const candidate of brainAction ? [brainAction, rule] : [rule]) {
+    for (const candidate of [wantedAction, brainAction, rule]) {
+      if (!candidate) continue;
       try {
         if (candidate.type === 'play') {
           const after = this.playCard(due.robotId, { gameId, cardId: candidate.cardId, pileId: candidate.pileId });

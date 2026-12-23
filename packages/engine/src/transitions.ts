@@ -357,6 +357,8 @@ export function playCard(state: GameState, playerId: string, cardId: string, pil
   nextState.turnPlays = [...(state.turnPlays ?? []), landed];
   if (state.playLog) nextState.playLog = [...state.playLog, [cardId, pileId]];
   nextState.consecutiveSkips = 0;
+  // Solitaire has no turns: each card played opens the next chance to trade.
+  if (state.isSolitaire) nextState.tradedThisTurn = false;
 
   // Merged with the defaults so a game saved before a counter existed reads it as zero, not as undefined.
   const activeStats = { ...emptyPlayerStats(), ...nextState.statistics.players[player.id] };
@@ -437,6 +439,7 @@ export function endTurn(state: GameState, playerId: string): GameState {
     foundationPiles: state.foundationPiles.map((pile) => ({ ...pile })),
     drawPile: [...state.drawPile],
     cardsPlayedThisTurn: 0,
+    tradedThisTurn: false,
     lastTurnPlays: { ...state.lastTurnPlays, [playerId]: state.turnPlays ?? [] },
     turnPlays: [],
     statistics: {
@@ -624,6 +627,7 @@ export function skipTurn(state: GameState, playerId: string): GameState {
     foundationPiles: counted.foundationPiles.map((pile) => ({ ...pile })),
     drawPile: [...counted.drawPile],
     cardsPlayedThisTurn: 0,
+    tradedThisTurn: false,
     lastTurnPlays: { ...counted.lastTurnPlays, [playerId]: [] },
     consecutiveSkips: streak,
     statistics: { ...counted.statistics, turns: counted.statistics.turns + 1 }
@@ -656,6 +660,9 @@ export function tradeCard(state: GameState, playerId: string, cardId: string, ra
     throw new EngineError('NOT_PLAYER_TURN', 'Only the active player may trade');
   }
   assertCheatAvailable(state, playerId, 'trade');
+  if (state.tradedThisTurn) {
+    throw new EngineError('INVALID_PLAY', state.isSolitaire ? 'Play a card before you trade again' : 'You can only trade once a turn');
+  }
   if (state.drawPile.length === 0) {
     throw new EngineError('INVALID_PLAY', 'Trading requires at least one card in the draw pile');
   }
@@ -663,6 +670,7 @@ export function tradeCard(state: GameState, playerId: string, cardId: string, ra
   const counted = withCheatCounted(state, playerId, 'trade');
   const nextState: GameState = {
     ...counted,
+    tradedThisTurn: true,
     players: counted.players.map(clonePlayer),
     foundationPiles: counted.foundationPiles.map((pile) => ({ ...pile })),
     drawPile: [...counted.drawPile]

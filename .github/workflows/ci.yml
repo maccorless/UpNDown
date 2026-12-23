@@ -30,8 +30,9 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
-      - name: Security audit
-        run: npm audit --audit-level=high
+      # The browser tests import the built shared packages.
+      - name: Build
+        run: npm run build:server && npm run build:client
       - name: Install Playwright browsers
         run: npm run --workspace @upndown/e2e install:browsers
       - name: Lint
@@ -44,3 +45,14 @@ jobs:
         run: npm run test:integration
       - name: E2E smoke tests
         run: npm run test:e2e:smoke
+
+  # On its own, so a new advisory is seen without keeping the tests from running.
+  audit:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+      - name: Security audit
+        run: npm audit --audit-level=high

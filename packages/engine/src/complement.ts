@@ -4,8 +4,9 @@ import { isValidPlay } from './rules.js';
 // The pair rule. When one hand holds two cards exactly ten apart and both can go on a pile the ordinary way, the card that is played second is
 // played as a backward 10, which sets the pile back by ten for free. On an up pile that is the lower card (3 and 13: climb to 13, then play the 3 on it);
 // on a down pile it is the higher one. Playing that second card the ordinary way first throws the reset away, so it waits: the cards between go first, then
-// the partner, then the second card. This is a rule about the player's own hand, not a guess about the draw pile.
-const hasValue = (hand: readonly Card[], value: number): boolean => hand.some((card) => card.value === value);
+// the partner, then the second card. This is a rule about the player's own hand, not a guess about the draw pile. A wild card in the hand is no part of it:
+// its value is 0 until it is played, which is not a card ten below a 10.
+const hasValue = (hand: readonly Card[], value: number): boolean => hand.some((card) => !card.wild && card.value === value);
 
 // The partner that makes `card` the second card of a pair on this pile, if the card would be played the ordinary way.
 function partnerOf(card: Card, pile: FoundationPile, hand: readonly Card[]): number | null {
@@ -25,7 +26,7 @@ export function deferComplement(hand: readonly Card[], piles: readonly Foundatio
   const partner = partnerOf(card, pile, hand);
   if (partner === null) return null;
   const next = hand
-    .filter((c) => isValidPlay(c, pile) && c.id !== card.id && partnerOf(c, pile, hand) === null
+    .filter((c) => !c.wild && isValidPlay(c, pile) && c.id !== card.id && partnerOf(c, pile, hand) === null
       && (pile.type === 'ascending' ? c.value > pile.topCard.value : c.value < pile.topCard.value))
     .sort((a, b) => Math.abs(a.value - pile.topCard.value) - Math.abs(b.value - pile.topCard.value))[0];
   if (!next) return null;

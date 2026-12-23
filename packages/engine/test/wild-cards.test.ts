@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gameStateSchema, type Card, type FoundationPile, type GameSettings } from '@upndown/shared-types';
+import { deferComplement } from '../src/complement.js';
 import { buildDeck } from '../src/init.js';
 import { fullMontyCells } from '../src/monty.js';
 import { senderLevel } from '../src/reactions.js';
@@ -72,6 +73,43 @@ describe('wild cards', () => {
     // With the piles this far along, 50 can go nowhere: the wild card is the only play.
     const late: Observation = { ...obs([wild, { id: 'c-50', value: 50 }]), piles: [up(90), { ...up(85), id: 1 }, down(10), { ...down(15), id: 3 }] };
     expect(chooseAction(late)).toMatchObject({ type: 'play', cardId: 'w-1' });
+  });
+});
+
+// At a table, in the written strategy that robots, hints and the coach use where there are wild cards.
+describe('wild cards in the written strategy at a table', () => {
+  const c = (value: number): Card => ({ id: `c-${value}`, value });
+  const obs = (hand: Card[], tops: [number, number, number, number], over: Partial<Observation> = {}): Observation => ({
+    hand, piles: [up(tops[0]), { ...up(tops[1]), id: 1 }, down(tops[2]), { ...down(tops[3]), id: 3 }], drawCount: 40, otherHandSizes: [7],
+    cardsPlayedThisTurn: 2, required: 2, isSolitaire: false, myTurn: true, canSkip: false, canTrade: false, ...over
+  });
+
+  it('are kept once the turn\'s minimum is met: the turn ends instead', () => {
+    expect(chooseAction(obs([wild, c(60)], [40, 40, 80, 80]))).toEqual({ type: 'endTurn' });
+    expect(chooseAction(obs([wild], [40, 40, 80, 80]))).toEqual({ type: 'endTurn' });
+  });
+
+  it('do not stop a cheap card or a real backward 10 after the minimum', () => {
+    expect(chooseAction(obs([wild, c(41)], [40, 40, 80, 80]))).toEqual({ type: 'play', cardId: 'c-41', pileId: 0 });
+    expect(chooseAction(obs([wild, c(30)], [40, 41, 80, 80]))).toEqual({ type: 'play', cardId: 'c-30', pileId: 0 });
+  });
+
+  it('are still played when the minimum cannot be met without them', () => {
+    expect(chooseAction(obs([wild, c(50)], [90, 90, 10, 10], { cardsPlayedThisTurn: 1 }))).toMatchObject({ type: 'play', cardId: 'w-1' });
+  });
+
+  it('are nobody\'s partner in the pair rule: a wild card is not a card of value 0', () => {
+    const hand = [wild, c(10)];
+    const state = obs(hand, [81, 92, 41, 16], { cardsPlayedThisTurn: 1 });
+    expect(deferComplement(hand, state.piles, { cardId: 'c-10', pileId: 3 })).toBeNull();
+    expect(chooseAction(state)).toEqual({ type: 'play', cardId: 'c-10', pileId: 3 });
+  });
+
+  it('are never the card the pair rule plays instead', () => {
+    // 20 and 10 are a pair on a down pile. The next card of the climb is a numbered one, the wild card is not part of it.
+    const hand = [wild, c(20), c(10)];
+    expect(deferComplement(hand, [down(41)], { cardId: 'c-20', pileId: 2 })).toMatchObject({ cardId: 'c-10' });
+    expect(deferComplement([wild, c(30), c(20), c(10)], [down(41)], { cardId: 'c-20', pileId: 2 })).toMatchObject({ cardId: 'c-10' });
   });
 });
 

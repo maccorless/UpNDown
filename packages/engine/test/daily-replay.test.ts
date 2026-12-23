@@ -29,9 +29,11 @@ describe('replaying a Daily Deal game', () => {
     expect(newDailyState(DATE).playLog).toEqual([]);
   });
 
-  it('ends on the same game as was played', () => {
-    const played = greedy(DATE, 1000);
-    const replayed = replayDaily(DATE, played.playLog!)!;
+  // The hand went from 7 to 8 on 25 December: the days on each side are dealt, and replayed, with their own.
+  it.each([[DATE, 7], ['2026-12-24', 7], ['2026-12-25', 8]])('ends on the same game as was played (%s, a hand of %i)', (date, hand) => {
+    expect(newDailyState(date).players[0]!.hand).toHaveLength(hand);
+    const played = greedy(date, 1000);
+    const replayed = replayDaily(date, played.playLog!)!;
     expect(replayed.foundationPiles).toEqual(played.foundationPiles);
     expect(replayed.drawPile).toEqual(played.drawPile);
     expect(replayed.players[0]!.hand).toEqual(played.players[0]!.hand);
