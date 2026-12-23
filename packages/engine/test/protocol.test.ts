@@ -142,7 +142,7 @@ describe('the assumptions the learning reward rests on', () => {
       // The tables where wins are common must actually exercise the check.
       if (t.stage === 1) expect(wins, t.id).toBeGreaterThan(50);
     }
-  }, 120_000);
+  });
 
   it('has a loss always leave at least one card in a hand, so the loss score formula applies', () => {
     for (const t of STAGE_TABLES.filter((x) => x.stage !== 1)) {
@@ -151,7 +151,7 @@ describe('the assumptions the learning reward rests on', () => {
         if (r.outcome === 'lost') expect(r.cardsLeft - r.drawLeft, `${t.id} seed ${seed}`).toBeGreaterThanOrEqual(1);
       }
     }
-  }, 120_000);
+  });
 
   // R = 100 for a win, 91 - H - 2D for a loss; dense reward = change in Phi = -(H + 2D) per step, plus 100 or 91 at the end.
   it('has the per-step reward add up to the game score, up to a constant that is the same for every game on a table', () => {

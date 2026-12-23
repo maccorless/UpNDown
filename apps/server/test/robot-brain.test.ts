@@ -52,7 +52,7 @@ describe('the robot brain', () => {
         playOut(start(players, seed), (s, id) => brain.choose(s, id, {}) ?? chooseAction(observe(s, id)));
       }
     }
-  }, 120_000);
+  });
 
   it('decides nothing out of turn, and nothing for a solitaire game', () => {
     const s = start(3, 4);
@@ -73,7 +73,7 @@ describe('the robot brain', () => {
       }
       expect(network / games, `${players} players`).toBeGreaterThan(written / games - 3);
     }
-  }, 120_000);
+  });
 
   it('reads reactions: a teammate marking a pile changes what it does on some positions', () => {
     let changed = 0;

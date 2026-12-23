@@ -11,6 +11,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    globals: true
+    globals: true,
+    // Some tests play thousands of games, which takes GitHub's machines far longer than the 5 seconds a test gets by default.
+    testTimeout: 120_000
   }
 });
