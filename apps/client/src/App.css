@@ -3147,6 +3147,13 @@ button.mode-card:not(:disabled):active {
   border: 1px solid #ffd23f;
 }
 
+.first-game-note {
+  margin: 0.5rem 0;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--focus, #2f7bd9);
+  border-radius: 12px;
+}
+
 .setup-summary {
   margin: 0.5rem 0 1rem;
   padding-left: 1.2rem;

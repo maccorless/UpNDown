@@ -35,6 +35,7 @@ A cooperative multiplayer card game where players work together to play all thei
 - **Status**: ✅ **Implemented**
 
 #### Solitaire Mode
+- **First game**: a player's first solitaire game is Easy (cards 2 to 59, a hand of 8), and the setup step says so and that Settings can make it harder. First means none started on this device and none in the history (the account's when signed in; the guided lesson does not count). After that the setup step opens on the settings the player saved, with no message.
 - **Setup step**: choosing Solitaire does not deal a game. It opens a step that lists the settings (cards, hand size, cheats) and the player's own settings (sound effects, pile arrows), with Start Solitaire and Change settings. The settings are editable there and are fixed once a game is dealt; the end-of-game screen has Change settings (it ends the game and opens the settings), Play Again (same settings; at a table any player still there may start it) and Back to Lobby
 - Continuous play — no turn structure
 - `autoRefillHand` always `true`

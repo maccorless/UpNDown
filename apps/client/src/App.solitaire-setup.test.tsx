@@ -1,3 +1,4 @@
+import { defaultMultiplayerSettings, defaultSolitaireSettings } from '@upndown/shared-types';
 import { render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -33,6 +34,29 @@ describe('starting solitaire', () => {
     await user.click(screen.getByTestId('start-solitaire'));
     expect(screen.queryByTestId('solitaire-setup')).toBeNull();
     expect(screen.getAllByTestId(/hand-card-/)).toHaveLength(8);
+  });
+
+  it('tells a new player that the first game is an easy one, and only for the first game', async () => {
+    const user = userEvent.setup();
+    const view = render(<App />);
+    await user.click(await screen.findByTestId('mode-solitaire'));
+    expect((await screen.findByTestId('first-game-note')).textContent).toContain('set to Easy');
+    await user.click(screen.getByTestId('start-solitaire'));
+    view.unmount();
+    render(<App />);
+    await user.click(await screen.findByTestId('mode-solitaire'));
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    expect(screen.queryByTestId('first-game-note')).toBeNull();
+  });
+
+  it('starts a returning player on the settings they saved, without the first-game note', async () => {
+    window.localStorage.setItem('upndown.settings.v1', JSON.stringify({ solitaire: { ...defaultSolitaireSettings, maxCardValue: 99, handSize: 7 }, multiplayer: defaultMultiplayerSettings }));
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByTestId('mode-solitaire'));
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    expect(screen.getByTestId('solitaire-summary').textContent).toContain('Cards 2 to 99');
+    expect(screen.queryByTestId('first-game-note')).toBeNull();
   });
 
   it('lets the settings be changed first, and the game that starts has them', async () => {

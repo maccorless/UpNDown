@@ -1475,7 +1475,7 @@ export function App(): JSX.Element {
           {...(isGuidedRun(solitaireRunId) ? { coach: <GuidedCoach state={solitaireState} playerId={SOLO_PLAYER_ID} /> } : {})}
         />
         ) : (
-          <SolitaireSetup settings={solitaireConfig} enableSounds={enableSounds} showArrows={prefs.showArrows} onStart={handleSolitaireNewGame} onChangeSettings={handleOpenSettings} />
+          <SolitaireSetup settings={solitaireConfig} history={profileSource} enableSounds={enableSounds} showArrows={prefs.showArrows} onStart={handleSolitaireNewGame} onChangeSettings={handleOpenSettings} />
         )
       ) : mode === 'multiplayer' ? (
         <>
