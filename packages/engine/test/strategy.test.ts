@@ -76,6 +76,20 @@ describe('what to do next', () => {
     expect(chooseAction({ ...stuck, canSkip: false })).toMatchObject({ type: 'play' });
   });
 
+  it('never makes the skip that completes a round of skips and loses the game', () => {
+    const stuck = obs([50], piles(60, 60, 20, 20), { required: 2, canSkip: true, skipLoses: true });
+    expect(chooseAction(stuck)).toMatchObject({ type: 'play' });
+    const state = createStartedGameState({
+      gameId: 'ABC123', hostId: 'p1', players: [{ id: 'p1', name: 'A' }, { id: 'p2', name: 'B' }], isSolitaire: false,
+      settings: { ...defaultMultiplayerSettings, cheatLimits: { lookup: 'off', skip: 'unlimited', trade: 'unlimited', hint: 'off' } }, deck: buildDeck(defaultMultiplayerSettings)
+    });
+    expect(observe(state, 'p1').skipLoses).toBe(false);
+    expect(observe({ ...state, consecutiveSkips: 1 }, 'p1').skipLoses).toBe(true);
+    // One trade a turn: the strategy is not offered a second.
+    expect(observe(state, 'p1').canTrade).toBe(true);
+    expect(observe({ ...state, tradedThisTurn: true }, 'p1').canTrade).toBe(false);
+  });
+
   it('trades a card no pile will take, only when trading is allowed', () => {
     const dead = obs([70, 15], piles(80, 80, 20, 20), { canTrade: true, required: 1 });
     // 70 is below both ascending tops and above both descending tops: nowhere to go (but 70 = 80 - 10 is a backward 10).
@@ -114,7 +128,7 @@ describe('only what a player can see', () => {
 
   it('shows nothing but the hand, the pile tops, the draw count and the other hands\' sizes', () => {
     const o = observe(game(5), 'p1');
-    expect(Object.keys(o).sort()).toEqual(['canSkip', 'canTrade', 'cardsPlayedThisTurn', 'drawCount', 'hand', 'isSolitaire', 'myTurn', 'otherHandSizes', 'piles', 'required']);
+    expect(Object.keys(o).sort()).toEqual(['canSkip', 'canTrade', 'cardsPlayedThisTurn', 'drawCount', 'hand', 'isSolitaire', 'myTurn', 'otherHandSizes', 'piles', 'required', 'skipLoses']);
     expect(o.otherHandSizes).toEqual([7, 7]);
   });
 });

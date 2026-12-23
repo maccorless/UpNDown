@@ -11,7 +11,7 @@ const CHEAT_ROWS: Array<{ kind: CheatKind; label: string; hint: string }> = [
   { kind: 'monty', label: 'The Full Monty', hint: 'Shows every card from 1 to 100 in one grid (Ctrl/Cmd-Shift-M): in the draw pile, in a hand, or played, with cards outside this game grayed out. Only you see it; the others are told one was used.' },
   { kind: 'hint', label: 'Hint', hint: 'Suggests the best play from what you can see and, in standard solitaire, the cards already played (Ctrl/Cmd-Shift-H). Only you see it; it is counted in the statistics.' },
   { kind: 'skip', label: 'Skip turn', hint: 'Pass your turn without the minimum (Ctrl/Cmd-S, after a confirmation). Before you are stuck, not after.' },
-  { kind: 'trade', label: 'Trade a card', hint: 'Swap a hand card for the next draw card (Ctrl/Cmd-Shift-X). The card you give goes back in at random.' }
+  { kind: 'trade', label: 'Trade a card', hint: 'Swap a hand card for the next draw card (Ctrl/Cmd-Shift-X). The card you give goes back in at random. Unlimited still means one trade a turn.' }
 ];
 const pauseLabel = (ms: number): string => `${ms / 1000} s`;
 const cheatRowsFor = (isSolitaire: boolean) => CHEAT_ROWS.filter((row) => !(isSolitaire && row.kind === 'skip'));

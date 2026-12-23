@@ -79,6 +79,17 @@ describe('cheats over sockets', () => {
     expect((await ask(host, 'game:trade', { gameId, cardId: after[0]!.id })).ok).toBe(false);
   });
 
+  it('refuses a second trade on the same turn when trades are unlimited', async () => {
+    const { host, gameId, hostView, guestSeen } = await table({ trade: 'unlimited' });
+    const first = await ask(host, 'game:trade', { gameId, cardId: hostView.players.find((p) => p.name === 'Host')!.hand[0]!.id });
+    expect(first.ok).toBe(true);
+    const second = await ask(host, 'game:trade', { gameId, cardId: first.data!.gameState.players.find((p) => p.name === 'Host')!.hand[0]!.id });
+    expect(second.ok).toBe(false);
+    expect(second.error).toContain('once a turn');
+    await settle();
+    expect(guestSeen).toHaveLength(1);
+  });
+
   // Skip and trade are for good: undo cannot take one back, and cannot refund it.
   it('does not let undo take back a trade, even after a card was played before it', async () => {
     const { host, gameId, hostView } = await table({ trade: 'unlimited' }, true);

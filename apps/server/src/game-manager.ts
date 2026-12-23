@@ -1076,6 +1076,7 @@ export class GameManager {
       drawPile,
       currentPlayerIndex,
       cardsPlayedThisTurn,
+      tradedThisTurn: kickedPlayerIndex === gameState.currentPlayerIndex ? false : gameState.tradedThisTurn,
       statistics: {
         ...gameState.statistics,
         players: Object.fromEntries(players.map((player) => [

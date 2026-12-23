@@ -50,6 +50,7 @@ export function cheatStatuses(state: GameState, playerId: string | null, selecte
     else if ((kind === 'skip' || kind === 'hint') && !mine) reason = 'Only on your turn';
     else if (kind === 'skip' && state.cardsPlayedThisTurn > 0) reason = 'Only before you play a card this turn';
     else if (kind === 'trade' && !state.isSolitaire && !mine) reason = 'Only on your turn';
+    else if (kind === 'trade' && state.tradedThisTurn) reason = state.isSolitaire ? 'Play a card before you trade again' : 'Only once a turn';
     else if (kind === 'trade' && state.drawPile.length === 0) reason = 'The draw pile is empty';
     else if (kind === 'trade' && !selectedCardId) reason = 'Select a card in your hand first';
     out.push({ kind, limit, used, available: !reason, ...(reason ? { reason } : {}) });

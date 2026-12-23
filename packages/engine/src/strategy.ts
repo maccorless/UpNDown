@@ -17,6 +17,8 @@ export interface Observation {
   isSolitaire: boolean;
   myTurn: boolean;
   canSkip: boolean;
+  // A skip now would complete a full round of skips, which loses the game. Absent means no.
+  skipLoses?: boolean | undefined;
   canTrade: boolean;
   // Other players' reactions on each pile (public, part of what a player sees). Absent when the table does not use them.
   reactions?: ReactionState | undefined;
@@ -42,7 +44,8 @@ export function observe(state: GameState, playerId: string, reactions?: Reaction
     isSolitaire: state.isSolitaire,
     myTurn,
     canSkip: myTurn && !state.isSolitaire && state.cardsPlayedThisTurn === 0 && available('skip', stats?.skipsUsed ?? 0),
-    canTrade: myTurn && state.drawPile.length > 0 && available('trade', stats?.tradesUsed ?? 0),
+    skipLoses: !state.isSolitaire && (state.consecutiveSkips ?? 0) + 1 >= state.players.length,
+    canTrade: myTurn && !state.tradedThisTurn && state.drawPile.length > 0 && available('trade', stats?.tradesUsed ?? 0),
     ...(reactions ? { reactions: Object.fromEntries(Object.entries(reactions).filter(([id]) => id !== playerId)) } : {}),
     ...(played ? { played: [...played] } : {})
   };
@@ -188,8 +191,8 @@ export function chooseAction(obs: Observation, weights: StrategyWeights = DEFAUL
   const best = redirect ? ranked.find((p) => p.cardId === redirect.cardId && p.pileId === redirect.pileId) ?? first : first;
 
   // Before a card is played this turn: if the minimum cannot be met from this hand, skipping first (while the game is still
-  // being played) is the one thing that saves the turn.
-  if (!obs.isSolitaire && obs.canSkip && needed > 0 && (!best || best.score < -500)) return { type: 'skip' };
+  // being played) is the one thing that saves the turn. Never when that skip would itself lose the game: playing on at least leaves a chance.
+  if (!obs.isSolitaire && obs.canSkip && !obs.skipLoses && needed > 0 && (!best || best.score < -500)) return { type: 'skip' };
   // A card that no pile will take is dead weight: trade it for an unseen one when the game allows.
   if (obs.canTrade) {
     const dead = obs.hand.find((card) => !playableSomewhere(card, obs.piles));
