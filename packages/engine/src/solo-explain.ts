@@ -9,12 +9,30 @@ const fits = (card: number, top: number, pile: number): boolean => back(card, to
 const steps = (n: number): string => `${n} step${n === 1 ? '' : 's'}`;
 const pileWord = (pile: number, top: number): string => `${up(pile) ? 'up' : 'down'} pile showing ${top}`;
 // The robot's worth has a little added for getting far, so the smallest numbers are not told apart, and only an exact answer may say never or always.
-const chance = (value: number): string => (value < 0.02 ? 'under 2%' : `about ${Math.min(99, Math.round(value * 100))}%`);
+const percent = (value: number): string => (value < 0.02 ? 'under 2%' : `about ${Math.min(99, Math.round(value * 100))}%`);
+
+// The robot's worths put plays in the right order but are not the share of games it wins: too low with a hand of 8, too high with 7, most of all early in a
+// game. These numbers turn a worth into that share: start + slope x the worth's log-odds + deck x (cards left / 98), as log-odds. Fitted to 5,000 (hand of 8)
+// and 1,500 (hand of 7) games of the robot's own, for the network in models/solo-brain.bin: a new network needs new numbers.
+const SHARE: Record<number, { start: number; slope: number; deck: number }> = {
+  7: { start: -0.0375, slope: 1.0438, deck: -0.5054 },
+  8: { start: 0.3421, slope: 1.065, deck: 0.4246 }
+};
+
+// A worth as the chance of winning to show a player. Exact worths, and hands of any other size, are left as they are. It never changes which play is better.
+export function soloWinChance(view: SoloView, worth: number): number {
+  const fit = SHARE[view.hand.length];
+  if (!fit || view.unseen.length <= SOLO_EXACT_AT) return worth;
+  const w = Math.min(0.995, Math.max(0.005, worth));
+  const odds = fit.start + fit.slope * Math.log(w / (1 - w)) + (fit.deck * (view.hand.length + view.unseen.length)) / 98;
+  return 1 / (1 + Math.exp(-odds));
+}
 
 export function explainSoloChoice(view: SoloView, ranked: readonly SoloChoice[]): string[] {
   const best = ranked[0];
   if (!best) return [];
   const { card, pile, value } = best;
+  const chance = (worth: number): string => percent(soloWinChance(view, worth));
   const top = view.tops[pile]!;
   const rest = view.hand.filter((c) => c !== card);
   const tops = view.tops.map((t, k) => (k === pile ? card : t));

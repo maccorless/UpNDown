@@ -1,6 +1,6 @@
 import { normalSolitaireSettings, type FoundationPile } from '@upndown/shared-types';
 import { describe, expect, it } from 'vitest';
-import { buildDeck, createStartedGameState, explainSoloChoice, isValidPlay, loadSoloBrain, shuffle, soloBrainFits, soloBrainRank, soloViewOf, type SoloChoice, type SoloView } from '../src/index.js';
+import { buildDeck, createStartedGameState, explainSoloChoice, isValidPlay, loadSoloBrain, shuffle, soloBrainFits, soloBrainRank, soloViewOf, soloWinChance, type SoloChoice, type SoloView } from '../src/index.js';
 import { Eval, GONE, Node, Pos, UNSEEN } from '../src/solo-net.js';
 import { startOf } from '../src/solo-brain.js';
 import { tinyBrainFile } from './tiny-brain.js';
@@ -180,6 +180,22 @@ describe('what is said about the robot\'s choice', () => {
     expect(say({ tops: [50, 50, 100, 100], hand: [53], unseen: many }, [53, 0, 0]).at(-1)).toContain('under 2%');
     expect(say({ tops: [50, 50, 100, 100], hand: [53], unseen: [60] }, [53, 0, 1]).at(-1)).toMatch(/the game is won whatever order/);
     expect(say({ tops: [50, 50, 100, 100], hand: [53], unseen: [60] }, [53, 0, 0.0001]).at(-1)).toMatch(/can no longer be won/);
+  });
+  it('shows the share of games won, not the raw worth, and leaves exact answers alone', () => {
+    const cards = (from: number, n: number): number[] => Array.from({ length: n }, (_, i) => from + i);
+    const view = (hand: number, unseen: number): SoloView => ({ tops: [1, 1, 100, 100], hand: cards(2, hand), unseen: cards(12, unseen) });
+    // At the start, over the games it was measured on: worth 57% and 75% won with a hand of 8, worth 46% and 34% won with 7.
+    expect(soloWinChance(view(8, 90), 0.57)).toBeCloseTo(0.74, 1);
+    expect(soloWinChance(view(7, 91), 0.46)).toBeCloseTo(0.34, 1);
+    expect(say(view(8, 88), [2, 0, 0.57]).at(-1)).toMatch(/at about 7\d%\.$/);
+    for (const [hand, unseen] of [[8, 2], [7, 0], [6, 50]] as const) expect(soloWinChance(view(hand, unseen), 0.4)).toBe(0.4);
+    for (const hand of [7, 8]) for (const unseen of [3, 40, 85]) {
+      const shown = [0, 0.01, 0.1, 0.3, 0.5, 0.7, 0.9, 0.99, 1].map((w) => soloWinChance(view(hand, unseen), w));
+      expect(shown).toEqual([...shown].sort((a, b) => a - b));
+      expect(shown[0]).toBeLessThan(0.02);
+      expect(shown.at(-1)).toBeGreaterThan(0.985);
+      expect(shown.at(-1)).toBeLessThan(1);
+    }
   });
   it('gives one to three sentences for any choice', () => {
     const random = seeded(11);
