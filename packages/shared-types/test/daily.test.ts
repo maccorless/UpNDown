@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailyBinOf, dailyDateOfRun, dailyDayNumber, dailyDealSettings, dailyLabel, dailyRunId, dailyShareBeaten, undoLimitOf, cheatLimitOf, CHEAT_KINDS } from '../src/index.js';
+import { dailyBinOf, dailyDateOf, dailyDateOfRun, dailyDayNumber, dailyDealSettings, dailyLabel, dailyRunId, dailyShareBeaten, normalSolitaireSettings, undoLimitOf, cheatLimitOf, CHEAT_KINDS } from '../src/index.js';
 
 describe('the Daily Deal', () => {
   it('numbers days from 1 Jan 2026 and refuses strings that are not dates', () => {
@@ -16,9 +16,17 @@ describe('the Daily Deal', () => {
   });
 
   it('is played at Normal settings with undo and every cheat off', () => {
-    expect(dailyDealSettings).toMatchObject({ maxCardValue: 99, handSize: 7, minCardsPerTurn: 2 });
-    expect(undoLimitOf(dailyDealSettings, true)).toBe('off');
-    for (const kind of CHEAT_KINDS) expect(cheatLimitOf(dailyDealSettings, kind)).toBe('off');
+    const today = dailyDealSettings('2026-12-25');
+    expect(today).toMatchObject({ minCardValue: 2, maxCardValue: 99, handSize: normalSolitaireSettings.handSize, minCardsPerTurn: 2 });
+    expect(undoLimitOf(today, true)).toBe('off');
+    for (const kind of CHEAT_KINDS) expect(cheatLimitOf(today, kind)).toBe('off');
+  });
+
+  it('has a hand of 7 up to 24 December 2026 and 8 from the 25th, by the UTC date', () => {
+    const hand = (date: string): number => dailyDealSettings(date).handSize;
+    expect(['2026-01-01', '2026-12-09', '2026-12-24', '2026-12-25', '2026-12-31', '2027-01-01'].map(hand)).toEqual([7, 7, 7, 8, 8, 8]);
+    expect(hand(dailyDateOf(Date.parse('2026-12-24T23:59:59.999Z')))).toBe(7);
+    expect(hand(dailyDateOf(Date.parse('2026-12-25T00:00:00Z')))).toBe(8);
   });
 
   it('says what share of the day a score beat', () => {

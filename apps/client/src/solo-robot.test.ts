@@ -61,11 +61,13 @@ describe('the solitaire robot behind the hint', () => {
   });
 
   // The owner's rule: nothing a person could not know may be used.
-  it('sends only the pile tops, the hand and the set of unseen cards, and reshuffling the draw pile changes neither that nor the hint', async () => {
+  it.each([7, 8])('sends only the pile tops, the hand and the set of unseen cards, and reshuffling the draw pile changes neither that nor the hint (a hand of %i)', async (handSize) => {
     withWorker(thinks);
-    const state = deal();
+    const state = deal({ handSize });
     const first = await soloHint(state, 'solo');
     const message = sent[0]!;
+    expect(message.view.hand).toHaveLength(handSize);
+    expect(message.view.unseen).toHaveLength(98 - handSize);
     expect(Object.keys(message).sort()).toEqual(['id', 'view']);
     expect(Object.keys(message.view).sort()).toEqual(['hand', 'tops', 'unseen']);
     expect(message.view.unseen).toEqual([...message.view.unseen].sort((a, b) => a - b));
@@ -78,7 +80,7 @@ describe('the solitaire robot behind the hint', () => {
 
   it('is not asked in any other solitaire game', async () => {
     withWorker(thinks);
-    for (const over of [{ maxCardValue: 59 }, { handSize: 8 }, { wildCards: 2 }]) {
+    for (const over of [{ maxCardValue: 59 }, { handSize: 6 }, { handSize: 9 }, { wildCards: 2 }]) {
       const state = deal(over);
       expect(await soloHint(state, 'solo')).toEqual(written(state));
     }

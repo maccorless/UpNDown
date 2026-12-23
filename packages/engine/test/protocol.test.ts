@@ -32,9 +32,10 @@ describe('the stage tables', () => {
     }
   });
 
-  it('make stage 3 the Normal solitaire preset and the shipped multiplayer defaults, with solitaire refilling and tables not', () => {
+  it('make stage 3 a full-deck solitaire game with a hand of 7 and the shipped multiplayer defaults, with solitaire refilling and tables not', () => {
     for (const t of REAL_TABLES) {
-      const shipped = t.players === 1 ? normalSolitaireSettings : defaultMultiplayerSettings;
+      // Solitaire training was measured on a hand of 7, and does not follow the Normal preset.
+      const shipped = t.players === 1 ? { ...normalSolitaireSettings, handSize: 7 } : defaultMultiplayerSettings;
       expect(t.settings.maxCardValue, t.id).toBe(shipped.maxCardValue);
       expect(t.settings.minCardValue, t.id).toBe(shipped.minCardValue);
       expect(t.settings.handSize, t.id).toBe(shipped.handSize);

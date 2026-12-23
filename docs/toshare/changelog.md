@@ -6,6 +6,7 @@ Created: 09-Nov-2026 19:09 CST
 
 | Date | ID | Change |
 |------|----|--------|
+| 2026-12-23 | — | Feat: solitaire at Normal now has a hand of 8, and Hard a hand of 7 (they were 7 and 6). Tables do not change. Saved settings stay as they are: if you saved Normal with 7 cards, Settings now calls that level Hard, and it is the same game; one saved with 6 cards shows as Custom. The Daily Deal has a hand of 8 from 25 December 2026 (UTC). The strong solitaire hints work at both levels, and Speedrunner counts solitaire wins at 7 or 8 cards, so no badge is lost |
 | 2026-12-23 | — | Fix: robots, hints at a table and solitaire hints handle wild cards better. Once the minimum is played, a robot keeps its wild card and ends the turn; and a wild card no longer counts as the partner of a 10. On 20,000 deals each, robots won 0.5 to 2.0 points more games at two players and 0.8 to 4.0 at four, most with 4 wild cards. Games without wild cards do not change |
 | 2026-12-23 | — | Fix: when the server refuses a message it cannot read (a game ID like AB-123, a name with no visible letters), the player sees one plain sentence and not a block of code, and neither the reply nor the log can grow with the message (16 KB could make 1.9 MB) |
 | 2026-12-23 | — | Chore: outdated packages updated (zod 4, Vitest 4, jsdom 29 and development tools); `npm audit` lists no problems, from 17. Saved settings and games read as before |

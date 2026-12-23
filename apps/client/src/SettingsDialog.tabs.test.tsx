@@ -6,8 +6,8 @@ import { SettingsDialog } from './SettingsDialog.js';
 
 function open(settings: GameSettings, { mode = 'multiplayer', editable = true }: { mode?: 'solitaire' | 'multiplayer'; editable?: boolean } = {}) {
   const fns = { onChange: vi.fn(), onSave: vi.fn(), onClose: vi.fn(), onToggleSounds: vi.fn(), onToggleArrows: vi.fn(), onChangeAutoMarks: vi.fn() };
-  render(<SettingsDialog mode={mode} open settings={settings} editable={editable} validationError={null} {...fns} enableSounds showArrows autoMarks={[]} />);
-  return fns;
+  const { unmount } = render(<SettingsDialog mode={mode} open settings={settings} editable={editable} validationError={null} {...fns} enableSounds showArrows autoMarks={[]} />);
+  return { ...fns, unmount };
 }
 const mineTab = () => screen.getByRole('tab', { name: /My settings/ });
 
@@ -123,6 +123,28 @@ describe('game rules, learned in order', () => {
   it('leaves out that section, and the per-turn count, in solitaire', () => {
     open({ ...defaultSolitaireSettings }, { mode: 'solitaire' });
     expect(screen.queryByRole('heading', { name: 'Who can play?' })).toBeNull();
-    expect(screen.getByRole('radio', { name: /Normal.*98 cards, hand of 7$/ })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /Normal.*98 cards, hand of 8$/ })).toBeTruthy();
+  });
+
+  it('gives solitaire a hand of 8 at Normal and 7 at Hard, and a table 7 and 6', async () => {
+    const pick = async (mode: 'solitaire' | 'multiplayer', name: RegExp) => {
+      const { onChange, unmount } = open(mode === 'solitaire' ? { ...defaultSolitaireSettings } : defaultMultiplayerSettings, { mode });
+      await userEvent.click(screen.getByRole('radio', { name }));
+      unmount();
+      return onChange.mock.lastCall?.[0];
+    };
+    expect(await pick('solitaire', /Normal/)).toMatchObject({ maxCardValue: 99, handSize: 8 });
+    expect(await pick('solitaire', /Hard/)).toMatchObject({ maxCardValue: 99, handSize: 7, minCardsPerTurn: 2 });
+    expect(await pick('multiplayer', /Hard/)).toMatchObject({ maxCardValue: 99, handSize: 6, minCardsPerTurn: 3 });
+    open(defaultMultiplayerSettings);
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: /Normal.*98 cards, hand of 7, play 2/ }).checked).toBe(true);
+  });
+
+  it.each([[8, 'Normal'], [7, 'Hard'], [6, 'Custom']])('names saved solitaire settings with a hand of %i %s, and leaves them alone', (handSize, level) => {
+    const { onChange } = open({ ...defaultSolitaireSettings, maxCardValue: 99, handSize, minCardsPerTurn: 2 }, { mode: 'solitaire' });
+    const chosen = screen.getAllByRole<HTMLInputElement>('radio').filter((r) => r.name === 'settings-preset' && r.checked).map((r) => r.value);
+    expect(chosen).toEqual(level === 'Custom' ? [] : [level.toLowerCase()]);
+    expect(document.getElementById('settings-summary')!.textContent).toContain(`${level}: 98-card deck (2 to 99), hand of ${handSize}`);
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

@@ -10,7 +10,7 @@ const DAILY_SALT = 0x5eed_da11;
 export function dailyDeck(date: string): Card[] {
   const day = dailyDayNumber(date);
   if (day === null) throw new Error(`Not a date: ${date}`);
-  return shuffleWith(buildDeck(dailyDealSettings), seededRandom((DAILY_SALT ^ Math.imul(day + 1, 0x9e3779b1)) >>> 0));
+  return shuffleWith(buildDeck(dailyDealSettings(date)), seededRandom((DAILY_SALT ^ Math.imul(day + 1, 0x9e3779b1)) >>> 0));
 }
 
 export const DAILY_PLAYER_ID = 'solo-player';
@@ -21,7 +21,7 @@ export function newDailyState(date: string): GameState {
     gameId: 'SOLITAIRE',
     hostId: DAILY_PLAYER_ID,
     players: [{ id: DAILY_PLAYER_ID, name: 'You', color: 'cyan' as const }],
-    settings: dailyDealSettings,
+    settings: dailyDealSettings(date),
     isSolitaire: true,
     deck: dailyDeck(date)
   });

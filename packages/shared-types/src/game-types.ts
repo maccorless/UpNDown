@@ -309,9 +309,9 @@ export const defaultSolitaireSettings: GameSettings = {
   allowCardLookup: false
 };
 
-// The Normal preset for solitaire. The training benchmark, the tuning report and the "standard settings" in the badges all mean
-// this, so it stays put when the default moves.
-export const normalSolitaireSettings: GameSettings = { ...defaultSolitaireSettings, maxCardValue: 99, handSize: 7, minCardsPerTurn: 2 };
+// The Normal preset for solitaire: a hand of 8. (Until version 1.83 it was 7, which is the Hard preset now.) Work measured on the
+// hand of 7, such as the training tables and the solitaire paper, names its hand itself and does not follow this.
+export const normalSolitaireSettings: GameSettings = { ...defaultSolitaireSettings, maxCardValue: 99, handSize: 8, minCardsPerTurn: 2 };
 
 // Cards in the deck for these settings (every value from the lowest to the highest). The four foundation piles are
 // created separately and do not come out of it.

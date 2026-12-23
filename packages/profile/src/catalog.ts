@@ -47,7 +47,7 @@ const won = (r: ResultRow): boolean => r.outcome === 'won';
 const cheatsUsed = (r: ResultRow): number => r.skips + r.trades + r.lookups + r.hints;
 const local = (r: ResultRow, c: Ctx) => localParts(r.endedAtMs, c.tz);
 // The standard deck has 98 cards (2 to 99); one with wild cards in it is bigger, and not standard.
-const standard = (r: ResultRow): boolean => `${r.handSize}/${r.minCardsPerTurn}/${r.maxCard}` === config.standardDifficulty && r.cardsTotal === r.maxCard - 1;
+const standard = (r: ResultRow): boolean => (config.standardDifficulty[r.mode] as readonly string[]).includes(`${r.handSize}/${r.minCardsPerTurn}/${r.maxCard}`) && r.cardsTotal === r.maxCard - 1;
 const palindrome = (s: string): boolean => s === [...s].reverse().join('');
 const two = (n: number): string => String(n).padStart(2, '0');
 

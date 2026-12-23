@@ -54,9 +54,16 @@ describe('downloading the solitaire robot when a game starts', () => {
 
   it('downloads nothing with no game, hints off, a single hint already used, the Daily Deal or other rules', async () => {
     const used = recordCheatUse(game('once'), SOLO_PLAYER_ID, 'hint');
-    const others = [{ maxCardValue: 59 }, { minCardValue: 3 }, { handSize: 6 }, { handSize: 8 }, { wildCards: 1 }].map((over) => game('unlimited', over));
+    const others = [{ maxCardValue: 59 }, { minCardValue: 3 }, { handSize: 6 }, { handSize: 9 }, { wildCards: 1 }].map((over) => game('unlimited', over));
     for (const state of [null, game('off'), used, newDailyGame('2026-12-22'), ...others]) { vi.resetModules(); await play(state); }
     expect(workers).toHaveLength(0);
+  });
+
+  it('downloads the one file once for a hand of 8 and a hand of 7, and keeps it between them', async () => {
+    const { show } = await play(game('unlimited', { handSize: 8 }));
+    show(game('unlimited', { handSize: 7 }), 'run-2');
+    expect(files()).toEqual([FILE]);
+    expect(running()).toBe(1);
   });
 
   it('starts as soon as hints are switched on in the middle of a game', async () => {
@@ -96,7 +103,7 @@ describe('downloading the solitaire robot when a game starts', () => {
   it('lets go of the robot, even half downloaded, when a game with other rules starts, and ignores what it says after that', async () => {
     const { show, robotDownload } = await play(game('unlimited'));
     workers[0]!.say({ downloading: { percent: 10 } });
-    show(game('unlimited', { handSize: 8 }), 'run-2');
+    show(game('unlimited', { handSize: 9 }), 'run-2');
     expect(running()).toBe(0);
     expect(robotDownload()).toBeNull();
     show(game('unlimited'), 'run-3');
@@ -148,7 +155,7 @@ describe('in the app', () => {
     await open('off');
     await user.click(await screen.findByTestId('mode-solitaire'));
     await user.click(await screen.findByTestId('start-solitaire'));
-    expect(screen.getAllByTestId(/hand-card-/)).toHaveLength(7);
+    expect(screen.getAllByTestId(/hand-card-/)).toHaveLength(8);
     expect(workers).toHaveLength(0);
   });
 });

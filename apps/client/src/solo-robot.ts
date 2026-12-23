@@ -3,10 +3,10 @@ import type { GameState } from '@upndown/shared-types';
 
 // The solitaire robot, for hints in the solitaire games it has a network for. It thinks in a worker (solo-robot.worker.ts).
 
-// The networks: each is made for one set of rules, in a file of its own, downloaded only for a game with those rules.
+// The networks: each is for the games it `fits`, in a file of its own, downloaded only for such a game.
 interface RobotModel { fits: (state: GameState) => boolean; file: string }
 const MODELS: readonly RobotModel[] = [
-  { fits: soloBrainFits, file: '/models/solo-brain.bin' } // standard: cards 2 to 99, a hand of 7, no wild cards
+  { fits: soloBrainFits, file: '/models/solo-brain.bin' } // cards 2 to 99, a hand of 7 or 8, no wild cards
 ];
 const modelFor = (state: GameState): RobotModel | undefined => MODELS.find((model) => model.fits(state));
 

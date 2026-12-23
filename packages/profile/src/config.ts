@@ -35,5 +35,6 @@ export const config = {
   // the simulator has no human pacing (see docs/plans/2026-11-17-achievement-tuning-report.md).
   speedMs: [10 * 60_000, 7 * 60_000, 5 * 60_000],
   tableFlipCards: 20,
-  standardDifficulty: '7/2/99'
+  // Hand, cards a turn and highest card of the standard settings. Solitaire's were a hand of 7 and are 8 now: both count, so no badge is lost.
+  standardDifficulty: { solitaire: ['7/2/99', '8/2/99'], multiplayer: ['7/2/99'] }
 } as const;

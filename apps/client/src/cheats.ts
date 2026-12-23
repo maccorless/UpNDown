@@ -157,7 +157,7 @@ function hintWithoutReasons(action: Action, state: GameState, playerId: string |
   return { text: 'Hint: no play is possible.' };
 }
 
-// Solitaire is played in the browser, so its hint is worked out here. The standard game (cards 2 to 99, a hand of 7, no wild cards) asks the solitaire
+// Solitaire is played in the browser, so its hint is worked out here. The full deck (cards 2 to 99, a hand of 7 or 8, no wild cards) asks the solitaire
 // robot (solo-robot.ts), which also remembers the cards played. Any other game, or a robot that cannot answer, uses the screen-only network when its file can
 // be fetched (about 2 MB, once, the first time it is needed) and the written strategy otherwise (offline, or any failure). None of them is told the draw order.
 let soloNetwork: Promise<Network | null> | null = null;

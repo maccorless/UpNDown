@@ -87,6 +87,15 @@ describe('badges that depend on the rules of the count', () => {
     expect(tierOf('speedrunner', [solo(590_000)])).toBe(1);
     expect(tierOf('speedrunner', [solo(290_000)])).toBe(3);
   });
+
+  // Normal solitaire went from a hand of 7 to 8: a badge earned at 7 must stay, and 8 earns it too. Tables stay at 7.
+  it('counts a hand of 7 or 8 for Speedrunner in solitaire, and 7 only at a table', () => {
+    const win = (mode: 'solitaire' | 'multiplayer', over = {}) => tierOf('speedrunner', [row({ mode, playerCount: mode === 'solitaire' ? 1 : 2, durationMs: 290_000, ...over })]);
+    expect([6, 7, 8, 9].map((handSize) => win('solitaire', { handSize }))).toEqual([0, 3, 3, 0]);
+    expect([6, 7, 8, 9].map((handSize) => win('multiplayer', { handSize }))).toEqual([0, 3, 0, 0]);
+    expect(win('solitaire', { handSize: 8, maxCard: 59, cardsTotal: 58 })).toBe(0);
+    expect(win('solitaire', { handSize: 8, cardsTotal: 99 })).toBe(0);
+  });
 });
 
 describe('time of day and calendar badges read the player\'s own clock', () => {

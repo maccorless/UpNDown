@@ -136,18 +136,18 @@ describe('the solitaire robot', () => {
     expect(() => loadSoloBrain(tinyBrainFile().slice(0, -4))).toThrow(/wrong length/);
   });
 
-  it('knows the standard game only, and is told the unseen cards from low to high', () => {
+  it('knows the full deck with a hand of 7 or 8 only, and is told the unseen cards from low to high', () => {
     const deal = (over = {}) => {
       const settings = { ...normalSolitaireSettings, ...over };
       return createStartedGameState({ gameId: 'S', hostId: 's', players: [{ id: 's', name: 'Me' }], settings, isSolitaire: true, deck: shuffle(buildDeck(settings), seeded(9)) });
     };
     const state = deal();
-    expect(soloBrainFits(state)).toBe(true);
-    for (const over of [{ maxCardValue: 59 }, { minCardValue: 3 }, { handSize: 8 }, { wildCards: 1 }]) expect(soloBrainFits(deal(over))).toBe(false);
+    for (const handSize of [7, 8]) expect(soloBrainFits(deal({ handSize }))).toBe(true);
+    for (const over of [{ maxCardValue: 59 }, { minCardValue: 3 }, { handSize: 6 }, { handSize: 9 }, { wildCards: 1 }]) expect(soloBrainFits(deal(over))).toBe(false);
     expect(soloBrainFits({ ...state, isSolitaire: false })).toBe(false);
     const view = soloViewOf(state);
     expect(view.unseen).toEqual([...view.unseen].sort((a, b) => a - b));
-    expect(view.unseen).toHaveLength(91);
+    expect(view.unseen).toHaveLength(90);
     expect(soloViewOf({ ...state, drawPile: [...state.drawPile].reverse() })).toEqual(view);
   });
 });

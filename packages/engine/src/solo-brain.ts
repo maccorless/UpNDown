@@ -5,7 +5,8 @@ export { loadSoloBrain, SOLO_BRAIN_MARK, type SoloBrain } from './solo-net.js';
 
 // The solitaire robot: a value network (solo-net.ts) that judges a position just after a card is played and before the next one is drawn, and a search that
 // averages over the cards that could be drawn, up to three draws ahead. It is given which cards are still unseen (what a player who remembers the
-// cards played knows) and never the order of the draw pile. Made for the standard game only: cards 2 to 99, a hand of 7, no wild cards.
+// cards played knows) and never the order of the draw pile. It plays cards 2 to 99 without wild cards, with a hand of 7 or 8:
+// it was trained on hands of 7 and plays both.
 // The Rust original is tools/solitaire/lab-search/src/search.rs.
 
 // What the robot is told. `unseen` is a set: its order means nothing and is never read.
@@ -312,10 +313,10 @@ export function soloBrainRank(net: SoloBrain, view: SoloView, options: SoloSearc
   return new Searcher(net, options).rank(p).map((x) => ({ ...x, value: (least = Math.min(least, x.value)) }));
 }
 
-// The standard game, the only one this robot knows.
+// The games this robot knows: Normal (a hand of 8) and Hard (7).
 export function soloBrainFits(state: GameState): boolean {
   const s = state.settings;
-  return state.isSolitaire && s.minCardValue === 2 && s.maxCardValue === 99 && s.handSize === 7 && !s.wildCards;
+  return state.isSolitaire && s.minCardValue === 2 && s.maxCardValue === 99 && (s.handSize === 7 || s.handSize === 8) && !s.wildCards;
 }
 
 // What the robot may know of a game: the pile tops, the hand, and which cards are in neither the hand nor the played cards.

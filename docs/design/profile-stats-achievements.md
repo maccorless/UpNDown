@@ -305,7 +305,7 @@ Sections 2 (guest history), 3 (claiming), 4 (offline queue), 9.2 (outbox), 9.3 (
 
 Judgment calls made during the build, for the owner to confirm:
 
-1. **Speedrunner counts any table size**, not solitaire only. Measured with the engine's own strategy, the default solitaire deck is almost never won (0%), so a solitaire-only badge could not be earned. Standard difficulty (hand 7, 2 a turn, cards up to 99) and no cheats still apply. See `docs/plans/2026-11-17-achievement-tuning-report.md`.
+1. **Speedrunner counts any table size**, not solitaire only. Measured with the engine's own strategy, the default solitaire deck is almost never won (0%), so a solitaire-only badge could not be earned. Standard difficulty (hand 7, 2 a turn, cards up to 99) and no cheats still apply. Since version 1.83, when Normal solitaire went to a hand of 8, solitaire counts at a hand of 7 or 8 with the same times, so no earned badge is lost; tables count at 7 only. See `docs/plans/2026-11-17-achievement-tuning-report.md`.
 2. **Time thresholds are guesses.** Speedrunner times (10, 7, 5 minutes) and the Marathon length (an hour) have no data behind them: the simulator has no human pacing. Thresholds may only go down after release.
 3. **Up to five new badges are announced one by one; more than five become one "N new badges" toast.** The design said a backfill is one summary; the first game of a new player earns four or five, which deserves its own toasts.
 4. **The "sign in to keep this" nudge** is one extra line on the first toast, at most once a week per device, for guests only where sign-in exists.
