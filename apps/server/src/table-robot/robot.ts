@@ -8,8 +8,8 @@ const f = Math.fround;
 
 export const LOOK = { worlds: 16, keep: 4, gap: f(0.2), sure: 2.5, toEnd: 12, trust: 16 };
 const ALPHA = f(0.1);
-const worth = (p: ArrayLike<number>): number => { let s = 0; for (let k = 1; k < HEADS; k += 1) s = f(s + p[k]!); return f(p[0]! + f(f(ALPHA * s) / 7)); };
-const ended = (left: number): Float32Array => Float32Array.from(CUTS, (c) => (left <= c ? 1 : 0));
+export const worth = (p: ArrayLike<number>): number => { let s = 0; for (let k = 1; k < HEADS; k += 1) s = f(s + p[k]!); return f(p[0]! + f(f(ALPHA * s) / 7)); };
+export const ended = (left: number): Float32Array => Float32Array.from(CUTS, (c) => (left <= c ? 1 : 0));
 export interface Choice { action: Action; worth: number; over: boolean }
 
 /** The position after an action. `left` counts every card not yet played, `fits` my legal plays. */
@@ -69,7 +69,7 @@ export function choices(net: Net, ears: Ears, v: View): { choices: Choice[]; hea
   out.push(...swapped); return { choices: out, heard };
 }
 /** The last of the best. */
-const best = (c: readonly Choice[]): number => { let b = 0; for (let i = 1; i < c.length; i += 1) if (c[i]!.worth >= c[b]!.worth) b = i; return b; };
+export const best = (c: readonly Choice[]): number => { let b = 0; for (let i = 1; i < c.length; i += 1) if (c[i]!.worth >= c[b]!.worth) b = i; return b; };
 
 interface Guess { game: Game; back: Seed }
 /** A traded card goes back to any place in the pile with equal chance, as at the real table. */

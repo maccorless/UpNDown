@@ -7,14 +7,14 @@ const f = Math.fround;
 const CHOOSE: Float64Array[] = []; for (let n = 0; n < 128; n += 1) { const r = new Float64Array(12); r[0] = 1; for (let k = 1; k < 12; k += 1) r[k] = n === 0 ? 0 : CHOOSE[n - 1]![k - 1]! + CHOOSE[n - 1]![k]!; CHOOSE.push(r); }
 const choose = (n: number, k: number): number => (k > n ? 0 : CHOOSE[n]![k]!);
 /** Ways a person may mark: how many deeds late, and whether an empty pile may mean a level not ticked. The seventh is silence. */
-const LATE = [0, 0, 1, 1, 3, 3], PARTIAL = [false, true, false, true, false, true];
+export const LATE = [0, 0, 1, 1, 3, 3], PARTIAL = [false, true, false, true, false, true];
 export const SILENT = 6;
 const PRIOR = [0.2, 0.15, 0.2, 0.05, 0.15, 0.05, 0.2];
 const HELD = 1, PLAYED = 2;
 /** Each wild card still out has a place of its own after the numbers, from here on. Which is which means nothing. */
 export const WILD_SLOT = 101;
 /** Cards less likely to be held than the others, with their odds against theirs. */
-type Rare = { card: number; odds: number }[];
+export type Rare = { card: number; odds: number }[];
 
 const waysToTake = (rare: Rare): Float64Array => { const a = new Float64Array(12); a[0] = 1; for (const x of rare) for (let i = 11; i >= 1; i -= 1) a[i] = a[i]! + x.odds * a[i - 1]!; return a; };
 const handsOf = (sums: Float64Array, n: number, k: number): number => { let s = 0; for (let i = 0; i <= Math.min(k, 11); i += 1) s += sums[i] === 0 ? 0 : sums[i]! * choose(n, k - i); return s; };
@@ -29,7 +29,7 @@ function earns(reach: Reach, c: number, tops: readonly number[], marks: readonly
 const needed = (marks: readonly number[]): number => (marks[0]! > 0 ? 1 : 0) | (marks[1]! > 0 ? 2 : 0) | (marks[2]! > 0 ? 4 : 0) | (marks[3]! > 0 ? 8 : 0);
 
 /** The share of all k-card hands out of `unseen` that fit these marks, and with `odds`, each card's chance to be in a hand that fits. */
-function fit(reach: Reach, unseen: readonly number[], k: number, tops: readonly number[], marks: readonly number[], partial: boolean, rare: Rare, odds: Float32Array | null): number {
+export function fit(reach: Reach, unseen: readonly number[], k: number, tops: readonly number[], marks: readonly number[], partial: boolean, rare: Rare, odds: Float32Array | null): number {
   size.fill(0); own.fill(0); for (const c of unseen) { const m = earns(reach, c, tops, marks, partial); kind[c] = m; size[m]! += 1; }
   const need = needed(marks); let all = 0; const single = new Float64Array(rare.length); for (const x of rare) size[kind[x.card]!]! -= 1;
   for (let s = 0; s < 16; s += 1) {

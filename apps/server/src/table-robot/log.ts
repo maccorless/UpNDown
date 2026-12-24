@@ -33,11 +33,18 @@ const logSchema = z.object({ run: z.string().max(100), rows: z.array(z.array(cou
 const limitOf = (s: GameSettings, k: 'skip' | 'trade'): Limit => s.cheatLimits?.[k] ?? 'off';
 const settingsOf = (s: GameSettings): Settings => ({ lo: s.minCardValue, hi: s.maxCardValue, hand: s.handSize, minCards: s.minCardsPerTurn, refill: s.autoRefillHand, skip: limitOf(s, 'skip'), trade: limitOf(s, 'trade'), silent: s.silentTable ?? false, wilds: s.wildCards ?? 0 });
 
-// The tables the present network was trained for. Everywhere else the older robot plays.
+// The tables where the stronger robots play. Everywhere else the older robot does.
+// For two: the rules the network was trained for. For three to six the network learned from tables of robots alone, and beside people it is better than the
+// older robot only with wild cards or at Hard, and only while most of the table is robots (measured on 24 December 2026).
 export function tableRobotFits(state: GameState): boolean {
   const s = settingsOf(state.settings);
-  return !state.isSolitaire && state.players.length === 2 && s.lo === 2 && s.hi === 99 && s.hand === 7 && s.minCards === 2
-    && !s.refill && !s.silent && s.wilds <= WILD_CARDS_MAX;
+  if (state.isSolitaire || s.lo !== 2 || s.hi !== 99 || s.refill || s.silent || s.wilds > WILD_CARDS_MAX) return false;
+  const normal = s.hand === 7 && s.minCards === 2;
+  const seats = state.players.length;
+  if (seats === 2) return normal;
+  const robots = state.players.filter((p) => p.robot).length;
+  const hard = s.hand === 6 && s.minCards === 3;
+  return seats >= 3 && seats <= 6 && robots >= 2 && seats - robots <= 2 && (hard || (normal && s.wilds > 0));
 }
 
 // `cards` without `gone`, each taken out once: a hand can hold several wild cards.

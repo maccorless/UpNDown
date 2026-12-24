@@ -26,7 +26,7 @@
   - `robots.brain`, `hints.brain` (which strategy robots and hints use)
   - `last_ten.ready` (how many puzzles), `last_ten.first_weeks_only` (`LAST_TEN_KEY` missing or wrong), `last_ten.off` (no puzzle files), `last_ten.picture_failed`, `last_ten.counts_not_saved`
   - `last_ten.feed` (which partner took the feed), `last_ten.feed_key_ignored`, `last_ten.stats_key_ignored`
-  - `robots.table` (whether the table robot for two is on, and any failure of its thread; after a failure the older robot plays and a new thread may start 10 seconds later). A missing network file (at start), a file that will not load (when the first game for it starts) and thread failures are logged at `warn`; `TABLE_ROBOT=off` is `info`
+  - `robots.table` (whether the table robots are on, one line for tables of two and one for larger tables, and any failure of their threads; after a failure the older robot plays and a new thread may start 10 seconds later). A missing network file (at start), a file that will not load (when the first game for it starts) and thread failures are logged at `warn`; `TABLE_ROBOT=off` is `info`
   - `game.robot_step` (with `tableRobot`: `moved` or `no answer`, and `ms`, how long the table waited for it, when that robot was asked)
   - `cors.origin_rejected` (names the refused origin)
 

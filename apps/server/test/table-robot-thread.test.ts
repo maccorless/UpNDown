@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadTableRobot, startLog, viewOf, type View } from '../src/table-robot/index.js';
 import { RobotThread, type ThreadOptions } from '../src/table-robot/thread.js';
-import { boardOf, fixtureGames, seedOf, startOf } from './helpers/table-robot.js';
+import { boardOf, fixtureGames, manyGames, seedOf, startOf } from './helpers/table-robot.js';
 
 vi.mock('node:fs', async (original) => { const fs = await original<typeof import('node:fs')>(); return { ...fs, existsSync: vi.fn(fs.existsSync) }; });
 
@@ -89,6 +89,22 @@ describe('the thread the table robot thinks in', () => {
   });
 });
 
+describe('one robot for two, another for more', () => {
+  it('answers a view of each kind with its own network', async () => {
+    const robot = loadTableRobot({}, () => undefined, { limitMs: 30_000 })!;
+    for (const g of [fixtureGames().find((x) => !x.people[0])!, ...manyGames()]) {
+      const start = startOf(g);
+      const seen = viewOf(startLog({ ...start, players: start.players.map((p) => ({ ...p, robot: true })) }, 'run', {}), start, 0, 'run', boardOf(g.moves[0]!.marks))!;
+      seen.public.people = g.people;
+      const action = await robot.choose(seen);
+      expect(action).not.toBeNull();
+      // The robot for more than two has no chance of its own, so its move is known.
+      if (g.people.length > 2) expect(action!.type === 'trade' ? `T${action!.card}` : action!.type === 'skip' ? 'S' : move(action!)).toBe(g.moves[0]!.move);
+    }
+    robot.stop();
+  }, 60_000);
+});
+
 describe('switching the table robot off', () => {
   it('is on by default, and off with TABLE_ROBOT=off, with ROBOT_BRAIN=heuristic, or without its file', () => {
     const on = loadTableRobot({});
@@ -100,15 +116,15 @@ describe('switching the table robot off', () => {
 
   it('warns when its file is missing or will not load, so that a deploy without it is noticed; switched off is no warning', async () => {
     const levels = (env: NodeJS.ProcessEnv): string[] => { const out: string[] = []; loadTableRobot(env, (_message, level) => out.push(level))?.stop(); return out; };
-    expect(levels({})).toEqual(['info']);
+    expect(levels({})).toEqual(['info', 'info']);
     expect(levels({ TABLE_ROBOT: 'off' })).toEqual(['info']);
     vi.mocked(existsSync).mockReturnValue(false);
-    expect(levels({})).toEqual(['warn']);
+    expect(levels({})).toEqual(['warn', 'warn']);
     vi.mocked(existsSync).mockRestore();
     const said: string[] = [];
     const broken = loadTableRobot({ TABLE_ROBOT_PATH: fileURLToPath(import.meta.url) }, (_message, level) => said.push(level))!;
-    broken.warm();
-    await expect.poll(() => said, { timeout: 20_000 }).toEqual(['info', 'warn']);
+    broken.warm(2);
+    await expect.poll(() => said, { timeout: 20_000 }).toEqual(['info', 'info', 'warn']);
     broken.stop();
   }, 30_000);
 });

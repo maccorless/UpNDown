@@ -54,6 +54,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await openProfile(page);
     for (const tab of ['Statistics', 'Achievements']) {
       await page.getByRole('tab', { name: new RegExp(`^${tab}`) }).click();
+      // The profile fades in: colours are only right once that has ended.
+      await page.evaluate(() => Promise.all(document.getAnimations().filter((x) => x.effect?.getComputedTiming().endTime !== Infinity).map((x) => x.finished.catch(() => undefined))));
       const analysis = await new AxeBuilder({ page }).analyze();
       expect(analysis.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual([]);
     }

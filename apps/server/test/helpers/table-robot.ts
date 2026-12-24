@@ -7,15 +7,17 @@ import type { Deed, View } from '../../src/table-robot/index.js';
 // table, the seed of its chance and the move it chose. `people` says which seats marked like a person. A wild card is 0. A move is P card:pile, E, S or T card,
 // and `at` is the place in the draw pile that a traded card was swapped with. The first three games are at the standard rules.
 type Limit = 'off' | 'once' | 'unlimited';
-export interface FixtureGame { people: boolean[]; deck: number[]; wilds?: number; skip?: Limit; trade?: Limit; moves: { seed: string; move: string; marks: number[][]; at?: number }[] }
+export interface FixtureGame { people: boolean[]; deck: number[]; wilds?: number; skip?: Limit; trade?: Limit; hard?: boolean; moves: { seed: string; move: string; marks: number[][]; at?: number }[] }
 export const fixtureGames = (): FixtureGame[] => JSON.parse(readFileSync(new URL('../fixtures/table-robot-games.json', import.meta.url), 'utf8')) as FixtureGame[];
+// The same for three to six players (trace_many.rs), where the robot has no chance of its own, so no seeds.
+export const manyGames = (): FixtureGame[] => JSON.parse(readFileSync(new URL('../fixtures/table-robot-many.json', import.meta.url), 'utf8')) as FixtureGame[];
 export const seedOf = (hex: string) => ({ hi: parseInt(hex.slice(0, 8), 16), lo: parseInt(hex.slice(8), 16) });
 
 const LEVELS: (ReactionType | undefined)[] = [undefined, 'like', 'love', 'really_love'];
 export const boardOf = (marks: number[][]): ReactionState => Object.fromEntries(marks.map((row, i) => [`p${i}`, Object.fromEntries(row.flatMap((level, pile) => (level ? [[pile, LEVELS[level]!]] : [])))]));
 
-export function startOf(game: { people: boolean[]; deck: number[]; wilds?: number; skip?: Limit; trade?: Limit }): GameState {
-  const settings = { ...defaultMultiplayerSettings, wildCards: game.wilds ?? 0, cheatLimits: { ...defaultMultiplayerSettings.cheatLimits!, skip: game.skip ?? 'off', trade: game.trade ?? 'off' } };
+export function startOf(game: { people: boolean[]; deck: number[]; wilds?: number; skip?: Limit; trade?: Limit; hard?: boolean }): GameState {
+  const settings = { ...defaultMultiplayerSettings, ...(game.hard ? { handSize: 6, minCardsPerTurn: 3 } : {}), wildCards: game.wilds ?? 0, cheatLimits: { ...defaultMultiplayerSettings.cheatLimits!, skip: game.skip ?? 'off', trade: game.trade ?? 'off' } };
   const cards = buildDeck(settings);
   return createStartedGameState({
     gameId: 'TWOTWO', hostId: 'p0', settings, isSolitaire: false, deck: game.deck.map((v) => cards.splice(cards.findIndex((c) => c.value === v), 1)[0]!),

@@ -1,4 +1,4 @@
-// The rules for two players and what one seat knows (tools/tables/core/seat/src: rules.rs, view.rs, game.rs).
+// The rules and what one seat knows (tools/tables/core/seat/src: rules.rs, view.rs, game.rs). The rules and views are for any number of seats; a Game (a guessed table) is for two.
 //
 // HARD RULE: a View holds only what a person in that seat could know: what the whole table saw, and the seat's own cards. Never fill it with another
 // hand, with the cards or order of the draw pile, or with which card another player traded away.
@@ -21,13 +21,13 @@ export interface View { me: number; hand: number[]; public: Public; mine: Mine[]
 export const allows = (limit: Limit, used: number): boolean => limit === 'unlimited' || (limit === 'once' && used < 1);
 export const now = (g: Public): Moment => g.past[g.past.length - 1]!;
 export const required = (s: Settings, drawLeft: number): number => (drawLeft === 0 ? 1 : s.minCards);
-export const cardsLeft = (g: Public): number => { const m = now(g); return m.drawLeft + m.sizes[0]! + m.sizes[1]!; };
+export const cardsLeft = (g: Public): number => { const m = now(g); let n = m.drawLeft; for (const s of m.sizes) n += s; return n; };
 export const canEnd = (g: Public): boolean => { const m = now(g); return m.played >= required(g.settings, m.drawLeft); };
 export const canSkip = (g: Public): boolean => { const m = now(g); return m.played === 0 && allows(g.settings.skip, g.skips[m.turn]!); };
 /** At most one trade a turn, even where trades are unlimited. */
 export const canTrade = (g: Public): boolean => { const m = now(g); return m.drawLeft > 0 && tradesThisTurn(g) === 0 && allows(g.settings.trade, g.trades[m.turn]!); };
 /** Whether a skip now would be the one that completes the round and loses the game. */
-export const skipLoses = (g: Public): boolean => g.skipsInARow >= 1;
+export const skipLoses = (g: Public): boolean => g.skipsInARow >= now(g).sizes.length - 1;
 export const legal = (card: number, top: number, pile: number): boolean => (card === WILD ? true : pile < 2 ? card > top || card + 10 === top : card < top || card === top + 10);
 /** What the pile shows after a card is played on it: a wild card lands ten back, but never past 1 or 100. */
 export const landed = (card: number, top: number, pile: number): number => (card !== WILD ? card : pile < 2 ? Math.max(1, top - 10) : Math.min(100, top + 10));

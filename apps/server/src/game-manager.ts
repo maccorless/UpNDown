@@ -443,7 +443,7 @@ export class GameManager {
   importRoom(stored: StoredRoom, nowMs: number = Date.now()): boolean {
     if (this.rooms.has(stored.gameId) || stored.state.gamePhase !== 'playing') return false;
     const robotLog = this.hooks.tableRobot && tableRobotFits(stored.state) ? readLog(stored.robotLog, stored.state, stored.runId) : null;
-    if (robotLog) this.hooks.tableRobot?.warm();
+    if (robotLog) this.hooks.tableRobot?.warm(stored.state.players.length);
     this.rooms.set(stored.gameId, {
       gameState: stored.state,
       createdAtMs: nowMs,
@@ -672,7 +672,7 @@ export class GameManager {
     room.robotLog = null;
     if (this.hooks.tableRobot && started.gamePhase === 'playing' && started.players.some((p) => p.robot) && tableRobotFits(started)) {
       room.robotLog = startLog(started, room.runId, this.getReactions(gameId));
-      this.hooks.tableRobot.warm();
+      this.hooks.tableRobot.warm(started.players.length);
     }
     return started;
   }

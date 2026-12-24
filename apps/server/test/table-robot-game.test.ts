@@ -100,7 +100,7 @@ describe('a table of two with the table robot (rules)', () => {
 
   it('skips, trades and plays a wild card when the table robot says so', () => {
     const at = (over: Partial<MultiplayerSettings>, fits: (t: Table) => boolean): Table => {
-      for (let n = 0; n < 500; n += 1) { const t = table(fake(() => null).robot, over); toRobotsTurn(t); if (t.manager.robotToAct(t.gameId) && fits(t)) return t; }
+      for (let n = 0; n < 5000; n += 1) { const t = table(fake(() => null).robot, over); toRobotsTurn(t); if (t.manager.robotToAct(t.gameId) && fits(t)) return t; }
       throw new Error('no such deal');
     };
     const robotOf = (t: Table) => t.state().players.find((p) => p.robot)!;
@@ -149,6 +149,35 @@ describe('a table of two with the table robot (rules)', () => {
       expect(t.manager.robotStep(t.gameId, turnKey)).not.toBeNull(); // the older robot plays
     }
     expect(f.views).toEqual([]);
+  });
+
+  it.each([[2, { wildCards: 2 }], [3, { handSize: 6, minCardsPerTurn: 3 }], [5, { wildCards: 4, ...cheats('unlimited', 'unlimited') }]] as [number, Partial<MultiplayerSettings>][])('is asked at every step of a game by %i robots and a person, telling only what the seat could know', async (robots, over) => {
+    let t: Table;
+    const f = fake(byRule(() => t));
+    t = table(f.robot, over, robots);
+    expect(f.warmed()).toBe(1);
+    const played: number[] = [0]; // a wild card says nothing by its number
+    const away = new Map<number, number[]>();
+    let steps = 0;
+    for (let n = 0; n < 1500 && t.state().gamePhase === 'playing'; n += 1) {
+      const due = t.manager.robotToAct(t.gameId);
+      const before = t.state();
+      if (due) {
+        const wanted = await t.manager.askTableRobot(t.gameId, due.turnKey);
+        expect(wanted).toBeTruthy();
+        const view = f.views[f.views.length - 1]!;
+        assertOwnView(view, before, played, away.get(view.me));
+        expect(view.public.people).toEqual(before.players.map((p) => !p.robot));
+        if (wanted!.type === 'trade') away.set(view.me, [...(away.get(view.me) ?? []), wanted!.card]);
+        if (wanted!.type === 'play') played.push(wanted!.card);
+        expect(t.manager.robotStep(t.gameId, due.turnKey, wanted)).not.toBeNull();
+        t.manager.syncRobotReactions(t.gameId);
+        steps += 1;
+      } else personActs(t);
+      played.push(...t.state().foundationPiles.map((p) => p.topCard.value), ...(t.state().turnPlays ?? []).map((c) => c.value));
+    }
+    expect(t.state().gamePhase).not.toBe('playing');
+    expect(steps).toBeGreaterThan(10);
   });
 
   it('plays the older robot\'s move when there is no answer, a refused move, a card it does not hold, or a failure', async () => {

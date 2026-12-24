@@ -3,13 +3,15 @@ import { buildDeck, shuffle } from '@upndown/engine';
 import { defaultMultiplayerSettings, type GameSettings, type GameState } from '@upndown/shared-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { addDeed, readLog, startLog, tableRobotFits, undoDeed, viewOf, type TableLog } from '../src/table-robot/index.js';
+import { chooseAmongMany } from '../src/table-robot/many.js';
 import { Net } from '../src/table-robot/net.js';
 import { Robot } from '../src/table-robot/robot.js';
-import { assertOwnView, boardOf, doMove, fixtureGames, lockHidden, seedOf, startOf } from './helpers/table-robot.js';
+import { assertOwnView, boardOf, doMove, fixtureGames, lockHidden, manyGames, seedOf, startOf } from './helpers/table-robot.js';
 
 const modelFile = new URL('../../../packages/engine/models/table-two.bin', import.meta.url);
 let net: Net;
-beforeAll(() => { net = new Net(readFileSync(modelFile)); });
+let many: Net;
+beforeAll(() => { net = new Net(readFileSync(modelFile)); many = new Net(readFileSync(new URL('./table-many.bin', modelFile))); });
 
 describe('which tables the table robot plays at', () => {
   const at = (settings: Partial<GameSettings>, seats = 2): GameState => {
@@ -29,6 +31,53 @@ describe('which tables the table robot plays at', () => {
   ])('leaves %s to the older robot', (_name, settings, seats) => {
     expect(tableRobotFits(at(settings, seats))).toBe(false);
   });
+});
+
+describe('which larger tables the table robot plays at', () => {
+  const fits = (people: number, robots: number, settings: Partial<GameSettings>): boolean => {
+    const state = startOf({ people: Array.from({ length: people + robots }, (_, i) => i < people), deck: buildDeck(defaultMultiplayerSettings).map((c) => c.value) });
+    return tableRobotFits({ ...state, settings: { ...state.settings, ...settings } });
+  };
+  const wild = { wildCards: 1 }, hard = { handSize: 6, minCardsPerTurn: 3 };
+  it.each([[1, 2], [1, 3], [2, 2], [1, 4], [2, 3], [1, 5], [2, 4]])('plays beside %i people with %i robots, with wild cards or at Hard, and nowhere else', (people, robots) => {
+    for (const s of [wild, hard, { ...hard, wildCards: 4 }]) expect(fits(people, robots, s)).toBe(true);
+    for (const s of [{}, { ...wild, silentTable: true }, { ...wild, handSize: 8 }, { ...wild, minCardsPerTurn: 3 }, { ...hard, maxCardValue: 98 }, { ...hard, autoRefillHand: true }]) expect(fits(people, robots, s)).toBe(false);
+  });
+  it.each([[2, 1], [3, 1], [3, 2], [3, 3], [5, 1]])('leaves a table of %i people and %i robots to the older robot', (people, robots) => {
+    for (const s of [wild, hard]) expect(fits(people, robots, s)).toBe(false);
+  });
+});
+
+describe('the table robot for three to six from a history kept by the server', () => {
+  it('chooses the same moves as the version it was ported from, reads no hidden card, and is told nothing its seat could not know', () => {
+    const compared: Record<string, number> = {};
+    for (const game of manyGames()) {
+      const recorded = (s: GameState): GameState => lockHidden({ ...s, players: s.players.map((p) => ({ ...p, robot: true })) });
+      const played: number[] = [], away: number[][] = game.people.map(() => []);
+      let state = startOf(game);
+      const log = startLog(recorded(state), 'run', {});
+      for (const { move, marks, at } of game.moves) {
+        const seat = state.currentPlayerIndex;
+        const view = viewOf(log, state, seat, 'run', boardOf(marks))!;
+        // Which seats mark like people is not in the state here: every seat is recorded as a robot's.
+        view.public.people = game.people;
+        assertOwnView(view, state, played, away[seat]);
+        const { action } = chooseAmongMany(many, view);
+        expect(action.type === 'play' ? `P${action.card}:${action.pile}` : action.type === 'trade' ? `T${action.card}` : action.type === 'skip' ? 'S' : 'E').toBe(move);
+        const kind = /^[PT]0/.test(move) ? move.slice(0, 2) : move[0]!;
+        compared[kind] = (compared[kind] ?? 0) + 1;
+        expect(viewOf(readLog(JSON.parse(JSON.stringify(log)), recorded(state), 'run')!, state, seat, 'run', boardOf(marks))!.hand).toEqual(view.hand);
+        const { deed, after } = doMove(state, move, at);
+        if (deed.type === 'play') played.push(deed.card, ...after.foundationPiles.map((p) => p.topCard.value));
+        if (deed.type === 'trade') away[seat]!.push(Number(move.slice(1)));
+        if (after.gamePhase === 'playing') expect(addDeed(log, recorded(state), deed, recorded(after), boardOf(marks))).toBe(true);
+        state = after;
+      }
+      expect(state.gamePhase).not.toBe('playing');
+    }
+    expect(compared.P).toBeGreaterThan(300);
+    for (const kind of ['E', 'S', 'T', 'P0']) expect(compared[kind], kind).toBeGreaterThan(5);
+  }, 60_000);
 });
 
 describe('the table robot from a history kept by the server', () => {

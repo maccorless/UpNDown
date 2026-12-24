@@ -7,21 +7,24 @@ const CODES = 15, NEAR = 13, RESTS = 16, MARKS = 16, WILDS = 25, IN = 4 * D + PL
 export const CUTS = [0, 1, 3, 6, 12, 20, 35, 55];
 /** Where a card is: played, in my hand, or unseen in one of four grades (2 to 5) of the chance that the partner holds it. */
 export const GONE = 0, MINE = 1, IN_PILE = 1;
-const T03 = f(0.03), T12 = f(0.12), T40 = f(0.4);
+const T03 = f(0.03), T12 = f(0.12), T40 = f(0.4), T70 = f(0.7);
 export const grade = (p: number): number => (p < T03 ? 2 : p < T12 ? 3 : p < T40 ? 4 : 5);
 /** The row for the partner's mark: its level, whether the partner is a person, and whether my action moved the pile since. */
 export const markRow = (level: number, person: boolean, moved: boolean): number => level + (person ? 4 : 0) + (moved ? 8 : 0);
 /** The row for the wild cards: how many I hold and how many are still out. */
 export const wildRow = (mine: number, out: number): number => 5 * Math.min(mine, 4) + Math.min(out, 4);
+/** The row in the second table for an unseen card with three or more players: the chance that anybody holds it, and that the next player does. */
+export const nearCode = (anyone: number, next: number): number => 2 + 4 * (anyone < T40 ? 0 : anyone < T70 ? 1 : 2) + grade(next) - 2;
 export const seenTop = (top: number, pile: number): number => (pile < 2 ? top : 101 - top);
 
 /** One position but for its four sums. Cards by place, as an up pile sees them (0) and as a down pile does (1). */
-export interface Position { tops: ArrayLike<number>; marks: ArrayLike<number>; /** -1 with no wild cards in the deck, otherwise the row. */ wild: number; plain: Float32Array }
+export interface Position { tops: ArrayLike<number>; marks: ArrayLike<number>; /** -1 with no wild cards in the deck, otherwise the row. */ wild: number; plain: Float32Array; /** With three or more players, the rows for the marks of those after the next one. */ rest?: ArrayLike<number> }
 
 export class Net {
   private readonly rows: Float32Array;
   private readonly near: Float32Array;
   private readonly marks: Float32Array;
+  private readonly rest: Float32Array;
   private readonly wild: Float32Array;
   private readonly cols: Float32Array;
   private readonly b1: Float32Array;
@@ -36,7 +39,7 @@ export class Net {
     const bytes = file.slice(); const head = new Uint32Array(bytes.buffer, 0, 10); const want = [0x39424154, D, H1, H2, HEADS, CODES, PLAIN, NEAR, RESTS, WILDS];
     if (bytes.length !== this.size() || want.some((x, i) => head[i] !== x)) throw new Error('not a table network of this kind');
     let at = 40; const floats = (n: number): Float32Array => { const v = new Float32Array(bytes.buffer, at, n).slice(); at += 4 * n; return v; };
-    const big = floats(D), small = floats(D); this.marks = floats(MARKS * D); floats(RESTS * D); this.wild = floats(WILDS * D);
+    const big = floats(D), small = floats(D); this.marks = floats(MARKS * D); this.rest = floats(RESTS * D); this.wild = floats(WILDS * D);
     const w1 = floats(IN * H1); this.b1 = floats(H1); this.w2 = floats(H1 * H2); this.b2 = floats(H2); this.w3 = floats(H2 * HEADS); this.b3 = floats(HEADS);
     this.cols = new Float32Array(IN * H1); for (let o = 0; o < H1; o += 1) for (let i = 0; i < IN; i += 1) this.cols[i * H1 + o] = w1[o * IN + i]!;
     // The size a row's byte stands for: 256 steps of about 6% each.
@@ -76,10 +79,10 @@ export class Net {
   }
   /** The chances from the four sums (by pile) and the rest of the position. */
   heads(sums: readonly Float32Array[], q: Position): Float32Array {
-    const { h, g, marks, wild } = this, t = q.tops; h.set(this.b1);
+    const { h, g, marks, rest, wild } = this, t = q.tops; h.set(this.b1);
     // Within a kind, the pile that has moved less comes first.
     const order = [t[0]! <= t[1]! ? 0 : 1, t[0]! <= t[1]! ? 1 : 0, t[2]! >= t[3]! ? 2 : 3, t[2]! >= t[3]! ? 3 : 2];
-    for (let slot = 0; slot < 4; slot += 1) { const k = order[slot]!, a = sums[k]!, m = q.marks[k]! * D, w = q.wild * D; for (let i = 0; i < D; i += 1) { let x = f(a[i]! + marks[m + i]!); if (w >= 0) x = f(x + wild[w + i]!); if (x > 0) this.take(slot * D + i, x); } }
+    for (let slot = 0; slot < 4; slot += 1) { const k = order[slot]!, a = sums[k]!, m = q.marks[k]! * D, w = q.wild * D, r = q.rest ? q.rest[k]! * D : -1; for (let i = 0; i < D; i += 1) { let x = f(a[i]! + marks[m + i]!); if (r >= 0) x = f(x + rest[r + i]!); if (w >= 0) x = f(x + wild[w + i]!); if (x > 0) this.take(slot * D + i, x); } }
     for (let i = 0; i < PLAIN; i += 1) if (q.plain[i] !== 0) this.take(4 * D + i, q.plain[i]!);
     for (let j = 0; j < H1; j += 1) if (!(h[j]! > 0)) h[j] = 0;
     for (let o = 0; o < H2; o += 1) { const x = f(this.dot(this.w2, o * H1, h, H1) + this.b2[o]!); g[o] = x > 0 ? x : 0; }
