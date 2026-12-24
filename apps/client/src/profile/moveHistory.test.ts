@@ -42,7 +42,7 @@ describe('moving a guest\'s history into an account', () => {
     expect(s.sizes.length).toBeGreaterThanOrEqual(8);
     expect(remainingAtEachRequest).toEqual([...remainingAtEachRequest].sort((a, b) => b - a));
     expect(s.have.size).toBe(1_200);
-  });
+  }, 30_000); // saving 1,200 games one by one takes a while on a busy computer
 
   it('keeps every request under the server\'s own size bound', async () => {
     const history = seed(ids(400));

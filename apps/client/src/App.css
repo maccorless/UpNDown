@@ -2607,6 +2607,54 @@ button.google-signin:focus-visible,
   }
 }
 
+/* Who is signed in: on the button where there is room, otherwise on a line at the bottom left of the header, clear of the
+   icicles that hang from a view-only Settings button. It is out of the flow, so it never makes the buttons wrap. */
+.signed-in-line {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .app-header:has(.signed-in-line) {
+    position: relative;
+    padding-bottom: 22px; /* below the tail of the title's p */
+  }
+
+  .signed-in-line {
+    display: block;
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: 0;
+    max-width: calc(100% - 100px);
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted-strong);
+    font-size: 13px;
+    line-height: 1.2;
+  }
+
+  .app.landing-mode .signed-in-line {
+    max-width: 100%;
+    inset-inline: 0;
+    text-align: center;
+  }
+
+  .profile-menu[data-signed-in="true"] .profile-glyph {
+    display: block;
+  }
+
+  .profile-menu[data-signed-in="true"] .profile-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
 /* On the narrowest phones the header cannot hold the title and three buttons. While seated the menu's only item is disabled, so hide it there. */
 @media (max-width: 360px) {
   .profile-menu[data-locked="true"] {

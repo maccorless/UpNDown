@@ -22,6 +22,10 @@ test('pictures for the How to Play page', async ({ page }) => {
     window.localStorage.setItem('upndown.settings.v1', settings);
   }, withCheats());
 
+  // What the live site answers a guest: here there is no database, and the pictures would show the notice about that.
+  await page.route('**/api/auth/config', (route) => route.fulfill({ json: { enabled: true, providers: ['google'], storage: 'ok' } }));
+  await page.route('**/api/me', (route) => route.fulfill({ status: 401, json: {} }));
+
   // The home page.
   await page.goto('/');
   await expect(page.getByTestId('mode-solitaire')).toBeVisible();
@@ -42,6 +46,8 @@ test('pictures for the How to Play page', async ({ page }) => {
   await expect(page.getByTestId('add-robot')).toBeVisible();
   await page.getByTestId('add-robot').click();
   await expect(page.locator('.players-list')).toContainText('[Robot]');
+  // The link as players see it, not this computer's address.
+  await page.getByTestId('invite-link-input').evaluate((el: HTMLInputElement) => { el.value = el.value.replace(window.location.origin, 'https://upndown.cloud'); });
   await shot(page, 'lobby');
   // Settings, as the host, where they can be changed: the game rules tab, scrolled to the cheats.
   await page.getByRole('button', { name: /settings/i }).first().click();

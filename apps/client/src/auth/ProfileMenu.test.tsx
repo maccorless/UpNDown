@@ -61,9 +61,18 @@ describe('ProfileMenu', () => {
     expect(screen.queryByRole('link', { name: 'Stats' })).toBeNull();
   });
 
+  it('says who is signed in on a line of its own too, for small screens, in a game or not; never for a guest', () => {
+    const { rerender } = render(<ProfileMenu auth={makeAuth({ playerName: 'Warren Harrison' })} locked={false} />);
+    expect(screen.getByTestId('signed-in-line').textContent).toBe('Signed in as Warren H');
+    rerender(<ProfileMenu auth={makeAuth({ playerName: 'Warren Harrison' })} locked />);
+    expect(screen.getByTestId('signed-in-line').textContent).toBe('Signed in as Warren H');
+    rerender(<ProfileMenu auth={makeAuth({ status: 'guest' })} locked />);
+    expect(screen.queryByTestId('signed-in-line')).toBeNull();
+  });
+
   it('labels the menu button with the player name, or "Signed in" when the account has none', () => {
     const { unmount } = render(<ProfileMenu auth={makeAuth()} locked={false} />);
-    expect(screen.getByRole('button', { name: 'Ken' }).getAttribute('aria-haspopup')).toBe('menu');
+    expect(screen.getByRole('button', { name: 'Signed in as Ken' }).getAttribute('aria-haspopup')).toBe('menu');
     unmount();
     render(<ProfileMenu auth={makeAuth({ playerName: null })} locked={false} />);
     expect(screen.getByRole('button', { name: 'Signed in' })).toBeTruthy();
@@ -72,18 +81,18 @@ describe('ProfileMenu', () => {
   // Editing the name on the landing page must show in the header straight away, not after a reload.
   it('shows the name being edited in short form, and falls back to the saved name when the field is empty', () => {
     const { rerender } = render(<ProfileMenu auth={makeAuth({ playerName: 'Warren Harrison' })} locked={false} currentName="Warren Harrison" />);
-    expect(screen.getByRole('button', { name: 'Warren H' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Signed in as Warren H' })).toBeTruthy();
     rerender(<ProfileMenu auth={makeAuth({ playerName: 'Warren Harrison' })} locked={false} currentName="Zed Zee" />);
-    expect(screen.getByRole('button', { name: 'Zed Zee' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Signed in as Zed Zee' })).toBeTruthy();
     rerender(<ProfileMenu auth={makeAuth({ playerName: 'Warren Harrison' })} locked={false} currentName="   " />);
-    expect(screen.getByRole('button', { name: 'Warren H' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Signed in as Warren H' })).toBeTruthy();
     rerender(<ProfileMenu auth={makeAuth({ playerName: 'Warren Harrison' })} locked={false} currentName={'\u202E'} />);
-    expect(screen.getByRole('button', { name: 'Warren H' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Signed in as Warren H' })).toBeTruthy();
   });
 
   it('wires the button to its popover with an invoker, not popovertarget', () => {
     render(<ProfileMenu auth={makeAuth()} locked={false} />);
-    const trigger = screen.getByRole('button', { name: 'Ken' });
+    const trigger = screen.getByRole('button', { name: 'Signed in as Ken' });
     const menu = document.getElementById(trigger.getAttribute('commandfor') ?? '');
     expect(trigger.getAttribute('command')).toBe('toggle-popover');
     expect(trigger.hasAttribute('popovertarget')).toBe(false);
@@ -143,15 +152,15 @@ describe('ProfileMenu', () => {
       render(<Harness locked />);
       fireEvent.click(await screen.findByRole('menuitem', { name: 'Sign out', hidden: true }));
       expect(logouts(fetchMock)).toHaveLength(0);
-      expect(screen.getByRole('button', { name: 'Ken' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Signed in as Ken' })).toBeTruthy();
     });
   });
 
   // The header is tight on phones, so a "First Last" mash-up shows as "First L". The button keeps that as its name.
   it('shows a generated two-part name shortened, and any other name as it is', () => {
     const { rerender } = render(<ProfileMenu auth={makeAuth({ playerName: 'Donald Washington' })} locked={false} />);
-    expect(screen.getByRole('button', { name: 'Donald W' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Signed in as Donald W' })).toBeTruthy();
     rerender(<ProfileMenu auth={makeAuth({ playerName: 'Sam Typed' })} locked={false} />);
-    expect(screen.getByRole('button', { name: 'Sam Typed' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Signed in as Sam Typed' })).toBeTruthy();
   });
 });

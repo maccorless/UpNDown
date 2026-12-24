@@ -200,7 +200,7 @@ Server-push events (no ack): `server:ready`, `game:updated`, `game:reactionsUpda
 ## Test Baseline
 
 ```
-apps/client:          610 tests across 69 files — must all pass
+apps/client:          611 tests across 69 files — must all pass
 apps/server:          637 tests across 65 files (56 more need Postgres) — must all pass
 packages/engine:      243 tests across 22 files — must all pass
 packages/profile:     81 tests across 6 files — must all pass

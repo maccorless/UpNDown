@@ -1,5 +1,5 @@
 import type { GameState } from '@upndown/shared-types';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SAVED_SEAT_PREFIX, listSavedSeats } from './saved-seat.js';
 import { fakeLocks } from './test-locks.js';
@@ -14,7 +14,8 @@ const token = (value: string) => ({ current: value });
 describe('useSavedSeat', () => {
   let locks: ReturnType<typeof fakeLocks>;
   beforeEach(() => { window.localStorage.clear(); locks = fakeLocks(); });
-  afterEach(() => locks.remove());
+  // A hook left over from an earlier test could save its seat again in the middle of the next one.
+  afterEach(() => { cleanup(); locks.remove(); });
 
   // Two tabs, two games, one browser: neither may overwrite or erase the other's seat.
   it('keeps each tab\'s seat apart, and ending one game forgets only that seat', async () => {

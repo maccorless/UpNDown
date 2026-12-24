@@ -20,6 +20,7 @@ export function ProfileMenu({ auth, locked, currentName, onOpenProfile, movedNot
   const ready = auth.status !== 'loading';
   // The name being typed in the landing field shows at once; an empty field falls back to the saved name.
   const label = cleanPlayerName(currentName ?? '') || auth.playerName;
+  const who = label ? `Signed in as ${shortPlayerName(label)}` : 'Signed in';
 
   // React 18 has no typed onToggle for a div, so listen natively. The menu only exists while signed in.
   useEffect(() => {
@@ -48,7 +49,7 @@ export function ProfileMenu({ auth, locked, currentName, onOpenProfile, movedNot
 
   return (<>
     {auth.owner && !locked ? <a className="secondary link-button" href="/daily/stats">Stats</a> : null}
-    <div className="profile-menu" data-locked={locked && signedIn ? 'true' : undefined}>
+    <div className="profile-menu" data-signed-in={signedIn ? 'true' : undefined} data-locked={locked && signedIn ? 'true' : undefined}>
       <button
         ref={triggerRef}
         id={`${menuId}-trigger`}
@@ -59,12 +60,12 @@ export function ProfileMenu({ auth, locked, currentName, onOpenProfile, movedNot
         onPointerDown={() => { openedByPointer.current = true; }}
         {...invoker(menuId)}
       >
-        {/* Under 480px only the glyph shows, so the header fits; the name stays as the button's accessible name. */}
+        {/* On a small screen only the glyph shows, so the header fits; the text stays as the button's accessible name. */}
         <svg className="profile-glyph" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
           <circle cx="12" cy="8" r="4" />
           <path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z" />
         </svg>
-        <span className="profile-name">{signedIn ? (label ? shortPlayerName(label) : 'Signed in') : 'Profile'}</span>
+        <span className="profile-name">{signedIn ? who : 'Profile'}</span>
         {!signedIn ? <span className="profile-chip">This device only</span> : null}
       </button>
       <div ref={menuRef} id={menuId} className="profile-menu-list" {...({ popover: 'auto' } as object)}>
@@ -112,5 +113,7 @@ export function ProfileMenu({ auth, locked, currentName, onOpenProfile, movedNot
         {locked && signedIn ? <p id={hintId} className="profile-menu-hint">Leave the game to sign out.</p> : null}
       </div>
     </div>
+    {/* On a small screen: a line of its own under the buttons, at every stage of the game. */}
+    {signedIn ? <p className="signed-in-line" data-testid="signed-in-line">{who}</p> : null}
   </>);
 }
