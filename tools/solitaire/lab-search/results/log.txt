@@ -1,0 +1,34 @@
+t2 | --deals 2000 --two 3,0.5,99,3,0.5,2 | won 414/2000 = 20.70% (+-1.78) left 11.1  0.363 cpu s/game, 2.73G ins 1.21G cycles/game
+t2s | --deals 2000 --two 3,0.5,16,2,0.5,1.5 | won 405/2000 = 20.25% (+-1.76) left 11.4  0.187 cpu s/game, 1.33G ins 0.62G cycles/game
+t2w | --deals 2000 --two 5,0.3,99,4,0.3,2.5 | won 425/2000 = 21.25% (+-1.79) left 11.2  0.730 cpu s/game, 5.24G ins 2.42G cycles/game
+h1 | --deals 200 --two 3,0.5,24,2,0.5,2 --three 2,0.7,12,2,0.6,2 | 
+d3a | --deals 1500 --two 3,0.5,8,2,0.6,1.5 --three 2,0.7,8,2,0.5,1.5,1,0.9 | 
+e2 | --deals 4000 --two 3,0.5,99,3,0.5,2 --leaf 8 | won 799/4000 = 19.98% (+-1.24) left 11.3  0.128 cpu s/game, 0.98G ins 0.42G cycles/game
+e3 | --deals 2000 --two 3,0.5,8,2,0.5,1.5 --three 3,0.6,24,3,0.5,2,2,0.7 --leaf 5 | won 490/2000 = 24.50% (+-1.88) left 10.5  1.018 cpu s/game, 8.03G ins 3.41G cycles/game
+e4 | --deals 100 --two 3,0.5,8,2,0.5,1.5 --three 3,0.6,8,2,0.5,2,2,0.7 --four 3,0.6,16,2,0.5,2,2,0.8 --leaf 5 | won 31/100 = 31.00% (+-9.06) left 9.4  10.102 cpu s/game, 78.84G ins 33.96G cycles/game
+f1 | --deals 4000 --width 4 | won 883/4000 = 22.07% (+-1.29) left 12.0  0.019 cpu s/game, 0.14G ins 0.06G cycles/game
+f2 | --deals 4000 --two 3,0.5,99,3,0.5,2,0,0,8 --leaf 8 | won 1091/4000 = 27.27% (+-1.38) left 10.6  0.122 cpu s/game, 0.95G ins 0.42G cycles/game
+f3 | --deals 3000 --two 3,0.5,99,3,0.5,2,0,0,4 --three 3,0.6,99,3,0.5,2,2,0.7 --leaf 8 --mid 16 | won 913/3000 = 30.43% (+-1.65) left 10.0  0.785 cpu s/game, 6.76G ins 2.71G cycles/game
+f3s | --deals 3000 --two 3,0.5,99,3,0.5,2,0,0,2 --three 3,0.6,99,3,0.5,2,2,0.7 --leaf 8 --mid 12 | won 938/3000 = 31.27% (+-1.66) left 10.0  0.532 cpu s/game, 4.48G ins 1.84G cycles/game
+f4 | --deals 2000 --two 3,0.5,99,3,0.5,2,0,0,3 --three 3,0.6,99,3,0.5,2,2,0.7,3 --four 3,0.6,99,3,0.5,2,2,0.7 --leaf 6 --mid 12 | 
+f4 | --deals 2000 --two 3,0.5,99,3,0.5,2,0,0,3 --three 3,0.6,99,3,0.5,2,2,0.7,3 --four 3,0.6,99,3,0.5,2,2,0.7 --leaf 6 --mid 12 | 
+h2 | --deals 4000 --two 3,0.5,99,3,0.5,2,0,0,8 --leaf 8 | won 1114/4000 = 27.85% (+-1.39) left 10.3  0.096 cpu s/game, 0.79G ins 0.33G cycles/game
+h3 | --deals 4000 --two 3,0.5,99,3,0.5,2,0,0,2 --three 3,0.6,99,3,0.5,2,2,0.7 --leaf 8 --mid 12 | won 1315/4000 = 32.88% (+-1.46) left 9.6  0.470 cpu s/game, 3.85G ins 1.63G cycles/game
+h4 | --deals 2000 --two 3,0.5,99,3,0.5,2,0,0,3 --three 3,0.6,99,3,0.5,2,2,0.7,2 --four 3,0.6,99,3,0.5,2,2,0.7 --leaf 5 --mid 10 | won 658/2000 = 32.90% (+-2.06) left 9.5  1.863 cpu s/game, 15.04G ins 6.46G cycles/game
+h5 | --deals 1000 --two 3,0.5,99,3,0.5,2,0,0,3 --three 3,0.6,99,3,0.5,2,2,0.7,2 --four 3,0.6,99,3,0.5,2,2,0.7,2 --five 3,0.7,99,3,0.5,2,2,0.7 --leaf 5 --mid 10 | 
+i2 | --deals 1500 --two 3,0.5,99,3,0.5,2,0,0,8 --leaf 8 | luck taken out 29.19% (+-1.31); won 422/1500 = 28.13% (+-2.28) left 10.4  0.098 cpu s/game, 0.79G ins 0.34G cycles/game
+i3 | --deals 1500 --two 3,0.5,99,3,0.5,2,0,0,2 --three 3,0.6,99,3,0.5,2,2,0.7 --leaf 8 --mid 12 | luck taken out 32.90% (+-1.27); won 516/1500 = 34.40% (+-2.40) left 9.3  0.457 cpu s/game, 3.88G ins 1.60G cycles/game
+i3w | --deals 1500 --two 3,0.5,99,3,0.5,2,0,0,6 --three 4,0.5,99,3,0.5,2.5,3,0.6 --leaf 12 --mid 24 | luck taken out 33.15% (+-1.26); won 514/1500 = 34.27% (+-2.40) left 9.6  1.937 cpu s/game, 17.31G ins 6.91G cycles/game
+i3f | --deals 1500 --two 3,0.5,99,3,0.5,2,0,0,1 --three 3,0.6,99,3,0.5,2,2,0.7 --leaf 4 --mid 8 | luck taken out 32.16% (+-1.29); won 481/1500 = 32.07% (+-2.36) left 9.5  0.249 cpu s/game, 2.24G ins 0.89G cycles/game
+c5 | --deals 1500 --two 3,0.5,99,3,0.5,2,0,0,1 --three 3,0.6,99,3,0.5,2,1,0.7,1 --four 0,0.6,99,3,0.5,2,1,0.7,1 --five 3,0.6,99,3,0.5,2,1,0.7 --leaf 8 --mid 12 | luck taken out 33.47% (+-1.36); won 504/1500 = 33.60% (+-2.39) left 9.6  0.784 cpu s/game, 6.61G ins 2.75G cycles/game
+i4w | --deals 1000 --two 3,0.5,99,3,0.5,2,0,0,8 --three 3,0.6,99,3,0.5,2,2,0.7,8 --four 3,0.6,99,3,0.5,2,2,0.7 --leaf 8 --mid 16 | 
+j0 | --deals 3000 --two 3,0.5,99,3,0.5,2,0,0,1 --three 3,0.6,99,3,0.5,2,2,0.7 --leaf 4 --mid 8 | luck taken out 32.13% (+-0.92); won 945/3000 = 31.50% (+-1.66) left 9.6  0.246 cpu s/game, 2.22G ins 0.88G cycles/game
+jboth | --deals 3000 --two 3,0.5,99,3,0.5,2,0,0,1 --three 3,0.6,99,3,0.5,2,2,0.7 --leaf 4 --mid 8 --both 1 | luck taken out 32.06% (+-0.90); won 934/3000 = 31.13% (+-1.66) left 9.6  0.342 cpu s/game, 3.35G ins 1.22G cycles/game
+ja0 | --deals 3000 --two 3,0.5,99,3,0.5,2,0,0,1 --three 3,0.6,99,3,0.5,2,2,0.7 --leaf 4 --mid 8 --alpha 0.001 | luck taken out 31.97% (+-0.91); won 943/3000 = 31.43% (+-1.66) left 9.9  0.241 cpu s/game, 2.18G ins 0.86G cycles/game
+ja3 | --deals 3000 --two 3,0.5,99,3,0.5,2,0,0,1 --three 3,0.6,99,3,0.5,2,2,0.7 --leaf 4 --mid 8 --alpha 0.03 | luck taken out 32.23% (+-0.93); won 947/3000 = 31.57% (+-1.66) left 9.5  0.248 cpu s/game, 2.25G ins 0.88G cycles/game
+jx4 | --deals 3000 --two 3,0.5,99,3,0.5,2,0,0,1 --three 3,0.6,99,3,0.5,2,2,0.7 --leaf 4 --mid 8 --exact 4 | luck taken out 32.19% (+-0.96); won 944/3000 = 31.47% (+-1.66) left 9.7  0.244 cpu s/game, 2.23G ins 0.88G cycles/game
+jk2 | --deals 3000 --two 3,0.5,99,3,0.5,2,0,0,1 --three 3,0.6,99,3,0.5,2,2,0.7 --leaf 4 --mid 8 --keep 2 --step 14 | luck taken out 31.63% (+-0.92); won 963/3000 = 32.10% (+-1.67) left 9.7  0.219 cpu s/game, 1.89G ins 0.77G cycles/game
+k3 | --deals 3000 --two 3,0.5,99,3,0.5,2,0,0,2 --three 3,0.6,99,3,0.5,2,2,0.7 --leaf 8 --mid 12 | luck taken out 35.29% (+-0.85); won 999/3000 = 33.30% (+-1.69) left 9.5  0.486 cpu s/game, 4.00G ins 1.67G cycles/game
+k5 | --deals 2000 --two 3,0.5,99,3,0.5,2,0,0,1 --three 3,0.6,99,3,0.5,2,1,0.7,1 --four 0,0.6,99,3,0.5,2,1,0.7,1 --five 3,0.6,99,3,0.5,2,2,0.7 --leaf 8 --mid 12 | luck taken out 35.76% (+-1.07); won 710/2000 = 35.50% (+-2.10) left 9.5  1.108 cpu s/game, 8.74G ins 3.75G cycles/game
+k8 | --deals 1500 --two 3,0.5,99,3,0.5,2,0,0,1 --three 3,0.6,99,3,0.5,2,1,0.7,1 --four 0,0.6,99,3,0.5,2,1,0.7,1 --five 0,0.6,99,3,0.5,2,1,0.7,1 --six 0,0.6,99,3,0.5,2,1,0.7,1 --seven 0,0.6,99,3,0.5,2,1,0.7,3 --eight 3,0.6,99,3,0.5,2,2,0.7 --leaf 8 --mid 12 | 
+z3 | --deals 2000 --first 500000 --look three | 

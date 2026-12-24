@@ -1,0 +1,7 @@
+seed,hand,max,dataset,first solver (--widths 12000000; 6000000 for hand 5),second solver (pruned; nothing cut unless noted),positions of second solver
+1000000175,6,99,undecided,unwinnable,unwinnable,141888232
+1000000934,6,99,undecided,unwinnable,unwinnable,149336340
+1000001522,6,99,undecided,not asked,won (line in settled-later-lines.csv),172905216
+1000003196,6,99,undecided,unwinnable,unwinnable,174862357
+1000008765,6,99,undecided,not asked,won with a beam of 300000 (line in settled-later-lines.csv),15814876
+1000000345,5,99,undecided,unwinnable,unwinnable,48429373

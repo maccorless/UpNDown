@@ -6,6 +6,7 @@ Created: 09-Nov-2026 19:09 CST
 
 | Date | ID | Change |
 |------|----|--------|
+| 2026-12-24 | — | Docs: the paper "One million deals of UpNDown solitaire, all winnable when the draw order is known" is in `tools/solitaire/paper`, with the solvers, the trainer and the checks beside it. The million solved deals are a release of this repository. Paper and data CC BY 4.0, code and trained networks MIT. The game does not change |
 | 2026-12-24 | — | UpNDown Daily: security fixes, and different puzzles from 7 January |
 | 2026-12-23 | — | Fix: the chance of winning in solitaire hints at Normal and Hard now matches how often the robot wins from there. At the start of a game it showed 57% on average at Normal, where the robot wins 75%, and 46% at Hard, where it wins 34%. The suggested plays do not change |
 | 2026-12-23 | — | The version number shows in the upper left corner of every screen |

@@ -1,0 +1,4 @@
+PASS cmd:tools/solitaire/brain/runs/robot-three --net tools/solitaire/brain/runs/v4.net --two 3,0.5,99,3,0.5,2,0,0,2 --three 3,0.6,99,3,0.5,2,2,0.7 --leaf 8 --mid 12: 2000 positions, 12000 questions | request changed 0, move changed 0, unsteady 0, faults 0
+PASS cmd:npx tsx tools/solitaire/brain/ts-robot.mts tools/solitaire/brain/runs/v4.bin --look site: 2000 positions, 12000 questions | request changed 0, move changed 0, unsteady 0, faults 0
+CAUGHT control, a player that peeks at the next card: 2000 positions, 12000 questions | request changed 0, move changed 1794, unsteady 0, faults 0
+CAUGHT control, a request with the unseen cards in pile order: 2000 positions, 12000 questions | request changed 2000, move changed 0, unsteady 0, faults 0
