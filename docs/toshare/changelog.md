@@ -6,6 +6,7 @@ Created: 09-Nov-2026 19:09 CST
 
 | Date | ID | Change |
 |------|----|--------|
+| 2026-12-24 | — | Feat: at a table of two with a hand of 7, the stronger robot now plays with wild cards, Skip and Trade too. On new deals, two of these robots together won 96 to 99% with 1 to 4 wild cards (22 to 38% before) and 95 to 100% with Skip and Trade (66 to 70% before); at the standard rules they win as often as the strong robot did. It counts the wild cards still out, but never knows who holds one, and tells a single Skip or Trade from unlimited ones. Tables of three or more, other hand sizes and silent tables keep the older robot |
 | 2026-12-24 | — | Docs: the paper "One million deals of UpNDown solitaire, all winnable when the draw order is known" is in `tools/solitaire/paper`, with the solvers, the trainer and the checks beside it. The million solved deals are a release of this repository. Paper and data CC BY 4.0, code and trained networks MIT. The game does not change |
 | 2026-12-24 | — | UpNDown Daily: security fixes, and different puzzles from 7 January |
 | 2026-12-23 | — | Fix: the chance of winning in solitaire hints at Normal and Hard now matches how often the robot wins from there. At the start of a game it showed 57% on average at Normal, where the robot wins 75%, and 46% at Hard, where it wins 34%. The suggested plays do not change |

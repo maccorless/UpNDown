@@ -1,12 +1,13 @@
-import type { GameSettings, GameState, ReactionState, ReactionType } from '@upndown/shared-types';
+import { WILD_CARDS_MAX, type GameSettings, type GameState, type ReactionState, type ReactionType } from '@upndown/shared-types';
 import { z } from 'zod';
-import type { Limit, Mine, Moment, Settings, View } from './table.js';
+import { WILD, landed, type Limit, type Mine, type Moment, type Settings, type View } from './table.js';
 
 // What the table robot remembers of a game: every move and the marks since the deal, as anyone at the table saw them, and for each robot seat the cards
 // that seat itself drew. HARD RULE: a robot may know only what a person in its seat could know. So this file never reads the draw pile's cards or a
 // hand that is not a robot's own; of those it takes the counts alone. table-robot-log.test.ts runs it on states whose hidden cards cannot be read.
 
 const DEEDS = ['deal', 'play', 'end', 'skip', 'trade'] as const;
+// A wild card is WILD here, as in the robot: all wild cards look alike, so none is ever told from another.
 export type Deed = { type: 'play'; card: number; pile: number } | { type: 'end' } | { type: 'skip' } | { type: 'trade' };
 const MARK: Record<ReactionType, number> = { like: 1, love: 2, really_love: 3 };
 
@@ -14,29 +15,37 @@ const MARK: Record<ReactionType, number> = { like: 1, love: 2, really_love: 3 };
 // deed, seat, card, pile, whose turn, cards played this turn, cards in the draw pile, then each seat's hand size, then each seat's marks.
 type Row = number[];
 const FIXED = 7;
-// Longest history kept. Without unlimited skips and trades a game has fewer than 200 deeds; past this the older robot takes over.
+// Longest history kept. A game has some 200 deeds, more with unlimited skips and trades; past this the older robot takes over.
 const MOST_ROWS = 400;
 
 export interface TableLog {
   // The run it belongs to, so a history can never be used for another game under the same code.
   run: string;
   rows: Row[];
-  // Per robot seat: at which row, the card given away in a trade (0 for none), then the cards drawn.
+  // Per robot seat: at which row, the card given away in a trade (0 for none, WILD_GIVEN for a wild card), then the cards drawn.
   drew: Record<string, Row[]>;
 }
 
+const WILD_GIVEN = 1000;
 const count = z.number().int().min(0).max(1000);
 const logSchema = z.object({ run: z.string().max(100), rows: z.array(z.array(count).max(FIXED + 12)).min(1).max(MOST_ROWS), drew: z.record(z.string(), z.array(z.array(count).max(20)).max(MOST_ROWS)) });
 
 const limitOf = (s: GameSettings, k: 'skip' | 'trade'): Limit => s.cheatLimits?.[k] ?? 'off';
-const settingsOf = (s: GameSettings): Settings => ({ lo: s.minCardValue, hi: s.maxCardValue, hand: s.handSize, minCards: s.minCardsPerTurn, refill: s.autoRefillHand, skip: limitOf(s, 'skip'), trade: limitOf(s, 'trade'), silent: s.silentTable ?? false });
+const settingsOf = (s: GameSettings): Settings => ({ lo: s.minCardValue, hi: s.maxCardValue, hand: s.handSize, minCards: s.minCardsPerTurn, refill: s.autoRefillHand, skip: limitOf(s, 'skip'), trade: limitOf(s, 'trade'), silent: s.silentTable ?? false, wilds: s.wildCards ?? 0 });
 
 // The tables the present network was trained for. Everywhere else the older robot plays.
 export function tableRobotFits(state: GameState): boolean {
   const s = settingsOf(state.settings);
   return !state.isSolitaire && state.players.length === 2 && s.lo === 2 && s.hi === 99 && s.hand === 7 && s.minCards === 2
-    && !s.refill && s.skip === 'off' && s.trade === 'off' && !s.silent && !state.settings.wildCards;
+    && !s.refill && !s.silent && s.wilds <= WILD_CARDS_MAX;
 }
+
+// `cards` without `gone`, each taken out once: a hand can hold several wild cards.
+const without = (cards: readonly number[], gone: readonly number[]): number[] => {
+  const rest = cards.slice();
+  for (const c of gone) { const i = rest.indexOf(c); if (i >= 0) rest.splice(i, 1); }
+  return rest;
+};
 
 const packMarks = (state: GameState, marks: ReactionState): number[] => state.players.map((p) => {
   const mine = marks[p.id];
@@ -53,6 +62,7 @@ const sameTable = (row: Row, state: GameState): boolean => {
   const now = publicPart(state);
   return row.length === FIXED + 2 * state.players.length && now.every((n, i) => row[4 + i] === n);
 };
+const givenCard = (gave: number): number => (gave === WILD_GIVEN ? WILD : gave);
 const ownHand = (state: GameState, seat: number): number[] => state.players[seat]!.hand.map((c) => c.value);
 
 // The start of a history, from the state just after the deal.
@@ -72,10 +82,16 @@ export function addDeed(log: TableLog, before: GameState, deed: Deed, after: Gam
   const seat = before.currentPlayerIndex;
   const own = log.drew[seat];
   if (own) {
-    const held = ownHand(before, seat).filter((c) => deed.type !== 'play' || c !== deed.card);
+    const held = without(ownHand(before, seat), deed.type === 'play' ? [deed.card] : []);
     const now = ownHand(after, seat);
-    const drew = now.filter((c) => !held.includes(c));
-    const gave = deed.type === 'trade' ? held.find((c) => !now.includes(c)) ?? 0 : 0;
+    let drew = without(now, held);
+    let gave = 0;
+    if (deed.type === 'trade') {
+      // A hand that looks the same after a trade gave a wild card and drew one.
+      const given = without(held, now)[0] ?? WILD;
+      if (drew.length === 0) drew = [WILD];
+      gave = given === WILD ? WILD_GIVEN : given;
+    }
     if (drew.length > 0) own.push([log.rows.length, gave, ...drew]);
   }
   log.rows.push(rowOf(after, seat, deed, {}));
@@ -106,10 +122,10 @@ export function viewOf(log: TableLog, state: GameState, seat: number, run: strin
     const [d, who, card, pile, turn, played, drawLeft] = row as [number, number, number, number, number, number, number];
     const deed = DEEDS[d];
     if (!deed || who >= n || pile > 3 || row.length !== FIXED + 2 * n) return null;
-    if (deed === 'play') { tops = tops.slice(); tops[pile] = card; skipsInARow = 0; if (who === seat) hand = hand.filter((c) => c !== card); }
+    if (deed === 'play') { tops = tops.slice(); tops[pile] = landed(card, tops[pile]!, pile); skipsInARow = 0; if (who === seat) hand = without(hand, [card]); }
     if (deed === 'skip') { skips[who]! += 1; skipsInARow += 1; }
     if (deed === 'trade') trades[who]! += 1;
-    for (; own[next]?.[0] === t; next += 1) { const [, gave, ...drew] = own[next]!; hand = [...hand.filter((c) => c !== gave), ...drew]; }
+    for (; own[next]?.[0] === t; next += 1) { const [, gave, ...drew] = own[next]!; hand = [...without(hand, gave ? [givenCard(gave)] : []), ...drew]; }
     past.push({ seat: who, deed, card, pile, tops, turn, played, drawLeft, sizes: row.slice(FIXED, FIXED + n), marks: row.slice(FIXED + n).map(unpackMarks), phase: 'playing' });
   }
   past[past.length - 1]!.marks = packMarks(state, marks).map(unpackMarks);
@@ -117,7 +133,7 @@ export function viewOf(log: TableLog, state: GameState, seat: number, run: strin
   const held = ownHand(state, seat).sort((a, b) => a - b);
   // A saved history could be older than the saved game (written by an older version of the server): the piles and the robot's own cards must agree.
   if (hand.join() !== held.join() || state.foundationPiles.some((p) => tops[p.id] !== p.topCard.value)) return null;
-  const mine: Mine[] = own.map(([at, gave, ...drew]) => ({ at: at!, drew, gave: gave || null }));
+  const mine: Mine[] = own.map(([at, gave, ...drew]) => ({ at: at!, drew, gave: gave ? givenCard(gave) : null }));
   return { me: seat, hand, mine, public: { settings, people: state.players.map((p) => !p.robot), past, skips, trades, skipsInARow } };
 }
 
@@ -129,6 +145,8 @@ export function readLog(saved: unknown, state: GameState, run: string | null): T
   if (!parsed.success) return null;
   const log = parsed.data;
   if (state.players.some((p, seat) => p.robot && !viewOf(log, state, seat, run, {}))) return null;
-  const thisTurn = log.rows.slice(Math.max(0, log.rows.length - state.cardsPlayedThisTurn)).map((row) => row[2]);
-  return thisTurn.join() === (state.turnPlays ?? []).map((c) => c.value).join() ? log : null;
+  // A trade may come between two plays. The game keeps a wild card by the value it landed as, so its flag is compared instead.
+  const plays = log.rows.filter((row) => DEEDS[row[0]!] === 'play');
+  const thisTurn = plays.slice(Math.max(0, plays.length - state.cardsPlayedThisTurn)).map((row) => row[2]);
+  return thisTurn.join() === (state.turnPlays ?? []).map((c) => (c.wild ? WILD : c.value)).join() ? log : null;
 }

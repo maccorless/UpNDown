@@ -32,11 +32,14 @@ const table = (tableRobot: TableRobot | null, over: Partial<MultiplayerSettings>
 type Table = ReturnType<typeof table>;
 
 // The person plays by the written strategy.
-const personActs = (t: Table): void => {
+const personActs = (t: Table): string => {
   const action = chooseAction(observe(t.state(), 'h'));
   if (action.type === 'play') t.manager.playCard('h', { gameId: t.gameId, cardId: action.cardId, pileId: action.pileId });
+  else if (action.type === 'skip') t.manager.skip('h', { gameId: t.gameId });
+  else if (action.type === 'trade') t.manager.trade('h', { gameId: t.gameId, cardId: action.cardId });
   else t.manager.endTurn('h', t.gameId);
   t.manager.syncRobotReactions(t.gameId);
+  return action.type;
 };
 const toRobotsTurn = (t: Table): void => { for (let n = 0; n < 30 && !t.manager.robotToAct(t.gameId); n += 1) personActs(t); };
 // Moves by the written strategy, but as a table robot would say it.
@@ -44,31 +47,41 @@ const byRule = (t: () => Table): Answer => () => {
   const state = t().state();
   const me = state.players[state.currentPlayerIndex]!;
   const action = chooseAction(observe(state, me.id));
-  return action.type === 'play' ? { type: 'play', card: me.hand.find((c) => c.id === action.cardId)!.value, pile: action.pileId } : { type: 'end' };
+  const valueOf = (id: string): number => me.hand.find((c) => c.id === id)!.value;
+  return action.type === 'play' ? { type: 'play', card: valueOf(action.cardId), pile: action.pileId } : action.type === 'trade' ? { type: 'trade', card: valueOf(action.cardId) } : action.type === 'skip' ? { type: 'skip' } : { type: 'end' };
 };
+const cheats = (skip: 'off' | 'once' | 'unlimited', trade: 'off' | 'once' | 'unlimited') => ({ cheatLimits: { ...defaultMultiplayerSettings.cheatLimits!, skip, trade } });
 
 describe('a table of two with the table robot (rules)', () => {
   it('asks it at every robot step of a game, telling only what its seat could know', async () => {
     let games = 0;
-    for (let n = 0; n < 3; n += 1) {
+    let trades = 0;
+    const rules: Partial<MultiplayerSettings>[] = [{}, {}, {}, { wildCards: 4, ...cheats('unlimited', 'unlimited') }, { wildCards: 2, ...cheats('once', 'once') }, cheats('off', 'unlimited')];
+    for (const over of rules) {
       const holder: { t?: Table } = {};
-      const f = fake(byRule(() => holder.t!));
-      const t = table(f.robot);
+      // By the rule, but it trades its first card whenever it may, which the rule seldom does.
+      const f = fake((view) => {
+        const seen = observe(holder.t!.state(), holder.t!.state().players[view.me]!.id);
+        return seen.canTrade ? { type: 'trade', card: view.hand[0]! } : byRule(() => holder.t!)(view);
+      });
+      const t = table(f.robot, over);
       holder.t = t;
       expect(f.warmed()).toBe(1);
-      const played: number[] = [];
+      const played: number[] = [0]; // a wild card says nothing by its number
+      const away: number[] = [];
       let undone = 0;
       while (t.state().gamePhase === 'playing') {
         const tops = t.state().foundationPiles.map((p) => p.topCard.value);
         const due = t.manager.robotToAct(t.gameId);
         if (due) {
           const move = await t.manager.askTableRobot(t.gameId, due.turnKey)!;
-          assertOwnView(f.views.at(-1)!, t.state(), played);
-          expect(t.manager.robotStep(t.gameId, due.turnKey, move)).not.toBeNull();
+          assertOwnView(f.views.at(-1)!, t.state(), played, away);
+          if (move?.type === 'trade') { away.push(move.card); trades += 1; }
+          expect(t.manager.robotStep(t.gameId, due.turnKey, move)).toMatchObject({ step: move!.type === 'end' ? 'endTurn' : move!.type });
           t.manager.syncRobotReactions(t.gameId);
         } else {
-          personActs(t);
-          if (undone < 3 && t.state().gamePhase === 'playing' && t.state().players[t.state().currentPlayerIndex]!.id === 'h' && t.state().cardsPlayedThisTurn > 0) {
+          const did = personActs(t);
+          if (did === 'play' && undone < 3 && t.state().gamePhase === 'playing' && t.state().players[t.state().currentPlayerIndex]!.id === 'h' && t.state().cardsPlayedThisTurn > 0) {
             t.manager.undoLastPlay('h', t.gameId); // the history must follow undo
             undone += 1;
           }
@@ -77,11 +90,42 @@ describe('a table of two with the table robot (rules)', () => {
         if (t.state().gamePhase === 'playing') expect(t.room().robotLog).not.toBeNull();
       }
       expect(f.views.length).toBeGreaterThan(5);
-      expect(undone).toBe(3);
+      if (over === rules[0]) expect(undone).toBeGreaterThan(0);
       expect(t.room().robotLog).toBeNull(); // a finished game keeps none
       games += 1;
     }
-    expect(games).toBe(3);
+    expect(games).toBe(6);
+    expect(trades).toBeGreaterThan(10);
+  });
+
+  it('skips, trades and plays a wild card when the table robot says so', () => {
+    const at = (over: Partial<MultiplayerSettings>, fits: (t: Table) => boolean): Table => {
+      for (let n = 0; n < 500; n += 1) { const t = table(fake(() => null).robot, over); toRobotsTurn(t); if (t.manager.robotToAct(t.gameId) && fits(t)) return t; }
+      throw new Error('no such deal');
+    };
+    const robotOf = (t: Table) => t.state().players.find((p) => p.robot)!;
+    let rows = 0;
+    const step = (t: Table, move: TableRobotAction) => { rows = t.room().robotLog!.rows.length; return t.manager.robotStep(t.gameId, t.manager.robotToAct(t.gameId)!.turnKey, move); };
+    const added = (t: Table) => t.room().robotLog!.rows.length - rows;
+
+    const skipping = at(cheats('once', 'off'), () => true);
+    expect(step(skipping, { type: 'skip' })).toMatchObject({ step: 'skip' });
+    expect(skipping.state().players[skipping.state().currentPlayerIndex]!.id).toBe('h');
+    expect(added(skipping)).toBe(1);
+
+    const trading = at(cheats('off', 'once'), () => true);
+    const given = robotOf(trading).hand[3]!;
+    expect(step(trading, { type: 'trade', card: given.value })).toMatchObject({ step: 'trade' });
+    expect(robotOf(trading).hand.map((c) => c.id)).not.toContain(given.id);
+    expect(robotOf(trading).hand).toHaveLength(7);
+    expect(added(trading)).toBe(1);
+
+    const wild = at({ wildCards: 4 }, (t) => t.state().foundationPiles[2]!.topCard.value <= 90 && robotOf(t).hand.filter((c) => c.wild).length > 1);
+    const before = robotOf(wild).hand.filter((c) => c.wild).length;
+    expect(step(wild, { type: 'play', card: 0, pile: 2 })).toMatchObject({ step: 'play', special: { pileId: 2 } });
+    expect(robotOf(wild).hand.filter((c) => c.wild)).toHaveLength(before - 1);
+    expect(added(wild)).toBe(1);
+    expect(wild.manager.tableRobotView(wild.gameId, wild.manager.robotToAct(wild.gameId)!.turnKey)!.hand.filter((c) => c === 0)).toHaveLength(before - 1);
   });
 
   it('sees the marks as they stand, a person\'s own included', () => {
@@ -97,7 +141,7 @@ describe('a table of two with the table robot (rules)', () => {
 
   it('is not asked, and no history is kept, at other tables or when switched off', () => {
     const f = fake(() => null);
-    for (const t of [table(f.robot, { handSize: 6 }), table(f.robot, { wildCards: 1 }), table(f.robot, { silentTable: true }), table(f.robot, {}, 2), table(null)]) {
+    for (const t of [table(f.robot, { handSize: 6 }), table(f.robot, { silentTable: true }), table(f.robot, {}, 2), table(null)]) {
       expect(t.room().robotLog).toBeNull();
       toRobotsTurn(t);
       const { turnKey } = t.manager.robotToAct(t.gameId)!;

@@ -1,16 +1,18 @@
 // The chance that the partner holds each unseen card, from what a seat may know (tools/tables/value/brain/src/chance.rs, for two players).
 // A robot's marks are exact. A person's may be late, partial or missing: seven ways of marking, each weighed by how well it explains the marks so far.
 import { Random } from './random.js';
-import { Reach, took, type Public, type Settings, type View, type World } from './table.js';
+import { Reach, WILD, took, type Public, type Settings, type View, type World } from './table.js';
 const f = Math.fround;
 
-const CHOOSE: Float64Array[] = []; for (let n = 0; n < 101; n += 1) { const r = new Float64Array(12); r[0] = 1; for (let k = 1; k < 12; k += 1) r[k] = n === 0 ? 0 : CHOOSE[n - 1]![k - 1]! + CHOOSE[n - 1]![k]!; CHOOSE.push(r); }
+const CHOOSE: Float64Array[] = []; for (let n = 0; n < 128; n += 1) { const r = new Float64Array(12); r[0] = 1; for (let k = 1; k < 12; k += 1) r[k] = n === 0 ? 0 : CHOOSE[n - 1]![k - 1]! + CHOOSE[n - 1]![k]!; CHOOSE.push(r); }
 const choose = (n: number, k: number): number => (k > n ? 0 : CHOOSE[n]![k]!);
 /** Ways a person may mark: how many deeds late, and whether an empty pile may mean a level not ticked. The seventh is silence. */
 const LATE = [0, 0, 1, 1, 3, 3], PARTIAL = [false, true, false, true, false, true];
 export const SILENT = 6;
 const PRIOR = [0.2, 0.15, 0.2, 0.05, 0.15, 0.05, 0.2];
 const HELD = 1, PLAYED = 2;
+/** Each wild card still out has a place of its own after the numbers, from here on. Which is which means nothing. */
+export const WILD_SLOT = 101;
 /** Cards less likely to be held than the others, with their odds against theirs. */
 type Rare = { card: number; odds: number }[];
 
@@ -71,27 +73,32 @@ export class Ears {
   private place = new Uint8Array(128);
   private log = new Float64Array(7);
   private about = new Float64Array(7);
-  /** Cards I traded away and have not seen since, each with the share of the partner's hand that was drawn later. */
+  private wildsHeld = 0;
+  private wildsGone = 0;
+  /** Cards I traded away and have not seen since (a wild one only until I draw a wild card or the partner plays one: it may be mine), each with the share of the partner's hand that was drawn later. */
   private given: { card: number; newer: number }[] = [];
 
-  copy(): Ears { const e = new Ears(); e.at = this.at; e.next = this.next; e.place = this.place.slice(); e.log = this.log.slice(); e.about = this.about.slice(); e.given = this.given.map((x) => ({ ...x })); return e; }
+  copy(): Ears { const e = new Ears(); e.at = this.at; e.next = this.next; e.place = this.place.slice(); e.wildsHeld = this.wildsHeld; e.wildsGone = this.wildsGone; e.log = this.log.slice(); e.about = this.about.slice(); e.given = this.given.map((x) => ({ ...x })); return e; }
   /** For the partner in a guessed table: ears that know this view's cards and have come to `log` about how I mark, without going through the past. */
-  static assumed(v: View, log: Float64Array): Ears { const e = new Ears(); e.at = v.public.past.length; e.next = v.mine.length; e.log = log.slice(); for (const c of v.hand) e.place[c] = HELD; for (const m of v.public.past) if (m.deed === 'play') e.place[m.card] = PLAYED; return e; }
+  static assumed(v: View, log: Float64Array): Ears { const e = new Ears(); e.at = v.public.past.length; e.next = v.mine.length; e.log = log.slice(); for (const c of v.hand) e.hold(c); for (const m of v.public.past) if (m.deed === 'play') { if (m.card === WILD) e.wildsGone += 1; else e.place[m.card] = PLAYED; } return e; }
+  private hold(c: number): void { if (c === WILD) this.wildsHeld += 1; else this.place[c] = HELD; }
   /** The same judgement about my own marks, as the partner must roughly make it. */
   get aboutMe(): Float64Array { return this.about; }
   static ways(log: Float64Array): Float64Array { let top = -Infinity, sum = 0; for (const x of log) if (x > top) top = x; const w = new Float64Array(7); for (let i = 0; i < 7; i += 1) { w[i] = PRIOR[i]! * Math.exp(log[i]! - top); sum += w[i]!; } for (let i = 0; i < 7; i += 1) w[i] = w[i]! / sum; return w; }
 
   /** The cards not played and not mine, lowest first; with `mine` those in my hand too. */
-  private unseen(s: Settings, mine: boolean): number[] { const out: number[] = []; for (let c = s.lo; c <= s.hi; c += 1) if (this.place[c] === 0 || (mine && this.place[c] === HELD)) out.push(c); return out; }
-  private rare(): Rare { return this.given.filter((x) => x.newer < 1).map((x) => ({ card: x.card, odds: x.newer })); }
+  private unseen(s: Settings, mine: boolean): number[] { const out: number[] = []; for (let c = s.lo; c <= s.hi; c += 1) if (this.place[c] === 0 || (mine && this.place[c] === HELD)) out.push(c); const wild = s.wilds - this.wildsGone - (mine ? 0 : this.wildsHeld); for (let i = 0; i < wild; i += 1) out.push(WILD_SLOT + i); return out; }
+  /** The cards I traded away, by place: the first wild ones out stand for mine. */
+  private givenSlots(): { card: number; newer: number }[] { let wild = WILD_SLOT; return this.given.map((x) => (x.card === WILD ? { card: wild++, newer: x.newer } : x)); }
+  private rare(): Rare { return this.givenSlots().filter((x) => x.newer < 1).map((x) => ({ card: x.card, odds: x.newer })); }
 
   hear(v: View): Heard {
     const g = v.public, set = g.settings, me = v.me, other = 1 - me, reach = Reach.of(set), last = g.past.length - 1; const person = g.people[other]! && !set.silent, iAm = g.people[me]! && !set.silent;
     for (; this.at <= last; this.at += 1) {
       const t = this.at, m = g.past[t]!; const drew = m.seat === me || this.given.length === 0 ? 0 : took(g, t);
       if (drew > 0) for (const x of this.given) x.newer = 1 - (1 - x.newer) * (1 - drew / m.sizes[other]!);
-      if (m.deed === 'play') { this.place[m.card] = PLAYED; if (this.given.length) this.given = this.given.filter((x) => x.card !== m.card); }
-      while (this.next < v.mine.length && v.mine[this.next]!.at === t) { const e = v.mine[this.next]!; if (e.gave !== null) { this.place[e.gave] = 0; this.given.push({ card: e.gave, newer: 0 }); } for (const c of e.drew) { this.place[c] = HELD; if (this.given.length) this.given = this.given.filter((x) => x.card !== c); } this.next += 1; }
+      if (m.deed === 'play') { if (m.card === WILD) { this.wildsGone += 1; if (m.seat === me) this.wildsHeld -= 1; } else this.place[m.card] = PLAYED; if (this.given.length && (m.card !== WILD || m.seat !== me)) this.given = this.given.filter((x) => x.card !== m.card); }
+      while (this.next < v.mine.length && v.mine[this.next]!.at === t) { const e = v.mine[this.next]!; for (const c of e.drew) { this.hold(c); if (this.given.length) this.given = this.given.filter((x) => x.card !== c); } if (e.gave !== null) { if (e.gave === WILD) this.wildsHeld -= 1; else this.place[e.gave] = 0; this.given.push({ card: e.gave, newer: 0 }); } this.next += 1; }
       if (m.phase !== 'playing') continue;
       // Neighbouring looks say much the same, so each counts for half.
       if (person && m.turn === me) { const u = this.unseen(set, false), rare = this.rare(); for (let w = 0; w < 7; w += 1) this.log[w]! += 0.5 * Math.log(Math.max(this.explains(g, reach, w, t, other, u, rare, null), 1e-5)); }
@@ -105,7 +112,7 @@ export class Ears {
       for (let w = 0; w < 7; w += 1) { if (ways[w]! < 0.01) continue; o.fill(0); if (this.explains(g, reach, w, last, other, u, rare, o) <= 0 || o.every((x) => x === 0)) even(o); const share = f(ways[w]!); for (const c of u) odds[c] = odds[c]! + f(share * o[c]!); }
     }
     if (k === 0) odds = new Float32Array(128);
-    return { odds, ways, inPile: this.given.filter((x) => k === 0 || x.newer === 0).map((x) => x.card) };
+    return { odds, ways, inPile: this.givenSlots().filter((x) => k === 0 || x.newer === 0).map((x) => x.card) };
   }
 
   /** How likely the marks at moment t are if seat `who` marks in way w. Leaves `odds` empty where the marks say nothing about the hand now. */
@@ -119,7 +126,7 @@ export class Ears {
   /** Possible tables: a way of marking in proportion to how well it explains the partner's marks, then any hand that fits the marks now. */
   worlds(v: View, ways: Float64Array, n: number, rng: Random): { world: World; way: number }[] {
     const g = v.public, me = v.me, other = 1 - me, t = g.past.length - 1, m = g.past[t]!, k = m.sizes[other]!, reach = Reach.of(g.settings), unseen = this.unseen(g.settings, false); const made: (Hands | undefined)[] = []; const out = [];
-    const odds = (c: number): number => this.given.find((x) => x.card === c)?.newer ?? 1; const free = (): Hands => new Hands(unseen.map((card) => ({ card, odds: odds(card), earns: 0 })), k, 0);
+    const given = this.givenSlots(), real = (c: number): number => (c >= WILD_SLOT ? WILD : c); const odds = (c: number): number => given.find((x) => x.card === c)?.newer ?? 1; const free = (): Hands => new Hands(unseen.map((card) => ({ card, odds: odds(card), earns: 0 })), k, 0);
     const build = (w: number): Hands => {
       if (w === SILENT) return free(); const then = Math.max(0, t - LATE[w]!); for (let i = then; i <= t; i += 1) if (g.past[i]!.turn === other) return free();
       const tops = g.past[then]!.tops, marks = m.marks[other]!; const cards = []; for (const card of unseen) { const e = earns(reach, card, tops, marks, PARTIAL[w]!); if (e < 16) cards.push({ card, odds: odds(card), earns: e }); }
@@ -127,7 +134,7 @@ export class Ears {
     };
     for (let j = 0; j < n; j += 1) {
       let r = rng.unit(), way = SILENT; for (let i = 0; i < 7; i += 1) { r -= ways[i]!; if (r < 0) { way = i; break; } }
-      const held = (made[way] ??= build(way)).pick(rng); const pile = unseen.filter((c) => !held.has(c)); rng.shuffle(pile); const hands: number[][] = [[], []]; hands[me] = v.hand.slice(); hands[other] = unseen.filter((c) => held.has(c)); out.push({ world: { hands, pile }, way });
+      const held = (made[way] ??= build(way)).pick(rng); const pile = unseen.filter((c) => !held.has(c)).map(real); rng.shuffle(pile); const hands: number[][] = [[], []]; hands[me] = v.hand.slice(); hands[other] = unseen.filter((c) => held.has(c)).map(real); out.push({ world: { hands, pile }, way });
     }
     return out;
   }

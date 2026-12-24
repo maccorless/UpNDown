@@ -25,7 +25,7 @@ export function loadTableRobot(env: NodeJS.ProcessEnv = process.env, log: (messa
   const network = bundledModel(FILE, env, 'TABLE_ROBOT_PATH');
   if (!network) { log('table robot model not found; the older robot plays every table', 'warn'); return null; }
   const thread = new RobotThread(network, options, (message) => log(message, 'warn'));
-  log(`tables of two at the standard rules use the table robot (${FILE})`, 'info');
+  log(`tables of two with cards 2 to 99 and a hand of 7 use the table robot (${FILE})`, 'info');
   return {
     warm: () => { thread.warm(); },
     choose: async (view) => (await thread.ask(view))?.action ?? null,

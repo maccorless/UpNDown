@@ -153,7 +153,7 @@ export interface GameManagerHooks {
   activeTtlMs?: number;
   // What robots decide with. Without one they use the written strategy.
   robotBrain?: RobotBrain | null;
-  // The stronger robot for tables of two at the standard rules. It thinks elsewhere and answers later. Without one, or without an answer, robotBrain plays.
+  // The stronger robot for tables of two. It thinks elsewhere and answers later. Without one, or without an answer, robotBrain plays.
   tableRobot?: TableRobot | null;
   // What hints are worked out with, and explained by. Without one the written strategy gives the hint, without reasons.
   hintAdvisor?: HintAdvisor | null;
@@ -1479,12 +1479,14 @@ export class GameManager {
     if (!due || due.turnKey !== expectedTurnKey) return null;
     const state = this.requireRoom(gameId).gameState;
     let special: { pileId: number; lifeline: boolean } | null = null;
-    // The written strategy decides cheats (skip, trade), which the network was not trained on; otherwise the network decides when there is one.
+    // Without a move from the table robot the written strategy decides cheats (skip, trade), which the older network was not trained on, and that
+    // network decides the rest when there is one.
     const rule = chooseAction(observe(state, due.robotId));
     let brainAction: Action | null = null;
-    const wantedCard = wanted?.type === 'play' ? state.players[state.currentPlayerIndex]!.hand.find((c) => c.value === wanted.card) : undefined;
-    const wantedAction: Action | null = wanted?.type === 'end' ? { type: 'endTurn' } : wanted?.type === 'play' && wantedCard ? { type: 'play', cardId: wantedCard.id, pileId: wanted.pile } : null;
-    // The network has never seen a wild card, so a deck with any is the written strategy's.
+    const wantedCard = wanted?.type === 'play' || wanted?.type === 'trade' ? state.players[state.currentPlayerIndex]!.hand.find((c) => c.value === wanted.card) : undefined;
+    const wantedAction: Action | null = wanted?.type === 'end' ? { type: 'endTurn' } : wanted?.type === 'skip' ? { type: 'skip' }
+      : wanted?.type === 'play' && wantedCard ? { type: 'play', cardId: wantedCard.id, pileId: wanted.pile } : wanted?.type === 'trade' && wantedCard ? { type: 'trade', cardId: wantedCard.id } : null;
+    // The older network has never seen a wild card, so a deck with any is the written strategy's.
     if (rule.type !== 'skip' && rule.type !== 'trade' && rule.type !== 'none' && !state.settings.wildCards && !wantedAction) {
       try { brainAction = this.hooks.robotBrain?.choose(state, due.robotId, this.getReactions(gameId)) ?? null; } catch { brainAction = null; }
     }

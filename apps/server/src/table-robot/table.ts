@@ -5,14 +5,16 @@
 // A Game here is always a guess: the robot makes it from a View with cards it has dealt by chance.
 
 export type Limit = 'off' | 'once' | 'unlimited';
-export interface Settings { lo: number; hi: number; hand: number; minCards: number; refill: boolean; skip: Limit; trade: Limit; silent: boolean }
-export const NORMAL: Settings = { lo: 2, hi: 99, hand: 7, minCards: 2, refill: false, skip: 'off', trade: 'off', silent: false };
+export interface Settings { lo: number; hi: number; hand: number; minCards: number; refill: boolean; skip: Limit; trade: Limit; silent: boolean; /** Wild cards in the deck, 0 to 4. */ wilds: number }
+/** A wild card, in a hand, in the pile and as the card of a play. They all look alike. */
+export const WILD = 0;
+export const NORMAL: Settings = { lo: 2, hi: 99, hand: 7, minCards: 2, refill: false, skip: 'off', trade: 'off', silent: false, wilds: 0 };
 export type Action = { type: 'play'; card: number; pile: number } | { type: 'end' } | { type: 'skip' } | { type: 'trade'; card: number };
 export type Phase = 'playing' | 'won' | 'lost';
 /** What everybody saw happen, and the table just after it. Piles 0 and 1 climb, 2 and 3 fall. Marks: 0 none, 1 like, 2 love, 3 really love. */
 export interface Moment { seat: number; deed: 'deal' | 'play' | 'end' | 'skip' | 'trade'; card: number; pile: number; tops: number[]; turn: number; played: number; drawLeft: number; sizes: number[]; marks: number[][]; phase: Phase }
 /** The seat's own cards changing at moment `at`: these came in, and this one went back to the draw pile in a trade. */
-export interface Mine { at: number; drew: number[]; gave: number | null }
+export interface Mine { at: number; drew: number[]; /** A wild card is 0, so compare with null. */ gave: number | null }
 export interface Public { settings: Settings; people: boolean[]; past: Moment[]; skips: number[]; trades: number[]; skipsInARow: number }
 export interface View { me: number; hand: number[]; public: Public; mine: Mine[] }
 
@@ -26,7 +28,11 @@ export const canSkip = (g: Public): boolean => { const m = now(g); return m.play
 export const canTrade = (g: Public): boolean => { const m = now(g); return m.drawLeft > 0 && tradesThisTurn(g) === 0 && allows(g.settings.trade, g.trades[m.turn]!); };
 /** Whether a skip now would be the one that completes the round and loses the game. */
 export const skipLoses = (g: Public): boolean => g.skipsInARow >= 1;
-export const legal = (card: number, top: number, pile: number): boolean => (pile < 2 ? card > top || card + 10 === top : card < top || card === top + 10);
+export const legal = (card: number, top: number, pile: number): boolean => (card === WILD ? true : pile < 2 ? card > top || card + 10 === top : card < top || card === top + 10);
+/** What the pile shows after a card is played on it: a wild card lands ten back, but never past 1 or 100. */
+export const landed = (card: number, top: number, pile: number): number => (card !== WILD ? card : pile < 2 ? Math.max(1, top - 10) : Math.min(100, top + 10));
+/** Wild cards not yet played, wherever they are. Everyone can count this. */
+export function wildsLeft(g: Public): number { let n = g.settings.wilds; if (n > 0) for (const m of g.past) if (m.deed === 'play' && m.card === WILD) n -= 1; return n; }
 /** Trades made so far by the seat on turn, this turn. */
 export function tradesThisTurn(g: Public): number {
   const turn = now(g).turn; let n = 0;
@@ -36,7 +42,7 @@ export function tradesThisTurn(g: Public): number {
 /** How many cards the seat that acted at moment t drew then: anyone can tell from the hand sizes. */
 export function took(g: Public, t: number): number { if (t === 0) return 0; const a = g.past[t - 1]!, b = g.past[t]!; return b.sizes[b.seat]! + (b.deed === 'play' || b.deed === 'trade' ? 1 : 0) - a.sizes[b.seat]!; }
 
-/** The mark one card alone would earn each pile, looked up by (falls ? 1 : 0, top, card). */
+/** The mark one card alone would earn each pile (a wild card earns none), looked up by (falls ? 1 : 0, top, card). */
 export class Reach {
   private static made = new Map<number, Reach>();
   private readonly table = new Uint8Array(2 * 128 * 128);
@@ -46,7 +52,7 @@ export class Reach {
     const love = most(0.03), like = most(0.105);
     for (let kind = 0; kind < 2; kind += 1) for (let top = 0; top < 128; top += 1) for (let card = 0; card < 128; card += 1) {
       const pile = kind * 2; const step = Math.abs(card - top);
-      this.table[(kind << 14) | (top << 7) | card] = !legal(card, top, pile) ? 0 : (kind === 0 ? card + 10 === top : card === top + 10) ? 3 : step <= love ? 2 : step <= like ? 1 : 0;
+      this.table[(kind << 14) | (top << 7) | card] = card === WILD || card > 100 || !legal(card, top, pile) ? 0 : (kind === 0 ? card + 10 === top : card === top + 10) ? 3 : step <= love ? 2 : step <= like ? 1 : 0;
     }
   }
   grade(card: number, top: number, pile: number): number { return this.table[((pile >> 1) << 14) | (top << 7) | card]!; }
@@ -107,7 +113,7 @@ export class Game {
     const fill = (): void => { const drew = this.draw(s, Math.max(0, set.hand - hand.length)); if (drew.length) this.mine[s]!.push({ at, drew, gave: null }); };
     const next = (): number => (this.hands[1 - s]!.length > 0 ? 1 - s : s);
     if (a.type === 'play') {
-      hand.splice(hand.indexOf(a.card), 1); const tops = m.tops.slice(); tops[a.pile] = a.card;
+      hand.splice(hand.indexOf(a.card), 1); const tops = m.tops.slice(); tops[a.pile] = landed(a.card, m.tops[a.pile]!, a.pile);
       if (set.refill) fill();
       g.skipsInARow = 0;
       const won = this.hands[0]!.length === 0 && this.hands[1]!.length === 0;

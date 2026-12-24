@@ -1,9 +1,9 @@
 // The two-player robot (tools/tables/value/brain/src/play.rs): the network judges the position after each action, and its best few are then tried in the
 // same possible tables, dealt from the seat's own view. It is given a View and nothing else.
-import { Ears, SILENT, type Heard } from './chance.js';
-import { CUTS, D, GONE, HEADS, IN_PILE, MINE, Net, PLAIN, grade, markRow, seenTop } from './net.js';
+import { Ears, SILENT, WILD_SLOT, type Heard } from './chance.js';
+import { CUTS, D, GONE, HEADS, IN_PILE, MINE, Net, PLAIN, grade, markRow, seenTop, wildRow } from './net.js';
 import { Random, type Seed } from './random.js';
-import { Game, allows, canEnd, canSkip, canTrade, cardsLeft, legal, now, required, skipLoses, tradesThisTurn, type Action, type Marker, type View } from './table.js';
+import { Game, WILD, allows, canEnd, canSkip, canTrade, cardsLeft, landed, legal, now, required, skipLoses, tradesThisTurn, wildsLeft, type Action, type Marker, type View } from './table.js';
 const f = Math.fround;
 
 export const LOOK = { worlds: 16, keep: 4, gap: f(0.2), sure: 2.5, toEnd: 12, trust: 16 };
@@ -13,7 +13,7 @@ const ended = (left: number): Float32Array => Float32Array.from(CUTS, (c) => (le
 export interface Choice { action: Action; worth: number; over: boolean }
 
 /** The position after an action. `left` counts every card not yet played, `fits` my legal plays. */
-interface After { mine: number; left: number; played: number; fits: number; done?: boolean; skipped?: boolean; coming?: boolean }
+interface After { mine: number; left: number; played: number; fits: number; done?: boolean; skipped?: boolean; coming?: boolean; /** Wild cards in my hand after it, and whether it put one down. */ wilds: number; wildDown?: boolean }
 
 // Room to work in. Judging never calls itself, so one set will do.
 const four = (): Float32Array[] => [0, 1, 2, 3].map(() => new Float32Array(D));
@@ -22,13 +22,13 @@ const base = four(), less = four(), moved = four(), fresh = new Float32Array(D),
 /** Every action worth a thought with the network's opinion of what follows. Left out is the skip that loses at once. */
 export function choices(net: Net, ears: Ears, v: View): { choices: Choice[]; heard: Heard } {
   const g = v.public, m = now(g), set = g.settings, me = v.me, other = 1 - me, person = g.people[other]!, heard = ears.hear(v), { hand } = v, theirs = m.sizes[other]!, tops = m.tops;
-  const need = required(set, m.drawLeft), left = cardsLeft(g), draw = m.drawLeft, trades = set.trade === 'off' ? 0 : tradesThisTurn(g), skips = set.skip !== 'off', swaps = set.trade !== 'off';
+  const need = required(set, m.drawLeft), left = cardsLeft(g), draw = m.drawLeft, traded = set.trade !== 'off' && tradesThisTurn(g) > 0, myWilds = hand.filter((c) => c === WILD).length, wildsOut = wildsLeft(g) - myWilds, wildNow = set.wilds > 0 ? wildRow(myWilds, wildsOut) : -1, skips = set.skip !== 'off', swaps = set.trade !== 'off';
   for (const x of [...views, ...nears]) x.fill(0);
   const put = (to: Uint8Array[], c: number, w: number): void => { to[0]![c] = w; to[1]![101 - c] = w; };
   // Everything not played and not mine is unseen. `odds` is 0 for played cards, so ask the view.
-  const seen = new Uint8Array(128); for (const x of g.past) if (x.deed === 'play') seen[x.card] = 1; for (const c of hand) { seen[c] = 1; put(views, c, MINE); }
-  for (let c = set.lo; c <= set.hi; c += 1) if (!seen[c]) put(views, c, grade(heard.odds[c]!)); for (const c of heard.inPile) put(nears, c, IN_PILE);
-  const near = (k: number): Uint8Array | null => (heard.inPile.length ? nears[k >> 1]! : null);
+  const seen = new Uint8Array(128); for (const x of g.past) if (x.deed === 'play') seen[x.card] = 1; for (const c of hand) if (c !== WILD) { seen[c] = 1; put(views, c, MINE); }
+  for (let c = set.lo; c <= set.hi; c += 1) if (!seen[c]) put(views, c, grade(heard.odds[c]!)); const nearby = heard.inPile.filter((c) => c < WILD_SLOT); for (const c of nearby) put(nears, c, IN_PILE);
+  const near = (k: number): Uint8Array | null => (nearby.length ? nears[k >> 1]! : null);
   const describe = (a: After): void => {
     const x = plain, done = !!a.done || !!a.skipped; x.fill(0);
     x[0] = a.mine / 7; x[1] = theirs / 7; x[2] = draw / 84; x[3] = draw === 0 ? 1 : 0; x[4] = Math.min(draw, 20) / 20; x[5] = done ? 1 : 0; x[6] = done ? 0 : Math.max(0, need - a.played) / 2; x[7] = done ? 0 : Math.min(a.played, 8) / 4;
@@ -39,28 +39,33 @@ export function choices(net: Net, ears: Ears, v: View): { choices: Choice[]; hea
       x[28] = set.skip === 'once' ? 1 : 0; x[29] = set.skip === 'unlimited' ? 1 : 0; x[30] = a.skipped && set.skip === 'once' ? 0 : allows(set.skip, g.skips[me]!) ? 1 : 0; x[31] = allows(set.skip, g.skips[other]!) ? 1 : 0; x[33] = row / 6; x[34] = toLoss === 1 ? 1 : 0; x[35] = toLoss === 2 ? 1 : 0; x[36] = a.skipped ? 1 : 0;
     }
     if (swaps) {
-      const traded = a.coming ? 1 : 0; x[37] = set.trade === 'once' ? 1 : 0; x[38] = set.trade === 'unlimited' ? 1 : 0; x[39] = traded && set.trade === 'once' ? 0 : allows(set.trade, g.trades[me]!) ? 1 : 0; x[40] = allows(set.trade, g.trades[other]!) ? 1 : 0;
-      x[42] = done ? 0 : (trades + traded) / 6; x[43] = traded; x[44] = Math.min(heard.inPile.length + traded, 14) / 7;
+      const coming = a.coming ? 1 : 0; x[37] = set.trade === 'once' ? 1 : 0; x[38] = set.trade === 'unlimited' ? 1 : 0; x[39] = coming && set.trade === 'once' ? 0 : allows(set.trade, g.trades[me]!) ? 1 : 0; x[40] = allows(set.trade, g.trades[other]!) ? 1 : 0;
+      x[42] = !done && (traded || coming) ? 1 : 0; x[43] = coming; x[44] = Math.min(heard.inPile.length + coming, 14) / 7;
+    }
+    if (set.wilds > 0) {
+      const mine = a.wilds, out = wildsOut + myWilds - mine - (a.wildDown ? 1 : 0); let theirs = 0; for (let i = 0; i < 4; i += 1) theirs = f(theirs + heard.odds[WILD_SLOT + i]!);
+      x[45] = set.wilds / 4; x[46] = mine / 4; x[47] = out / 4; x[48] = mine >= 1 ? 1 : 0; x[49] = mine >= 2 ? 1 : 0; x[50] = out >= 1 ? 1 : 0; x[51] = theirs; x[52] = Math.max(0, f(out - theirs)); x[53] = mine + out === 0 ? 1 : 0;
     }
   };
   const marks = [0, 1, 2, 3].map((p) => markRow(m.marks[other]![p]!, person, false)); const top = tops.map(seenTop); for (let k = 0; k < 4; k += 1) net.full(base[k]!, views[k >> 1]!, near(k), top[k]!);
-  const fitsWithout = (c: number, t: readonly number[]): number => { let n = 0; for (const x of hand) if (x !== c) for (let k = 0; k < 4; k += 1) if (legal(x, t[k]!, k)) n += 1; return n; };
+  const fitsWithout = (c: number | null, t: readonly number[]): number => { let n = 0; const skip = c === null ? -1 : hand.indexOf(c); for (let i = 0; i < hand.length; i += 1) if (i !== skip) for (let k = 0; k < 4; k += 1) if (legal(hand[i]!, t[k]!, k)) n += 1; return n; };
   const out: Choice[] = [], swapped: Choice[] = [], trading = canTrade(g);
-  const judge = (sums: Float32Array[], action: Action, t: readonly number[], r: readonly number[], to: Choice[]): void => { to.push({ action, worth: worth(net.heads(sums, { tops: t, marks: r, plain })), over: false }); };
-  for (const c of hand) {
+  const judge = (sums: Float32Array[], action: Action, t: readonly number[], r: readonly number[], to: Choice[], wild = wildNow): void => { to.push({ action, worth: worth(net.heads(sums, { tops: t, marks: r, wild, plain })), over: false }); };
+  for (const c of new Set(hand)) {
+    const isWild = c === WILD, wilds = myWilds - (isWild ? 1 : 0);
     const piles = [0, 1, 2, 3].filter((p) => legal(c, tops[p]!, p)); if (piles.length === 0 && !trading) continue;
-    for (let k = 0; k < 4; k += 1) { less[k]!.set(base[k]!); net.without(less[k]!, views[k >> 1]!, top[k]!, k < 2 ? c : 101 - c); } for (let d = 0; d < 2; d += 1) without[d]!.set(views[d]!); put(without, c, GONE);
+    for (let k = 0; k < 4; k += 1) { less[k]!.set(base[k]!); if (!isWild) net.without(less[k]!, views[k >> 1]!, top[k]!, k < 2 ? c : 101 - c); } for (let d = 0; d < 2; d += 1) without[d]!.set(views[d]!); if (!isWild) put(without, c, GONE);
     for (const p of piles) {
-      const t = tops.slice(); t[p] = c; const action: Action = { type: 'play', card: c, pile: p }, mine = hand.length - 1, played = m.played + 1, fits = fitsWithout(c, t);
+      const t = tops.slice(); t[p] = landed(c, tops[p]!, p); const action: Action = { type: 'play', card: c, pile: p }, mine = hand.length - 1, played = m.played + 1, fits = fitsWithout(c, t);
       // Over: every card is down, or I have no card that fits and have not played enough.
       if (left === 1) { out.push({ action, worth: worth(ended(0)), over: true }); continue; } if (fits === 0 && played < need && !set.refill) { out.push({ action, worth: worth(ended(left - 1)), over: true }); continue; }
-      describe({ mine, left: left - 1, played, fits, done: mine === 0 && !set.refill }); net.full(fresh, without[p >> 1]!, near(p), seenTop(c, p)); const r = marks.slice(); r[p] = markRow(m.marks[other]![p]!, person, true); judge(less.map((a, k) => (k === p ? fresh : a)), action, t, r, out);
+      describe({ mine, left: left - 1, played, fits, done: mine === 0 && !set.refill, wilds, wildDown: isWild }); net.full(fresh, without[p >> 1]!, near(p), seenTop(t[p]!, p)); const r = marks.slice(); r[p] = markRow(m.marks[other]![p]!, person, t[p] !== tops[p]); judge(less.map((a, k) => (k === p ? fresh : a)), action, t, r, out, isWild ? wildRow(wilds, wildsOut) : wildNow);
     }
     // A trade is judged before its new card is seen: the card is still to come.
-    if (trading) { for (let k = 0; k < 4; k += 1) { moved[k]!.set(less[k]!); net.intoPile(moved[k]!, views[k >> 1]!, top[k]!, k < 2 ? c : 101 - c); } describe({ mine: hand.length - 1, left, played: m.played, fits: fitsWithout(c, tops), coming: true }); judge(moved, { type: 'trade', card: c }, tops, marks, swapped); }
+    if (trading) { for (let k = 0; k < 4; k += 1) { moved[k]!.set(less[k]!); if (!isWild) net.intoPile(moved[k]!, views[k >> 1]!, top[k]!, k < 2 ? c : 101 - c); } describe({ mine: hand.length - 1, left, played: m.played, fits: fitsWithout(c, tops), coming: true, wilds }); judge(moved, { type: 'trade', card: c }, tops, marks, swapped, isWild ? wildRow(wilds, wildsOut + 1) : wildNow); }
   }
-  if (canEnd(g)) { describe({ mine: hand.length, left, played: 0, fits: fitsWithout(0, tops), done: true }); judge(base, { type: 'end' }, tops, marks, out); }
-  if (canSkip(g) && !skipLoses(g)) { describe({ mine: hand.length, left, played: m.played, fits: fitsWithout(0, tops), skipped: true }); judge(base, { type: 'skip' }, tops, marks, out); }
+  if (canEnd(g)) { describe({ mine: hand.length, left, played: 0, fits: fitsWithout(null, tops), done: true, wilds: myWilds }); judge(base, { type: 'end' }, tops, marks, out); }
+  if (canSkip(g) && !skipLoses(g)) { describe({ mine: hand.length, left, played: m.played, fits: fitsWithout(null, tops), skipped: true, wilds: myWilds }); judge(base, { type: 'skip' }, tops, marks, out); }
   out.push(...swapped); return { choices: out, heard };
 }
 /** The last of the best. */

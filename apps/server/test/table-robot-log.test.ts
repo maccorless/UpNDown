@@ -16,15 +16,16 @@ describe('which tables the table robot plays at', () => {
     const state = startOf({ people: Array.from({ length: seats }, (_, i) => i === 0), deck: buildDeck(defaultMultiplayerSettings).map((c) => c.value) });
     return { ...state, settings: { ...state.settings, ...settings } };
   };
-  it('plays at the standard table of two, with or without marks used, undo or information cheats', () => {
+  const limits = (over: object) => ({ cheatLimits: { ...defaultMultiplayerSettings.cheatLimits!, skip: 'off' as const, trade: 'off' as const, ...over } });
+  it('plays at a table of two, with or without wild cards, Skip, Trade, undo or information cheats', () => {
     expect(tableRobotFits(at({}))).toBe(true);
     expect(tableRobotFits(at({ cheatLimits: { ...defaultMultiplayerSettings.cheatLimits!, skip: 'off', trade: 'off', hint: 'unlimited', lookup: 'once' } }))).toBe(true);
+    for (const wildCards of [1, 4]) expect(tableRobotFits(at({ wildCards }))).toBe(true);
+    for (const over of [{ skip: 'once' }, { skip: 'unlimited' }, { trade: 'once' }, { trade: 'unlimited' }, { skip: 'once', trade: 'unlimited' }]) expect(tableRobotFits(at({ ...limits(over), wildCards: 2 }))).toBe(true);
   });
-  const limits = (over: object) => ({ cheatLimits: { ...defaultMultiplayerSettings.cheatLimits!, skip: 'off' as const, trade: 'off' as const, ...over } });
   it.each<[string, Partial<GameSettings>, number?]>([
     ['three players', {}, 3], ['a lowest card of 3', { minCardValue: 3 }], ['a highest card of 98', { maxCardValue: 98 }], ['a hand of 6', { handSize: 6 }], ['a hand of 8', { handSize: 8 }],
-    ['three cards a turn', { minCardsPerTurn: 3 }], ['refill after each card', { autoRefillHand: true }], ['a wild card', { wildCards: 1 }], ['a silent table', { silentTable: true }],
-    ['Skip once', limits({ skip: 'once' })], ['Skip unlimited', limits({ skip: 'unlimited' })], ['Trade once', limits({ trade: 'once' })], ['Trade unlimited', limits({ trade: 'unlimited' })]
+    ['three cards a turn', { minCardsPerTurn: 3 }], ['refill after each card', { autoRefillHand: true }], ['a silent table', { silentTable: true }], ['a silent table with a wild card', { silentTable: true, wildCards: 1 }]
   ])('leaves %s to the older robot', (_name, settings, seats) => {
     expect(tableRobotFits(at(settings, seats))).toBe(false);
   });
@@ -33,28 +34,87 @@ describe('which tables the table robot plays at', () => {
 describe('the table robot from a history kept by the server', () => {
   // The moves were chosen by the Rust version, which the version in tools/tables/site equals move for move.
   it('chooses the same moves as the version it was ported from, with a history that reads no hidden card', () => {
-    let compared = 0;
+    const compared: Record<string, number> = {};
     for (const game of fixtureGames()) {
       // Both seats are recorded so that both players' moves can be checked; each keeps its own way of marking.
       const real = startOf(game);
       const recorded = (s: GameState): GameState => lockHidden({ ...s, players: s.players.map((p) => ({ ...p, robot: true })) });
       let state = real;
       const log = startLog(recorded(state), 'run', {});
-      game.moves.forEach(({ seed, move, marks }, n) => {
+      game.moves.forEach(({ seed, move, marks, at }, n) => {
         const seat = state.currentPlayerIndex;
-        if (n % 9 === 0) {
+        // Every ninth move, every third trade, and every skip, wild card and trade of one, which are few.
+        if (n % 9 === 0 || /^(S|P0|T0)/.test(move) || (move[0] === 'T' && n % 3 === 0)) {
           const view = viewOf(log, state, seat, 'run', boardOf(marks))!;
           const { action } = new Robot(net).choose(view, seedOf(seed));
-          expect(action.type === 'play' ? `P${action.card}:${action.pile}` : 'E').toBe(move);
-          compared += 1;
+          expect(action.type === 'play' ? `P${action.card}:${action.pile}` : action.type === 'trade' ? `T${action.card}` : action.type === 'skip' ? 'S' : 'E').toBe(move);
+          const kind = /^[PT]0/.test(move) ? move.slice(0, 2) : move[0]!;
+          compared[kind] = (compared[kind] ?? 0) + 1;
         }
-        const { deed, after } = doMove(state, move);
+        const { deed, after } = doMove(state, move, at);
         if (after.gamePhase === 'playing') expect(addDeed(log, recorded(state), deed, recorded(after), boardOf(marks))).toBe(true);
         state = after;
       });
     }
-    expect(compared).toBeGreaterThan(25);
+    expect(compared.P).toBeGreaterThan(50);
+    expect(compared.E).toBeGreaterThan(10);
+    expect(compared.S).toBeGreaterThan(8);
+    expect(compared.T).toBeGreaterThan(15);
+    expect(compared.P0).toBeGreaterThan(8);
+    expect(compared.T0).toBeGreaterThan(2);
   }, 60_000);
+
+  // At every moment of games with wild cards, Skip and Trade: what the robot is told is its own, and the history survives saving.
+  it('keeps track of wild cards, skips and trades, tells no hidden card, and is saved and read back the same', () => {
+    const games = fixtureGames().filter((g) => g.wilds || g.skip || g.trade);
+    expect(games).toHaveLength(4);
+    let trades = 0, wilds = 0, largest = 0;
+    for (const game of games) {
+      for (const seat of [0, 1]) {
+        const asRobot = (s: GameState): GameState => ({ ...s, players: s.players.map((p, i) => ({ ...p, robot: i === seat })) });
+        let state = asRobot(startOf(game));
+        const log = startLog(lockHidden(state), 'run', {});
+        const played: number[] = [], away: number[] = [];
+        for (const { move, marks, at } of game.moves) {
+          const board = boardOf(marks), me = state.currentPlayerIndex;
+          const view = viewOf(log, lockHidden(state), seat, 'run', board)!;
+          assertOwnView(view, state, played, away);
+          expect(view.public.settings).toMatchObject({ wilds: game.wilds ?? 0, skip: game.skip ?? 'off', trade: game.trade ?? 'off' });
+          expect(view.mine.filter((m) => m.gave !== null).map((m) => m.gave)).toEqual(away);
+          const text = JSON.stringify(log);
+          largest = Math.max(largest, text.length);
+          const back = readLog(JSON.parse(text), lockHidden(state), 'run');
+          expect(back && viewOf(back, state, seat, 'run', board)).toEqual(view);
+          const { deed, after } = doMove(state, move, at);
+          if (after.gamePhase !== 'playing') break;
+          expect(addDeed(log, lockHidden(state), deed, lockHidden(after), board)).toBe(true);
+          if (deed.type === 'play') { played.push(deed.card, after.foundationPiles[deed.pile]!.topCard.value); wilds += deed.card === 0 ? 1 : 0; }
+          if (deed.type === 'trade' && me === seat) { away.push(Number(move.slice(1))); trades += 1; }
+          state = after;
+        }
+      }
+    }
+    expect(trades).toBeGreaterThan(40);
+    expect(wilds).toBeGreaterThan(15);
+    expect(largest).toBeLessThan(12_000);
+  });
+
+  it('is refused when a wild card was played where the history says a number, or the other way round', () => {
+    const game = fixtureGames().find((g) => g.wilds)!;
+    let state = startOf({ ...game, people: [false, false] });
+    const log = startLog(state, 'run', {});
+    for (const { move, marks, at } of game.moves) {
+      const { deed, after } = doMove(state, move, at);
+      expect(addDeed(log, state, deed, after, boardOf(marks))).toBe(true);
+      state = after;
+      if (move.startsWith('P0')) break;
+    }
+    const last = state.turnPlays!.at(-1)!;
+    expect(last.wild).toBe(true);
+    expect(readLog(log, state, 'run')).not.toBeNull();
+    const numbered = { id: `c-${last.value}`, value: last.value };
+    expect(readLog(log, { ...state, turnPlays: [...state.turnPlays!.slice(0, -1), numbered] }, 'run')).toBeNull();
+  });
 
   // Plays a fixture game up to move `n`, telling the history through locked states.
   const play = (n: number, game = fixtureGames().find((g) => g.people.includes(false))!) => {
