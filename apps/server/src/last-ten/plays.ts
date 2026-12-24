@@ -9,6 +9,12 @@ const SWEEP_MS = 60 * 60_000;
 const GRACE_MS = 60 * 60_000;
 /** Nobody reads the cards, thinks and makes ten plays faster than this. */
 export const LAST_TEN_LEAST_MS = 10_000;
+/** New games kept in a day from one connection, enough for a school, and from guests altogether. Past it a game is still played, but not
+ *  kept. Without a limit anybody could fill the database, which holds the accounts too, by starting games under made-up players. */
+export const MOST_FROM_NETWORK = 500;
+export const MOST_FROM_GUESTS = 50_000;
+const GUEST_DAYS = 400;
+const UNFINISHED_DAYS = 30;
 const TOP = 5;
 const SHARED_MS = 5000;
 const MOST_SECONDS = 1_000_000;
@@ -30,6 +36,18 @@ export class LastTenPlays {
   constructor(private readonly db: () => Pool | undefined, private readonly secret: string, private readonly log: Log) {
     this.timer = setInterval(() => { void this.sweep(); }, SWEEP_MS);
     this.timer.unref();
+  }
+
+  private begun = { day: 0, guests: 0, networks: new Map<string, number>() };
+  // Only counted in memory: a restart gives everybody their day's games again, which does no harm.
+  private room(network: string | null, userId: string | null, now: number): boolean {
+    const day = lastTenToday(now);
+    if (this.begun.day !== day) this.begun = { day, guests: 0, networks: new Map() };
+    return (userId !== null || this.begun.guests < MOST_FROM_GUESTS) && (network === null || (this.begun.networks.get(network) ?? 0) < MOST_FROM_NETWORK);
+  }
+  private count(network: string | null, userId: string | null): void {
+    if (userId === null) this.begun.guests += 1;
+    if (network !== null) this.begun.networks.set(network, (this.begun.networks.get(network) ?? 0) + 1);
   }
 
   stop(): void { clearInterval(this.timer); }
@@ -59,12 +77,14 @@ export class LastTenPlays {
   /** The first start of a browser at a puzzle is kept. On its day, the first start from an address is the one that may reach the board.
    *  `network` is null where the address is not known; then nobody is held to it. */
   async start({ player, no, place, begun }: LastTenStart, network: string | null, userId: string | null, now: number): Promise<void> {
+    if (!this.room(network, userId, now)) return;
     await this.within(async (client) => {
       const added = await client.query(
         `insert into last_ten_plays (puzzle_no, player, user_id, place, started_at) values ($1, $2, (select id from users where id = $3), $4, $5)
          on conflict do nothing`, [no, player, userId, place, new Date(now)]
       );
       if (added.rowCount === 0) return;
+      this.count(network, userId);
       let bar: LastTenBar | null = null;
       if (no !== lastTenToday(now)) bar = 'late';
       else {
@@ -201,13 +221,14 @@ export class LastTenPlays {
     )).rows;
   }
 
-  /** Addresses go after two days, and what guests played after 400. */
+  /** Addresses go after two days, games guests never finished after 30, and what guests played after 400. */
   async sweep(now = Date.now()): Promise<void> {
     const pool = this.db();
     if (!pool) return;
     try {
       await pool.query('delete from last_ten_addresses where puzzle_no < $1', [lastTenToday(now) - 1]);
-      await pool.query('delete from last_ten_plays where user_id is null and started_at < $1', [new Date(now - 400 * 86_400_000)]);
+      await pool.query('delete from last_ten_plays where user_id is null and (started_at < $1 or (finished_at is null and started_at < $2))',
+        [new Date(now - GUEST_DAYS * 86_400_000), new Date(now - UNFINISHED_DAYS * 86_400_000)]);
     } catch (err) {
       const code = (err as { code?: unknown }).code;
       this.log('warn', 'last_ten.sweep_failed', { code: typeof code === 'string' ? code : 'unknown' });

@@ -201,7 +201,7 @@ Server-push events (no ack): `server:ready`, `game:updated`, `game:reactionsUpda
 
 ```
 apps/client:          610 tests across 69 files — must all pass
-apps/server:          619 tests across 65 files (54 more need Postgres) — must all pass
+apps/server:          623 tests across 65 files (54 more need Postgres) — must all pass
 packages/engine:      243 tests across 22 files — must all pass
 packages/profile:     81 tests across 6 files — must all pass
 packages/shared-types: 64 tests across 6 files — must all pass
@@ -215,7 +215,7 @@ If a test is non-trivially broken and cannot be fixed in the same PR, leave a `/
 
 It was first called Last Ten. Files, code, settings, tables and `/api/last-ten` keep that name; everything people see says UpNDown Daily, at `/daily`. `/last-ten` addresses must keep working: they have been shared.
 
-This repository is public. The coming years' puzzles are here only locked (`packages/engine/puzzles/last-ten-bank.enc`), and `LAST_TEN_KEY` is never committed. No route, page, feed (except to a partner, 14 days ahead) or log may show a puzzle before its day. Changing the bank changes the days people have already been promised: only ever replace puzzles whose day is well ahead.
+This repository is public. The coming years' puzzles are here only locked (`packages/engine/puzzles/last-ten-bank.enc`), and `LAST_TEN_KEY` is never committed. No route, page, feed (except to a partner, 14 days ahead) or log may show a puzzle before its day. `last-ten-open.txt` is readable by anyone: never add a day to it that has not come. `packages/engine/tools/last-ten-swap.ts` replaces days that have been seen. Changing the bank changes the days people have already been promised: only ever replace puzzles whose day is well ahead.
 
 ---
 

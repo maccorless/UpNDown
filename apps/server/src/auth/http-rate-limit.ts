@@ -33,8 +33,9 @@ export function createIpRateLimiter(trustedProxyHops: number, now: () => number 
   return {
     // True when the request may go ahead: within the limit for its client address, and within ten times that for the whole
     // server. The address can be spoofed when TRUSTED_PROXY_HOPS is more than the real proxies; the server-wide limit cannot.
-    allow: (req: Request, name: string, limit: number, windowMs: number): boolean =>
-      allowKey(`${name}:ip:${clientIpOfRequest(req, trustedProxyHops)}`, limit, windowMs) && allowKey(`${name}:server`, limit * 10, windowMs),
+    // `network`: the client by a better measure than X-Forwarded-For, where the caller has one.
+    allow: (req: Request, name: string, limit: number, windowMs: number, network?: string | null): boolean =>
+      allowKey(`${name}:ip:${network ?? clientIpOfRequest(req, trustedProxyHops)}`, limit, windowMs) && allowKey(`${name}:server`, limit * 10, windowMs),
     // Per signed-in user, on top of the per-IP limit: many people can share one address, and one person can change it.
     allowUser: (userId: string, name: string, limit: number, windowMs: number): boolean =>
       allowKey(`${name}:user:${userId}`, limit, windowMs),

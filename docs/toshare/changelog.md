@@ -6,6 +6,7 @@ Created: 09-Nov-2026 19:09 CST
 
 | Date | ID | Change |
 |------|----|--------|
+| 2026-12-24 | — | UpNDown Daily: security fixes, and different puzzles from 7 January |
 | 2026-12-23 | — | Fix: the chance of winning in solitaire hints at Normal and Hard now matches how often the robot wins from there. At the start of a game it showed 57% on average at Normal, where the robot wins 75%, and 46% at Hard, where it wins 34%. The suggested plays do not change |
 | 2026-12-23 | — | The version number shows in the upper left corner of every screen |
 | 2026-12-23 | — | UpNDown Daily changes at midnight in Chicago; shared pictures and previews show a sample board and the number of special plays, never the day's own cards; a missed day played later is told where it would have placed |

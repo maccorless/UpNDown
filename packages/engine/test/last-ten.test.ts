@@ -143,7 +143,8 @@ describe('the puzzles in the repository', () => {
   const file = new URL('../puzzles/last-ten-open.txt', import.meta.url);
   it.skipIf(!existsSync(file))('have one answer each, run in order, and never need more than four plays of looking ahead', () => {
     const lines = readFileSync(file, 'utf8').trim().split('\n').map((l) => l.split(' '));
-    expect(lines).toHaveLength(42);
+    // These can be read by anyone, so no day is ever added before it has come.
+    expect(lines).toHaveLength(17);
     lines.forEach(([no, packed], i) => {
       const p = unpackLastTen(packed!)!;
       expect(Number(no)).toBe(i + 1);

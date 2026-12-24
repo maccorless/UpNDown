@@ -53,6 +53,9 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
   const plays = new LastTenPlays(pool, playSecret(env), log);
   const pictures = new PictureStore();
   const limiter = createIpRateLimiter(options.trustedProxyHops);
+  // By the player's own connection where it is known, so one busy visitor does not use up everyone's limit.
+  const allow = (req: Request, name: string, perMinute: number): boolean =>
+    limiter.allow(req, name, perMinute, MINUTE, playerNetwork(req, options.trustedProxyHops));
 
   const run = (handler: (req: Request, res: Response) => Promise<void>): RequestHandler => (req, res, next) => { handler(req, res).catch(next); };
   const tooMany = (res: Response): void => { res.set({ 'Retry-After': '60', 'Cache-Control': 'no-store' }).status(429).json({ error: 'Too many requests. Try again in a minute.' }); };
@@ -81,7 +84,7 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
       res.set('Cache-Control', 'no-store');
       // Only wrong keys are limited, so nobody can lock the owner out.
       if (!sameSecret(bearerOf(req) ?? '', statsKey)) {
-        if (!limiter.allow(req, 'last-ten.counts', 30, MINUTE)) { tooMany(res); return; }
+        if (!allow(req, 'last-ten.counts', 30)) { tooMany(res); return; }
         res.set('WWW-Authenticate', 'Bearer').status(401).json({ error: 'Wrong or missing key.' });
         return;
       }
@@ -100,7 +103,7 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
   const kept = (name: string, perMinute: number, handler: (req: Request, res: Response, userId: string | null) => Promise<void>): RequestHandler => run(async (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (!plays.ready()) { res.status(204).end(); return; }
-    if (!limiter.allow(req, name, perMinute, MINUTE)) { tooMany(res); return; }
+    if (!allow(req, name, perMinute)) { tooMany(res); return; }
     try {
       await handler(req, res, await options.userOf(req.headers.cookie));
     } catch (err) {
@@ -147,7 +150,7 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
     api.get('/grading', run(async (req, res) => {
       res.set('Cache-Control', 'no-store');
       if (!sameSecret(bearerOf(req) ?? '', statsKey)) {
-        if (!limiter.allow(req, 'last-ten.counts', 30, MINUTE)) { tooMany(res); return; }
+        if (!allow(req, 'last-ten.counts', 30)) { tooMany(res); return; }
         res.set('WWW-Authenticate', 'Bearer').status(401).json({ error: 'Wrong or missing key.' });
         return;
       }
@@ -166,7 +169,7 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
   }
   api.post('/count', (_req, res, next) => { if (counting) next(); else res.status(204).end(); },
     (req, res, next) => {
-      if (limiter.allow(req, 'last-ten.count', 1000, MINUTE)) { next(); return; }
+      if (allow(req, 'last-ten.count', 1000)) { next(); return; }
       counts!.refused += 1;
       tooMany(res);
     }, express.json({ limit: '1kb' }), (req, res) => {
@@ -207,7 +210,7 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
     const key = bearerOf(req) ?? (typeof req.query.key === 'string' ? req.query.key : '');
     const partner = asked ? partnerOf(partners, key) : null;
     // A partner's limit is its own, so nobody else can use it up.
-    if (!(partner ? limiter.allowUser(partner.name, 'last-ten.feed', 60, MINUTE) : limiter.allow(req, 'last-ten.feed', 60, MINUTE))) { tooMany(res); return; }
+    if (!(partner ? limiter.allowUser(partner.name, 'last-ten.feed', 60, MINUTE) : allow(req, 'last-ten.feed', 60))) { tooMany(res); return; }
     if (asked && !partner) {
       res.set({ 'WWW-Authenticate': 'Bearer', 'Cache-Control': 'no-store' }).status(401).json({ error: 'Unknown key. Leave it out for the free sample.' });
       return;
@@ -231,7 +234,7 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
     else { notFound(res); return; }
     try {
       // The queue is what protects the server; this only keeps one address from filling it. Link-preview services ask for many.
-      const png = pictures.has(id) || !result || limiter.allow(req, 'last-ten.card', 600, MINUTE)
+      const png = pictures.has(id) || !result || allow(req, 'last-ten.card', 600)
         ? await pictures.get(id, svg, !result).catch((err: unknown) => { if (result && err instanceof PicturesBusy) return null; throw err; })
         : null;
       if (!png) {
@@ -281,8 +284,9 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
   };
   app.get('/daily/stats/in', (_req, res) => { ownerPage(res, 200, '<!doctype html><html lang="en"><title>One moment</title><meta http-equiv="refresh" content="0;url=/daily/stats"><a href="/daily/stats">Go on</a></html>'); });
   app.get('/daily/stats', options.legacyRedirect, run(async (req, res) => {
-    if (!limiter.allow(req, 'last-ten.owner', 60, MINUTE)) { tooMany(res); return; }
     const owner = await options.ownerOf(req.headers.cookie);
+    // Only others are limited, so nobody can lock the owner out.
+    if (owner !== true && !allow(req, 'last-ten.owner', 60)) { tooMany(res); return; }
     if (owner !== true) { ownerPage(res, 403, privatePage(owner !== null, req.query.refused !== undefined)); return; }
     const now = Date.now();
     const days = STATS_PERIODS.find((n) => String(n) === req.query.days) ?? 30;
@@ -292,7 +296,7 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
       counts ? counts.read(shiftDay(today, 1 - days)) : null, plays.puzzles(), plays.players(), plays.board(no, null, null)
     ]);
     ownerPage(res, 200, statsPage({
-      days, counting, now, board, players, totals: read && summarise(read.counts, read.times, today),
+      days, counting, now, board, players, until: bank?.any(bank.size)?.date ?? null, totals: read && summarise(read.counts, read.times, today),
       puzzles: proved.flatMap((p) => { const day = playable(bank, p.no, now); return day ? [{ ...p, date: day.date, grade: day.grade }] : []; })
     }));
   }));

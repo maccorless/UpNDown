@@ -56,7 +56,16 @@ function puzzleDir(env: NodeJS.ProcessEnv): string | undefined {
   return undefined;
 }
 
-// All puzzles with LAST_TEN_KEY; without it, or when it does not fit, the first weeks from the open file; without that, null.
+// The open puzzles over and over, so that a developer without the key always has one for today.
+const repeated = (bank: LastTenBank): LastTenBank => ({
+  size: bank.size,
+  any: (no) => {
+    const day = Number.isInteger(no) && no > 0 ? bank.any(((no - 1) % bank.size) + 1) : null;
+    return day && { ...day, no, date: lastTenDate(no), grade: lastTenGrade(no) };
+  }
+});
+
+// All puzzles with LAST_TEN_KEY; without it, or when it does not fit, the few in the open file; without that, null.
 // Reasons are fixed words: an error's own message is never logged, so the key cannot end up in one.
 export function loadLastTenBank(env: NodeJS.ProcessEnv, log: Log): LastTenBank | null {
   const dir = puzzleDir(env);
@@ -76,7 +85,7 @@ export function loadLastTenBank(env: NodeJS.ProcessEnv, log: Log): LastTenBank |
   try {
     const bank = parseBank(readFileSync(path.join(dir, OPEN_FILE), 'utf8'));
     log('warn', 'last_ten.first_weeks_only', { reason, puzzles: bank.size, until: lastTenDate(bank.size) });
-    return bank;
+    return env.NODE_ENV === undefined || env.NODE_ENV === 'development' ? repeated(bank) : bank;
   } catch {
     log('warn', 'last_ten.off', { reason: `${reason}; the open puzzle file is missing or unreadable` });
     return null;

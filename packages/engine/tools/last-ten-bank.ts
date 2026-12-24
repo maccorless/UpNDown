@@ -1,17 +1,16 @@
 // Makes the bank of daily puzzles from what last-ten-find.ts found, and locks it.
 //   npx tsx tools/last-ten-bank.ts <found.jsonl ...> --key <key file> [--spare <file>]
-// Writes puzzles/last-ten-open.txt (the first weeks, readable) and puzzles/last-ten-bank.enc (all of them, AES-256-GCM: 12 bytes
+// Writes puzzles/last-ten-open.txt (the days already past and today's, readable) and puzzles/last-ten-bank.enc (all of them, AES-256-GCM: 12 bytes
 // of nonce, 16 of tag, then the text). This repository is public, so the coming years' puzzles are only here locked. The key
 // file is made when missing; it goes in the server's LAST_TEN_KEY and is never committed. Puzzles left over go in the spare file.
 import { createCipheriv, randomBytes, randomInt } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { LAST_TEN_WEEK_GRADES, lastTenDate, unpackLastTen } from '@upndown/shared-types';
+import { LAST_TEN_WEEK_GRADES, lastTenDate, lastTenToday, unpackLastTen } from '@upndown/shared-types';
 import { countLastTenAnswers, type LastTenMeasure } from '../src/index.js';
 
 type Found = LastTenMeasure & { puzzle: string; appeal: number };
 const WEEKS = 536; // Ten years and a quarter, so a launch a few weeks late still has ten.
-const OPEN_WEEKS = 6;
 
 const args = process.argv.slice(2);
 const flag = (name: string): string | undefined => {
@@ -70,6 +69,6 @@ const body = Buffer.concat([cipher.update(`${lines.join('\n')}\n`, 'utf8'), ciph
 const dir = fileURLToPath(new URL('../puzzles/', import.meta.url));
 mkdirSync(dir, { recursive: true });
 writeFileSync(`${dir}last-ten-bank.enc`, Buffer.concat([nonce, cipher.getAuthTag(), body]));
-writeFileSync(`${dir}last-ten-open.txt`, `${lines.slice(0, OPEN_WEEKS * 7).join('\n')}\n`);
+writeFileSync(`${dir}last-ten-open.txt`, `${lines.slice(0, Math.max(1, lastTenToday(Date.now()))).join('\n')}\n`);
 if (spareFile) writeFileSync(spareFile, `${spare.map((f) => `${f.puzzle} ${f.difficulty.toFixed(2)}`).join('\n')}\n`);
 console.log(`${lines.length} puzzles, ${lastTenDate(1)} to ${lastTenDate(lines.length)}; ${spare.length} spare; ${found.length - kept.length} too alike.`);

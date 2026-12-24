@@ -13,6 +13,8 @@ export interface StatsPage {
   now: number;
   board: LastTenBoard;
   players: readonly PlayerTotals[];
+  /** The last day this server has a puzzle for. */
+  until: string | null;
   puzzles: ReadonlyArray<PuzzleTotals & { date: string; grade: number }>;
   totals: ReturnType<typeof summarise> | null;
 }
@@ -56,7 +58,7 @@ function goal(name: string, rate: number | null, target: number, waiting: string
   return `<div>${name}<b class="${rate === null ? '' : met ? 'met' : 'short'}">${percent(rate)}</b><span class="quiet">Goal ${percent(target)}. ${rate === null ? waiting : met ? 'Met.' : 'Not yet.'}</span></div>`;
 }
 
-export function statsPage({ days, counting, now, board, players, puzzles, totals }: StatsPage): string {
+export function statsPage({ days, counting, now, board, players, until, puzzles, totals }: StatsPage): string {
   const tile = (name: string, n: string): string => `<div>${name}<b>${n}</b></div>`;
   const person = (p: PlayerTotals): string => (p.name ? esc(shortPlayerName(p.name)) : p.member ? 'Signed in, no name yet' : 'Guest');
   const t = totals?.totals;
@@ -72,7 +74,7 @@ ${totals && t ? `<div class="goals">${goal('Visits for each result shared', tota
 <div class="tiles">${tile('Started', count(t.start))}${tile('Solved', count(t.finish))}${tile('Shared', count(t.share))}${tile('Visits from links', count(t.visit))}${tile('Back in a week', percent(totals.rates.nextWeek))}</div>
 <h2>Day by day</h2>${table('Day by day', ['Day', 'Started', 'Solved', 'Shared', 'Visits', 'Back next day'], [...totals.days].reverse().map((d) => [dayText(d.day), count(d.start), count(d.finish), count(d.share), count(d.visit), percent(d.nextDayRate)]), 'Nothing counted in this period.')}` : ''}
 <h2>Puzzles</h2>
-<p class="quiet">All plays the server has seen, late ones too. Take-backs and checks are for each solve; time is the middle one.</p>
+<p class="quiet">${until ? `This server has puzzles until ${until}. ` : ''}All plays the server has seen, late ones too; games guests never finished are dropped after 30 days. Take-backs and checks are for each solve; time is the middle one.</p>
 ${table('Puzzles', ['No.', 'Day', 'Graded', 'Started', 'Solved', 'Without help', 'Take-backs', 'Checks', 'Time'], puzzles.map((p) => [String(p.no), dayText(p.date), GRADES[p.grade] ?? '', count(p.started), count(p.solved), count(p.clean), each(p.backs, p.solved), each(p.checks, p.solved), clock(p.seconds)]), 'No plays yet.', 3)}
 <h2>Players</h2>
 <p class="quiet">The ${players.length < 100 ? '' : '100 '}players with most solves. A guest is one browser, so somebody who plays in two is two guests.</p>

@@ -10,7 +10,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { migrate } from '../src/db/migrate.js';
 import { mountLastTen } from '../src/last-ten/mount.js';
 import { networkOf, playerNetwork } from '../src/last-ten/address.js';
-import { LastTenPlays } from '../src/last-ten/plays.js';
+import { loadLastTenBank } from '../src/last-ten/bank.js';
+import { LastTenPlays, MOST_FROM_NETWORK } from '../src/last-ten/plays.js';
 import { onDay } from './helpers/last-ten.js';
 
 describe('the network an address is in', () => {
@@ -28,6 +29,12 @@ describe('the connection a player is on', () => {
     expect(seen({ 'cf-connecting-ip': '2001:db8:1:2::9', 'x-real-ip': '172.68.1.1' })).toBe('2001:db8:1:2::/64');
     expect(seen({ 'x-real-ip': '203.0.113.8', 'x-forwarded-for': '203.0.113.8' })).toBe('203.0.113.8');
   });
+  it('takes Cloudflare\'s header only from Cloudflare', () => {
+    expect(seen({ 'cf-connecting-ip': '203.0.113.7', 'x-real-ip': '198.51.100.9' })).toBe('198.51.100.9');
+    expect(seen({ 'cf-connecting-ip': '203.0.113.7' })).toBeNull();
+    // From somebody's program inside Cloudflare, a padded chain names nobody either.
+    expect(seen({ 'cf-connecting-ip': '2a06:98c0:3600::103', 'x-real-ip': '172.68.1.1', 'x-forwarded-for': '203.0.113.7, 1.1.1.1, 1.1.1.1, 1.1.1.1, 1.1.1.1' })).toBeNull();
+  });
   it('is unknown when all there is belongs to a proxy or a private network', () => {
     expect(seen({ 'x-real-ip': '172.68.1.1', 'x-forwarded-for': '172.68.1.1' })).toBeNull();
     expect(seen({ 'cf-connecting-ip': 'nonsense' })).toBeNull();
@@ -36,6 +43,14 @@ describe('the connection a player is on', () => {
   });
   it('takes nobody\'s word for it where there is no proxy', () => {
     expect(seen({ 'cf-connecting-ip': '203.0.113.7', 'x-real-ip': '203.0.113.8' }, 0, '198.51.100.4')).toBe('198.51.100.4');
+  });
+});
+
+describe('a server without the key', () => {
+  const load = (NODE_ENV: string) => loadLastTenBank({ LAST_TEN_DIR: path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures'), NODE_ENV }, () => undefined)!;
+  it('runs out in production, and repeats what it has for a developer', () => {
+    expect(load('production').any(43)).toBeNull();
+    expect(load('development').any(43)).toMatchObject({ no: 43, date: '2027-02-01', up: load('production').any(1)!.up });
   });
 });
 
@@ -92,7 +107,7 @@ describe.skipIf(!url)('plays by player, against Postgres', () => {
     const app = express();
     const pass: express.RequestHandler = (_req, _res, next) => next();
     const lastTen = mountLastTen(app, {
-      env: { LAST_TEN_DIR: path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../packages/engine/puzzles'), LAST_TEN_STATS_KEY: STATS, AUTH_STATE_SECRET: 'x'.repeat(40) },
+      env: { LAST_TEN_DIR: path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures'), LAST_TEN_STATS_KEY: STATS, AUTH_STATE_SECRET: 'x'.repeat(40) },
       log: () => undefined, trustedProxyHops: 1, allowedOrigins: [], clientDistDir: undefined, cors: pass, legacyRedirect: pass,
       pool: () => (database ? pool : undefined), userOf: async (cookie) => cookie ?? null, ownerOf: async (cookie) => (owned ? cookie === 'the-owner' : null)
     } as Parameters<typeof mountLastTen>[1]);
@@ -294,6 +309,34 @@ describe.skipIf(!url)('plays by player, against Postgres', () => {
     expect(json.puzzles.map((p: { no: number; started: number; solved: number; clean: number; medianSeconds: number }) => [p.no, p.started, p.solved, p.clean, p.medianSeconds])).toEqual([[18, 2, 2, 2, 75], [19, 2, 2, 0, 300], [20, 3, 2, 2, 75]]);
     expect(json.puzzles[1].measured).toBeGreaterThan(json.puzzles[0].measured);
     for (const player of people) expect(JSON.stringify(json)).not.toContain(player);
+  });
+
+  it('keeps only so many new games from one connection in a day, and drops what guests never finished', async () => {
+    const plays = new LastTenPlays(() => pool, 'secret', () => undefined);
+    const start = (network: string, player: string = randomUUID(), now = Date.now()) => plays.start({ player, no: 19, place: 'site', begun: false }, network, null, now);
+    const rows = async () => (await pool.query('select 1 from last_ten_plays')).rowCount;
+    const first = randomUUID();
+    await start('a', first);
+    for (let i = 0; i < MOST_FROM_NETWORK + 20; i += 1) await start('a');
+    await start('a', first);
+    expect(await rows()).toBe(MOST_FROM_NETWORK);
+    // Others are not affected, and tomorrow it may again.
+    await start('b');
+    await start('a', randomUUID(), onDay(21));
+    expect(await rows()).toBe(MOST_FROM_NETWORK + 2);
+    await plays.finish({ player: first, no: 19, seconds: 60, plays: [], wrong: zeros, backs: 0, checks: 0 }, null, Date.now());
+    await plays.sweep(onDay(49));
+    expect(await rows()).toBe(MOST_FROM_NETWORK + 2);
+    await plays.sweep(onDay(52));
+    expect(await rows()).toBe(1);
+    plays.stop();
+  });
+
+  it('never locks the owner out, however many others ask', async () => {
+    const ask = async (cookie?: string) => (await fetch(`${base}/daily/stats`, { headers: { 'x-forwarded-for': '203.0.113.77', ...(cookie ? { cookie } : {}) } })).status;
+    for (let i = 0; i < 60; i += 1) expect(await ask()).toBe(403);
+    expect(await ask()).toBe(429);
+    expect(await ask('the-owner')).toBe(200);
   });
 
   it('forgets addresses after two days and guests after 400, and says nothing without a database', async () => {
