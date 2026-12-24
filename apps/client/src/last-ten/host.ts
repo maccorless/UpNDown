@@ -2,6 +2,8 @@ import type { ComponentType, ReactNode } from 'react';
 import type { LastTenBoard, LastTenCount, LastTenDay, LastTenFinish, LastTenPast, LastTenPlace, LastTenResult, LastTenStart } from '@upndown/shared-types';
 
 export interface AccountProps { onUser: (id: string | null, owner?: boolean) => void; onNamed: () => void; solved: number; streak: number }
+/** `first`: nothing has been played in this browser yet. */
+export interface IntroProps { first: boolean; onStart: () => void }
 
 // Where the puzzle is being played. The game itself is the same on the site, inside other sites and on Reddit.
 export interface LastTenHost {
@@ -27,6 +29,8 @@ export interface LastTenHost {
   };
   /** Signing in. Calls onUser when it is known who is here: an account's id, or null for a guest. */
   Account?: ComponentType<AccountProps>;
+  /** Explains the game to somebody new to it, on the start screen. */
+  Intro?: ComponentType<IntroProps>;
   /** What the picture says at its foot. Left out: our own address. */
   where?: string;
   shareLabel: string;

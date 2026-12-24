@@ -1,6 +1,7 @@
 import { lastTenCardPath, lastTenClock, lastTenPastSchema, lastTenVerdict, packLastTenResult, unpackLastTen, unpackLastTenResult, type LastTenBoard, type LastTenDay, type LastTenResult } from '@upndown/shared-types';
 import { useState } from 'react';
 import { LastTenAccount } from './LastTenAccount.js';
+import { LastTenIntro } from './LastTenIntro.js';
 import type { LastTenHost } from './host.js';
 import { LAST_TEN_KEY, reminderCalendar } from './save.js';
 
@@ -130,6 +131,7 @@ export function webHost(place: 'site' | 'embed'): LastTenHost {
     },
     ...(place === 'site' ? {
       Account: LastTenAccount,
+      Intro: LastTenIntro,
       async past(no: number) {
         const response = await fetch(`/api/last-ten/${no}`);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);

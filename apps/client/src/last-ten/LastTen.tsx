@@ -42,6 +42,7 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
 
   const playing = status === 'playing';
   const old = day.no !== view.today;
+  const begin = (): void => { start(); window.scrollTo(0, 0); };
   const goTo = async (no: number): Promise<boolean> => {
     const opened = await open(no);
     if (opened) { setPicked(null); setNote(''); setAsked(false); window.scrollTo(0, 0); }
@@ -146,7 +147,8 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
             <li><b>One exception, the 10-back:</b> Up at 57 also takes 47. Down at 30 also takes 40.</li>
             <li>One answer, no luck: look at what each play leaves you.</li>
           </ul>
-          <button type="button" className="lt-main" onClick={() => { start(); window.scrollTo(0, 0); }} data-testid="lt-start">{view.begun ? 'Carry on' : 'Start'}</button>
+          <button type="button" className="lt-main" onClick={begin} data-testid="lt-start">{view.begun ? 'Carry on' : 'Start'}</button>
+          {host.Intro ? <host.Intro first={!view.begun && !view.save.old && Object.keys({ ...view.save.done, ...view.save.late }).length === 0} onStart={begin} /> : null}
           {host.place === 'site' ? <p className="lt-small">Easiest on Monday, hardest on Sunday: our tribute to the New York Times crossword.</p> : null}
           {old ? <p className="lt-small">A missed day fills your calendar. It does not count for your days in a row or the top five, but you will see where you would have placed. <button type="button" className="lt-link" onClick={() => { void goTo(view.today); }}>Back to today</button></p> : null}
           {view.board ? <Board board={view.board} old={old} /> : null}

@@ -21,6 +21,13 @@ function solve(packed: string): Play[] {
 test('@smoke UpNDown Daily: open a shared result, solve today\'s puzzle, come back to it solved', async ({ page, request }) => {
   const { today } = await (await request.get('/api/last-ten/today')).json() as { today: { no: number; date: string; puzzle: string } };
   await page.goto(`/daily/r/${today.no}-600-0010000000-0`);
+  // A first visit: what this is. Then never again.
+  await expect(page.getByRole('dialog', { name: 'New to UpNDown?' })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.reload();
+  await expect(page.getByTestId('lt-start')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText(/Your friend solved today's card puzzle in 10:00/)).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByTestId('lt-start').click();

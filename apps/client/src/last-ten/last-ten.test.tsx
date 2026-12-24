@@ -4,6 +4,7 @@ import { packLastTenResult, unpackLastTen, unpackLastTenResult, type LastTenCoun
 import { LastTen } from './LastTen.js';
 import type { LastTenHost } from './host.js';
 import { ordinal } from './LastTenDays.js';
+import { INTRO_KEY, LastTenIntro } from './LastTenIntro.js';
 import { LastTenLink } from './LastTenLink.js';
 import { LAST_TEN_KEY, emptySave, joinPast, lastTenStreak, mergeSaves, readSave, reminderCalendar, writeSave } from './save.js';
 import { linkedResult, shareText, takeFriend } from './web-host.js';
@@ -31,6 +32,41 @@ const begin = async (): Promise<void> => { fireEvent.click(await screen.findByTe
 
 beforeEach(() => { vi.stubGlobal('scrollTo', () => undefined); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe('the explainer for somebody new', () => {
+  const show = async (saved: string | null = null, withIntro = true) => {
+    render(<LastTen host={hostWith(saved, withIntro ? { Intro: LastTenIntro } : {}).host} />);
+    await screen.findByTestId('lt-start');
+  };
+  beforeEach(() => { localStorage.removeItem(INTRO_KEY); });
+  it('opens on a first visit, starts the game, and does not open again', async () => {
+    await show();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Play the puzzle' }));
+    expect(pile('Up').textContent).toContain('67');
+    cleanup();
+    await show();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /How to play/ }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+  it('comes back next time when the box is not ticked', async () => {
+    await show();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Don\'t show this again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    cleanup();
+    await show();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+  it('leaves alone those who have played, and places without one', async () => {
+    await show(writeSave({ ...emptySave(), done: { 3: '3-88-0000000000-0' } }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    cleanup();
+    await show(null, false);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: /How to play/ })).toBeNull();
+  });
+});
 
 describe('UpNDown Daily on screen', () => {
   it('is solved by the answer, counted, saved and shared', async () => {

@@ -129,6 +129,28 @@
 .lt-days p { margin: 6px 0 0; text-wrap: balance; }
 .lt-foot { margin-top: auto; padding: 14px 16px 20px; text-align: center; }
 
+/* What UpNDown is, for a first visit. */
+.lt-intro { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 20px; border: 0; border-radius: 18px; overflow-y: auto; overscroll-behavior: contain; background: #fff; color: var(--ink); font-size: 17px; }
+.lt-intro::backdrop { background: rgb(4 12 28 / 0.75); }
+.lt-intro h2 { margin: 0 0 8px; font-size: 25px; font-weight: 800; line-height: 1.15; }
+.lt-intro h2:focus { outline: none; }
+.lt-intro p { margin: 0 0 12px; }
+.lt-examples { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 12px; }
+.lt-example { padding: 10px 12px; border-radius: 12px; background: var(--up); color: #fff; }
+.lt-example.lt-down { background: #c4332a; }
+.lt-example h3 { margin: 0 0 6px; font-size: 18px; font-weight: 800; }
+.lt-example h3 span { font-size: 15px; font-weight: 600; }
+.lt-example ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.lt-example li { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.2; }
+.lt-example b { flex: none; display: grid; place-items: center; width: 34px; height: 38px; border-radius: 6px; background: #fff; color: var(--ink); font-size: 18px; font-weight: 800; }
+.lt-intro-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 6px 0 2px; }
+.lt-intro label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.lt-intro input { width: 22px; height: 22px; margin: 0; accent-color: var(--ink); }
+.lt .lt-intro .lt-link { color: var(--ink); }
+.lt-intro .lt-intro-more { margin: 0; font-size: 16px; }
+.lt-intro a { color: #0b5c9c; }
+.lt .lt-intro button:focus-visible, .lt-intro a:focus-visible, .lt-intro input:focus-visible { outline: 3px solid #0b5c9c; outline-offset: 2px; }
+
 /* A short, wide window (a frame in another page, a phone on its side): piles and stacks beside each other. */
 @media (max-height: 520px) and (min-width: 560px) {
   .lt { --card-w: 74px; --peek: 26px; }
