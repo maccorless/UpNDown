@@ -1,66 +1,70 @@
-Created: 17-Nov-2026 08:22 IST
+# How to play UpNDown well
 
-# How to play UpNDown well: what the measurements say
+Every number here comes from a computer player that follows these rules exactly, on 10,000 deals per table. A person will slip now and then and win a little less.
 
-Everything here was measured by playing thousands of games on a computer (validation deals, and for a table the default settings: a deck of 2 to 99, hands of 7). "Score" is 100 for a win, otherwise 91 minus cards left in hands minus twice the cards left in the draw pile. These are numbers for a program following the rules exactly; a person will do worse, and the guide says where it matters.
+"Standard rules" means cards 2 to 99, a hand of 7, at least two cards a turn, no wild cards, and Skip and Trade off. Solitaire Normal is cards 2 to 99 with a hand of 8, and each card is replaced as you play it.
 
-## The five rules the written strategy used, ranked by what they are worth (the pair rule, below, has since been added)
+## How often you can win
 
-Measured by switching each rule off and replaying the same 3,000 deals (written strategy: solitaire 50.9, two players 76.0, four players 88.6).
+| Standard rules | The old advice | This guide | The site's robots |
+|---|---|---|---|
+| 2 players | 16% | **39%** | 97.5% |
+| 3 players | not measured | **69%** | 93% |
+| 4 players | 32% | **76%** | 95% |
+| 5 players | not measured | **76%** | 93% |
+| 6 players | not measured | **77%** | 88% |
+| Solitaire, Normal (hand of 8) | 21% | **26%** | 76% |
+| Solitaire, Hard (hand of 7) | 4.5% | **6.7%** | 35% |
 
-| Rule | What happens without it |
-|---|---|
-| **1. Play the smallest move.** On each pile, prefer the card that takes it the least distance. | Collapses: nearly every game is lost (two players 3.0, four players 19.4). This is the heart of the game. |
-| **2. Stop when you have played your minimum**, unless the next move is tiny or a backward 10 (see "When to play on" below). | Two players 54.1 (down 21.9), four players 76.0 (down 12.6). Playing on after your minimum with a big move spends room the next player needed. Solitaire has no turns, so this does not apply there. |
-| **3. Look ahead through your hand.** Prefer the play after which more of your other cards can still be played in a row, with small moves. | Down 4.3 in solitaire, 2.6 with two players, 2.9 with four. |
-| **4. Use the backward 10.** A card exactly 10 below an ascending pile (or 10 above a descending one) sets the pile back for free. Treat it as a bonus. | Down about 1 point at every table. |
-| **5. Do not jump over your own cards.** Playing a card past another card of yours on the same pile makes that one unplayable there. | Down 0.3 to 0.4. Small, but free to follow. |
-| Avoid stranding a card (leaving one with no pile that takes it) | Worth almost nothing once the others are followed (under 0.1). |
+The table figures need every player to follow the guide and to have Auto-mark on for all three marks (Settings, My settings). Robots always keep their marks current. The robot figures for 3 to 6 players come from only 400 deals each, with some marks out of date, so they can be off by about 3 points.
 
-## The pair rule: a card and the card ten below it in your own hand
+Hard tables (a hand of 6, three cards a turn) are much harder: 1% with two players, 10% with four, 13% with six.
 
-If your hand holds a card and the card exactly ten below it (3 and 13 on an up pile), **never play the lower one the ordinary way first.** Play the cards up to the higher one, then the higher one, and last the lower one as a backward 10: the pile ends on 3 instead of 13 for the same cards. On a down pile it is the mirror: play the lower card first and the higher one last. This is about your own hand, not a guess about the draw pile.
+## At a table
 
-Measured on the same deals, adding it to the written strategy: solitaire 50.9 to 62.0 (+11.0), two players 76.0 to 82.8 (+6.8), four players 88.6 to 90.8 (+2.2), and a small 9-card solitaire deck 83.7 to 91.5. The first network (trained without the rule) did not find it by itself: forcing the rule on that network made it play worse (two players 92.1 to 88.3), so the network has to be trained with the rule in place. When a hand holds several pairs at once (3 and 13 as well as 5 and 15) only one can be finished on a pile, and the written strategy handles that crudely. The pair rule is now part of the written strategy and on by default (`packages/engine/src/strategy.ts`), so the "written strategy" scores quoted elsewhere in this guide (50.9, 76.0, 88.6) are from before it was added.
+**1. Turn on Auto-mark, and respect other players' marks.** This is worth the most: 20 points with two players, 30 with four.
+- Really love: leave that pile alone unless every other play is terrible.
+- Love: use it only if it saves you about three cards elsewhere.
+- Like: play there as normal.
+- Old marks are worth much less. With four players, current marks win 76%, marks one play old 63%, and no marks 46%.
 
-## When to play on after your minimum
+**2. Pass over as few unseen cards as you can.** Don't just look at the size of the jump. Count only the cards that could still turn up: not already played, and not in your hand. If a pile going up shows 30 and both 31 and 32 are gone, playing 34 passes only one unseen card, 33. Counting is worth about 7 points.
 
-Once you have played the minimum, stop unless the best move you have left is **tiny** or a **backward 10**. Measured on 3,000 deals per table with honest, up-to-date reactions (the written strategy with a stricter or looser meaning of "tiny"; fixed 3 steps scored two players 80.6 and four players 91.0):
+**3. Don't jump over your own cards.** Treat each one you jump as five extra cards passed. The exception is a card exactly ten back from the one you play, because it can still follow. Worth 26 points with two players, 15 with four.
 
-| How "tiny" depends on what teammates have marked on that pile | Two players | Four players |
+**4. After your minimum, play on only for a small step.** Go on if the card is within 4 of the pile, on a pile nobody loves. Here count every step, even cards that are gone. Always stopping at the minimum costs 14 to 23 points. Playing on with steps of up to 10 costs 14 to 25.
+
+**5. Finish your pairs.** If you hold two cards ten apart, such as 43 and 53, and a pile going up shows 40, don't play the 43. Climb to the 53, then drop back to the 43. On a pile going down, play the lower card first. Worth 8 points with two players, 5 with four.
+
+**6. Plan the whole turn together.** Choose the two cards that cost least as a set, not the best one now and then whatever is left. Worth 2 to 4 points.
+
+**7. Break ties by leaving a way back.** Between equal plays, leave the pile on a card whose ten-back partner hasn't been played. Worth 2 to 4 points.
+
+## In solitaire
+
+1. **Finish your pairs**, as above. Worth 17 points with a hand of 8.
+2. **Always take a backward 10.** Also worth 17 points.
+3. **Keep the rest of your hand playable.** Before a play, look at whether your other cards still fit afterwards in small steps. Worth 7 points.
+4. **Set up your own backward 10s.** Prefer a play that leaves a pile ten away from a card you hold. Worth 5 points.
+5. **Don't jump over your own cards.** Worth 4 points.
+6. **Count what has gone.** Worth 3 points.
+
+## With other settings
+
+| Two players, standard rules plus | Wins | What to do |
 |---|---|---|
-| Always 3 steps (the written strategy) | 80.6 | 91.0 |
-| **No mark: 4 steps. Like: 6. Love: 3. Really love: not at all (only a backward 10)** | **86.1 (+5.4)** | **93.2 (+2.2)** |
-| Same, but like only 1 step (the "tighten when anyone likes it" idea) | 81.0 (+0.4) | 90.7 (-0.2) |
-| Same as the best row but making it depend on how early the game is (4 early, 2 late) | 85.1 (+4.4) | 92.4 (+1.5), a little worse than without |
+| Nothing | 39% | |
+| Trade, unlimited | **83%** | Trade every turn, before you play. Give up the card furthest from any pile. |
+| Skip and Trade, unlimited | **93%** | Trade every turn. If your cheapest turn still passes about five unseen cards or more, skip. |
+| Skip, unlimited | 48% | Skip when your cheapest turn passes about six unseen cards or more. |
+| Trade, once | 43% | Use it early, the first time your cheapest turn passes more than about four. |
+| Skip, once | 39% | No measurable gain. Keep it for when you're stuck. |
+| 2 wild cards | 53% | Don't save them. Saving them until you're stuck drops this to 20%. |
 
-What this says:
+If everyone skips in a row, the game is lost, so never make the skip that completes the round.
 
-- **A backward 10 is always worth playing.** The trained computer players kept playing in 100% of the 11,000 positions where a backward 10 was their best move.
-- **A "really love" mark on a pile means leave it.** Even a 1-step move on a pile a teammate really loves was played by the trained players only 45% of the time (92% with no mark).
-- **A plain "like" is not a reason to stop.** It is a reason to play on a little more, up to about 6 steps, and the computer players agree (98% played a 1-step move on a liked pile).
-- **"Love" sits in between:** up to about 3 steps.
-- **Early or late in the game does not need its own rule.** The trained players do keep playing a bit more early (about 4 steps early, 2 late), but a rule built on it gained nothing measurable (and was slightly worse together with the marks).
-- **Setting up a backward 10** (playing a bigger move because a card in your hand is exactly 10 below the new top) gained nothing measurable on top of the above (+0.1 to +0.3, not significant), so it is not a rule. With no reactions in play it gained +0.3 at two players and nothing at four.
-- These are for tables where marks are honest and current, as robots keep them. A mark that is several plays old can mislead, so with slow human marks expect less.
+With four players the gains are smaller: unlimited Trade 80%, unlimited Skip 81%, both 87%, two wild cards 80%.
 
-## Counting cards (the played-card record)
+## What the robots do that this guide can't teach
 
-A network trained with the list of cards already played played clearly better at tables: with two players about 4 points more than a network that only sees the piles, and with four players about 3 points more, even when the other players' reactions are slow or missing. The one idea that carried the gain is **how many cards you cannot account for sit between the pile's top and the card you are about to play**: cards neither in your hand nor already played could still turn up, and playing past them makes them dead on that pile. The written strategy with just that one term added gained 0.8 points with four players and nothing elsewhere, so the full benefit comes from using it together with everything else. If the game has The Full Monty cheat turned on, it shows which cards have been played; otherwise keep count of high and low cards as they go down.
-
-## Reactions: what they should mean, and when to trust them
-
-The game lets a player who is not on turn mark a pile with like, love or really love. The meaning that works is the one How to Play already gives: **"I hold a great card for this pile"**, and the level should rise as your best card for that pile gets closer to its top:
-
-- really love: a backward 10 only (so it always means "leave this pile to me");
-- love: a card within about 2 steps of the top (3% of the deck);
-- like: within about 10 steps (10.5% of the deck);
-- nothing otherwise.
-
-If a teammate has marked a pile, **do not take that pile with a big move unless the move is tiny or a backward 10**; play elsewhere or end your turn.
-
-How much this is worth depends entirely on how current the marks are. With exact, up-to-the-play marks from every other seat, programs gained 2 to 17 points at tables. When marks are one play old the advantage mostly vanishes, and at three plays old a program that trusts them plays worse than one that ignores them. So: **update your marks after every card, and treat a teammate's mark as worth acting on only if it is current.** At a table, the Auto-mark boxes in Settings (My settings) keep a person's marks current by this rule after every play while they are off turn. A network trained on a mix of reliable and unreliable seats (and told which is which) kept most of the gain at all-robot tables and lost nothing at all-human ones.
-
-## What a computer found that this guide cannot give you
-
-The best computer players are well ahead of the written strategy: solitaire about 58 to 61 (written 50.9), two players 88 to 92 (written 76.0), four players 97 to 99 (written 88.6) with 85 to 90% wins, depending on how good the reactions are. We could not reduce what they do to rules a person can follow: simple rules built from move size, jumped cards and stranded cards only reach the written strategy's level, and almost all the difference is in which card a computer chooses, not in when it stops. In solitaire with a deck of 2 to 99 and hands of 7 (Normal when this was measured, Hard now) that program wins only about 5% of games, and with hands of 6 about 0.5%. The solitaire default is now Easy (a deck of 2 to 59, hands of 8, one card a turn), which a program won in all 2,000 measured games. A hand of 11 instead of 7 lifts the written strategy from 1% to 74% wins.
+The robots play out many possible futures before each move, always using only what a player in their seat could know. That is where the rest of their lead comes from.
