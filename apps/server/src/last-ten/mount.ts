@@ -14,7 +14,8 @@ import { playerNetwork } from './address.js';
 import { LastTenPlays, playSecret } from './plays.js';
 import { PicturesBusy, PictureStore, siteCardSvg } from './pictures.js';
 import { fillPreview, lastTenPreview, printedAddress, resultPreview, siteBase, sitePreview, type Preview } from './previews.js';
-import { privatePage, STATS_PERIODS, statsPage } from './stats-page.js';
+import { periodOf, privatePage, sendOwnerPage } from '../owner-page.js';
+import { statsPage } from './stats-page.js';
 import { bearerOf, sameSecret } from './secrets.js';
 
 const MINUTE = 60_000;
@@ -277,25 +278,20 @@ export function mountLastTen(app: Express, options: LastTenOptions): { sendIndex
   }));
   // ---- The owner's statistics ----
   // Written out here, whole, and only for the owner: nobody else is sent any of it, or a page that could ask for it.
-  const ownerPage = (res: Response, status: number, html: string): void => {
-    res.set({ 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
-    res.status(status).type('html').send(html);
-  };
-  app.get('/daily/stats/in', (_req, res) => { ownerPage(res, 200, '<!doctype html><html lang="en"><title>One moment</title><meta http-equiv="refresh" content="0;url=/daily/stats"><a href="/daily/stats">Go on</a></html>'); });
+  app.get('/daily/stats/in', (_req, res) => { sendOwnerPage(res, 200, '<!doctype html><html lang="en"><title>One moment</title><meta http-equiv="refresh" content="0;url=/daily/stats"><a href="/daily/stats">Go on</a></html>'); });
   app.get('/daily/stats', options.legacyRedirect, run(async (req, res) => {
     const owner = await options.ownerOf(req.headers.cookie);
     // Only others are limited, so nobody can lock the owner out.
     if (owner !== true && !allow(req, 'last-ten.owner', 60)) { tooMany(res); return; }
-    if (owner !== true) { ownerPage(res, 403, privatePage(owner !== null, req.query.refused !== undefined)); return; }
+    if (owner !== true) { sendOwnerPage(res, 403, privatePage(owner !== null, req.query.refused !== undefined)); return; }
     const now = Date.now();
-    const days = STATS_PERIODS.find((n) => String(n) === req.query.days) ?? 30;
+    const days = periodOf(req.query.days);
     const today = lastTenDayOf(now);
     const no = lastTenToday(now);
     const [read, proved, players, board] = await Promise.all([
       counts ? counts.read(shiftDay(today, 1 - days)) : null, plays.puzzles(), plays.players(), plays.board(no, null, null)
     ]);
-    ownerPage(res, 200, statsPage({
+    sendOwnerPage(res, 200, statsPage({
       days, counting, now, board, players, until: bank?.any(bank.size)?.date ?? null, totals: read && summarise(read.counts, read.times, today),
       puzzles: proved.flatMap((p) => { const day = playable(bank, p.no, now); return day ? [{ ...p, date: day.date, grade: day.grade }] : []; })
     }));

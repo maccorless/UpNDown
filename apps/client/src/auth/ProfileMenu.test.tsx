@@ -56,7 +56,7 @@ describe('ProfileMenu', () => {
 
   it('has a way to the statistics for the owner only', () => {
     const { rerender } = render(<ProfileMenu auth={makeAuth({ owner: true })} locked={false} />);
-    expect(screen.getByRole('link', { name: 'Stats' }).getAttribute('href')).toBe('/daily/stats');
+    expect(screen.getByRole('link', { name: 'Stats' }).getAttribute('href')).toBe('/stats');
     rerender(<ProfileMenu auth={makeAuth()} locked={false} />);
     expect(screen.queryByRole('link', { name: 'Stats' })).toBeNull();
   });

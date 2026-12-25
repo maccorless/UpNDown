@@ -37,6 +37,7 @@ import { NamePrompt } from './auth/NamePrompt.js';
 import { useAccountSync } from './auth/useAccountSync.js';
 import { readNameConfirmed, writeNameConfirmed } from './player-name-confirmed.js';
 import { newRunId } from './solitaire-result.js';
+import { usePlayCount } from './usePlayCount.js';
 import { useSolitaireResult } from './useSolitaireResult.js';
 import { useLocalHistory } from './profile/useLocalHistory.js';
 import { useGuestMultiplayerRecord } from './profile/useGuestMultiplayerRecord.js';
@@ -94,7 +95,8 @@ export function App(): JSX.Element {
   const [solitaireUndoStack, setSolitaireUndoStack] = useState<GameState[]>([]);
   const [solitaireRunId, setSolitaireRunId] = useState(newRunId);
   const solitaireSave = useSolitaireSave({ active: solitaireActive, state: solitaireState, undoStack: solitaireUndoStack, runId: solitaireRunId });
-  // Solitaire needs no server. Only a signed-in player's finished game is sent, to be saved to their history.
+  // Solitaire needs no server. Only a signed-in player's finished game is sent, to be saved to their history, and that a game was played.
+  usePlayCount({ on: auth.status === 'guest' || auth.status === 'signedIn', active: solitaireActive, state: solitaireState, runId: solitaireRunId });
   const localHistory = useLocalHistory();
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileTab, setProfileTab] = useState<ProfileTab>('stats');

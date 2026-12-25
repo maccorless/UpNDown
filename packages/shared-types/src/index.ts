@@ -5,3 +5,4 @@ export * from './result-row.js';
 export * from './daily.js';
 export * from './last-ten.js';
 export * from './last-ten-card.js';
+export * from './play-counts.js';

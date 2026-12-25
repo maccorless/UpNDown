@@ -48,7 +48,7 @@ export function ProfileMenu({ auth, locked, currentName, onOpenProfile, movedNot
   if (!ready) return null;
 
   return (<>
-    {auth.owner && !locked ? <a className="secondary link-button" href="/daily/stats">Stats</a> : null}
+    {auth.owner && !locked ? <a className="secondary link-button" href="/stats">Stats</a> : null}
     <div className="profile-menu" data-signed-in={signedIn ? 'true' : undefined} data-locked={locked && signedIn ? 'true' : undefined}>
       <button
         ref={triggerRef}

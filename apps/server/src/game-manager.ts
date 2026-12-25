@@ -5,6 +5,7 @@ import type { HintAdvisor, RobotBrain } from './robot-brain.js';
 import { pickRobotName } from './robot-names.js';
 import { addDeed, readLog, startLog, tableRobotFits, undoDeed, viewOf, type Deed, type TableLog, type TableRobot, type TableRobotAction, type View } from './table-robot/index.js';
 import type {
+  CountedEvent,
   CreateGamePayload,
   GameState,
   JoinableGameSummary,
@@ -144,6 +145,8 @@ export function specialOf(before: GameState, after: GameState, playerId: string,
 export interface GameManagerHooks {
   // Called with the rows to record, never awaited: a slow or failing database must not slow or break play.
   onResults?: (rows: GameResultRow[]) => void;
+  // Called when a game at a table starts and when it is won or lost, for the anonymous totals. `signedIn`: whether anyone at it is.
+  onPlayed?: (event: CountedEvent, state: GameState, signedIn: boolean) => void;
   // Most rooms alive at once. Rooms cost memory and nothing else limits how many a script can open.
   maxRooms?: number;
   // A player gone this long is shown to the others as reconnecting (default 10 s), and after kickMs may be kicked (90 s).
@@ -668,6 +671,7 @@ export class GameManager {
     room.turnUndoStack = [];
     room.updatedAtMs = Date.now();
     // The engine checks for a win or loss as it deals, so a game can end the moment it starts.
+    this.count('start', room, started);
     this.recordIfFinished(room, before, started);
     room.robotLog = null;
     if (this.hooks.tableRobot && started.gamePhase === 'playing' && started.players.some((p) => p.robot) && tableRobotFits(started)) {
@@ -1607,6 +1611,7 @@ export class GameManager {
   // finished becomes finished, so a rejoin or a kick that re-assigns an already finished state cannot record it again.
   private recordIfFinished(room: GameRoom, before: GameState, after: GameState): void {
     if (isFinished(before) || !isFinished(after) || !room.runId) return;
+    this.count(after.gamePhase as 'won' | 'lost', room, after);
     this.emitResults(buildResultRows({
       state: after,
       runId: room.runId,
@@ -1614,6 +1619,14 @@ export class GameManager {
       userIdByPlayerId: room.userIdByPlayerId,
       nowMs: Date.now()
     }));
+  }
+
+  private count(event: CountedEvent, room: GameRoom, state: GameState): void {
+    try {
+      this.hooks.onPlayed?.(event, state, state.players.some((p) => !p.robot && room.userIdByPlayerId.has(p.id)));
+    } catch {
+      // Best effort, like the results.
+    }
   }
 
   private emitResults(rows: GameResultRow[]): void {

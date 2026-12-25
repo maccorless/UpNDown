@@ -1,4 +1,4 @@
-import { cheatLimitOf, deckFitMessage, maxPlayersFor, ROBOT_PAUSE_CHOICES_MS, ROBOT_PAUSE_DEFAULT_MS, undoLimitOf, withCheatLimits, withUndoLimit, type CheatKind, type CheatLimit, type GameSettings, type ReactionType } from '@upndown/shared-types';
+import { cheatLimitOf, deckFitMessage, levelOf, maxPlayersFor, PRESET_MIN_CARD, presetsFor, ROBOT_PAUSE_CHOICES_MS, ROBOT_PAUSE_DEFAULT_MS, undoLimitOf, withCheatLimits, withUndoLimit, type CheatKind, type CheatLimit, type GameSettings, type LevelName, type LevelPreset, type LevelPresets, type ReactionType } from '@upndown/shared-types';
 import { useState, type KeyboardEvent } from 'react';
 import { AutoMarkChoices } from './AutoMarkChoices.js';
 import { Modal } from './Modal.js';
@@ -16,54 +16,10 @@ const CHEAT_ROWS: Array<{ kind: CheatKind; label: string; hint: string }> = [
 const pauseLabel = (ms: number): string => `${ms / 1000} s`;
 const cheatRowsFor = (isSolitaire: boolean) => CHEAT_ROWS.filter((row) => !(isSolitaire && row.kind === 'skip'));
 
-type PresetName = 'trivial' | 'easy' | 'normal' | 'hard';
-
-interface DifficultyPreset {
-  label: string;
-  maxCardValue: number;
-  handSize: number;
-  minCardsPerTurn: number;
-  autoRefillHand: boolean;
-}
-
-type Presets = Record<PresetName, DifficultyPreset>;
-
-const TABLE_PRESETS: Presets = {
-  trivial: { label: 'Trivial', maxCardValue: 29, handSize: 9, minCardsPerTurn: 1, autoRefillHand: true },
-  easy:    { label: 'Easy',    maxCardValue: 59, handSize: 8, minCardsPerTurn: 1, autoRefillHand: true },
-  normal:  { label: 'Normal',  maxCardValue: 99, handSize: 7, minCardsPerTurn: 2, autoRefillHand: false },
-  hard:    { label: 'Hard',    maxCardValue: 99, handSize: 6, minCardsPerTurn: 3, autoRefillHand: false },
-};
-
-// Solitaire has a hand of one more at Normal and Hard, and no turns, so two a turn (the value saved with every solitaire game) changes nothing.
-const SOLITAIRE_PRESETS: Presets = {
-  ...TABLE_PRESETS,
-  normal: { ...TABLE_PRESETS.normal, handSize: 8 },
-  hard: { ...TABLE_PRESETS.hard, handSize: 7, minCardsPerTurn: 2 },
-};
-
-const presetsFor = (isSolitaire: boolean): Presets => (isSolitaire ? SOLITAIRE_PRESETS : TABLE_PRESETS);
-
-const PRESET_MIN_CARD = 2;
 const MIN_DECK_SIZE = 18;
 const LOWEST_CARD_MAX = 80;
 
-// Solitaire has no turns (the hand refills after every card), so there a preset is matched on the deck and the hand only.
-function detectPreset(settings: GameSettings, isSolitaire: boolean): PresetName | null {
-  if (settings.minCardValue !== PRESET_MIN_CARD) return null;
-  for (const [name, preset] of Object.entries(presetsFor(isSolitaire)) as [PresetName, DifficultyPreset][]) {
-    if (
-      settings.maxCardValue === preset.maxCardValue &&
-      settings.handSize === preset.handSize &&
-      (isSolitaire || (settings.minCardsPerTurn === preset.minCardsPerTurn && settings.autoRefillHand === preset.autoRefillHand))
-    ) {
-      return name;
-    }
-  }
-  return null;
-}
-
-function applyPreset(settings: GameSettings, preset: DifficultyPreset): GameSettings {
+function applyPreset(settings: GameSettings, preset: LevelPreset): GameSettings {
   return {
     ...settings,
     minCardValue: PRESET_MIN_CARD,
@@ -134,17 +90,17 @@ function Switch({ id, label, hint, checked, onChange }: SwitchProps): JSX.Elemen
 }
 
 interface PresetCardsProps {
-  presets: Presets;
+  presets: LevelPresets;
   current: string;
-  onPick: (value: PresetName) => void;
-  describe: (preset: DifficultyPreset) => string;
+  onPick: (value: LevelName) => void;
+  describe: (preset: LevelPreset) => string;
 }
 
 // The difficulty levels as cards: each says in numbers what it means. Native radios, so the arrow keys work.
 function PresetCards({ presets, current, onPick, describe }: PresetCardsProps): JSX.Element {
   return (
     <div className="preset-cards" role="radiogroup" aria-labelledby="settings-difficulty-title" aria-describedby="settings-summary">
-      {(Object.entries(presets) as [PresetName, DifficultyPreset][]).map(([value, preset]) => (
+      {(Object.entries(presets) as [LevelName, LevelPreset][]).map(([value, preset]) => (
         <label key={value} className="preset-card">
           <input type="radio" name="settings-preset" value={value} checked={current === value} onChange={() => onPick(value)} />
           <span className="preset-card-face">
@@ -211,7 +167,7 @@ function OpenSettingsDialog({
   const dirty = JSON.stringify(settings) !== JSON.stringify(initial);
   const lowestError = lowestCardError(lowestText);
   const presets = presetsFor(isSolitaire);
-  const preset = detectPreset(settings, isSolitaire);
+  const preset = levelOf(settings, isSolitaire);
   const deckSize = settings.maxCardValue - settings.minCardValue + 1;
   const perTurn = isSolitaire ? '' : `, play ${settings.minCardsPerTurn} per turn`;
 
@@ -227,7 +183,7 @@ function OpenSettingsDialog({
     : isSolitaire
       ? 'These rules are for this solitaire game. They are fixed once it starts.'
       : 'These rules apply to everyone at the table. You are the host, so you can change them until the game starts. Other players can see them but not change them.';
-  const describePreset = (p: DifficultyPreset): string => `${p.maxCardValue - PRESET_MIN_CARD + 1} cards, hand of ${p.handSize}${isSolitaire ? '' : `, play ${p.minCardsPerTurn}`}`;
+  const describePreset = (p: LevelPreset): string => `${p.maxCardValue - PRESET_MIN_CARD + 1} cards, hand of ${p.handSize}${isSolitaire ? '' : `, play ${p.minCardsPerTurn}`}`;
   const onTabKey = (e: KeyboardEvent<HTMLElement>): void => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();

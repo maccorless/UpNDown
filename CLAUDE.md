@@ -150,6 +150,7 @@ All interfaces shared between client and server belong here:
 | `packages/shared-types/src/schemas.ts` | Zod validation schemas for socket payloads |
 | `apps/client/src/last-ten/` | UpNDown Daily, the daily puzzle: one component, a `LastTenHost` per place (site, embed, Reddit). Its own page (`last-ten.html`) |
 | `apps/server/src/last-ten/` | Its API, link previews, pictures, embed, feed, anonymous totals, and plays by player with the fastest five (`plays.ts`, `address.ts`; Postgres only), and the owner's statistics (`stats-page.ts`) (`mountLastTen`) |
+| `apps/server/src/play-stats/` | The full game's statistics: anonymous totals (`play_counts`, `POST /api/play-count`) and the owner's page `/stats`. `owner-page.ts` holds what it shares with `/daily/stats`. What it shows must match `privacy.html` |
 | `packages/engine/src/last-ten.ts` | Its rules, solver and play; `last-ten-grade.ts` predicts difficulty |
 | `APP_DECOMPOSITION_PLAN.md` | 8-phase plan to break up App.tsx — **plan only, no code** |
 | `GAME_MECHANICS.md` | Full game rules reference — keep in sync with code |
@@ -200,11 +201,11 @@ Server-push events (no ack): `server:ready`, `game:updated`, `game:reactionsUpda
 ## Test Baseline
 
 ```
-apps/client:          615 tests across 69 files — must all pass
-apps/server:          637 tests across 65 files (56 more need Postgres) — must all pass
+apps/client:          620 tests across 70 files — must all pass
+apps/server:          643 tests across 66 files (58 more need Postgres) — must all pass
 packages/engine:      243 tests across 22 files — must all pass
 packages/profile:     81 tests across 6 files — must all pass
-packages/shared-types: 64 tests across 6 files — must all pass
+packages/shared-types: 67 tests across 7 files — must all pass
 ```
 
 If a test is non-trivially broken and cannot be fixed in the same PR, leave a `// TODO:` comment explaining why — never delete a test silently.

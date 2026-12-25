@@ -193,5 +193,24 @@ create table last_ten_addresses (
     // Set on the site owner's account once Google has confirmed its address: a keyed hash, never the address.
     id: '011_owner_mark',
     sql: `alter table users add column owner_mark bytea;`
+  },
+  {
+    // Games played in the full game: totals per day, by kind of game, never who. players and robots are 0 for solitaire. signed_in: whether anyone at
+    // the game was. Kinds and levels are listed in shared-types (play-counts.ts) and checked there, so a new one needs no migration.
+    id: '012_play_counts',
+    sql: `
+create table play_counts (
+  day date not null,
+  kind text not null,
+  event text not null check (event in ('start','won','lost')),
+  level text not null,
+  players smallint not null,
+  robots smallint not null,
+  signed_in boolean not null,
+  n bigint not null,
+  primary key (day, kind, event, level, players, robots, signed_in)
+);
+create index game_results_ended_idx on game_results(ended_at);
+`
   }
 ];

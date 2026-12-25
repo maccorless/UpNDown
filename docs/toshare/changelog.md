@@ -6,6 +6,7 @@ Created: 09-Nov-2026 19:09 CST
 
 | Date | ID | Change |
 |------|----|--------|
+| 2026-12-25 | — | Feat: statistics of the full game for the site's owner, at `/stats`: games by day, difficulty and table, what signed-in players use, and each signed-in player by name. Games are now counted for everyone, as anonymous totals, and the privacy page says so |
 | 2026-12-24 | — | Feat: UpNDown Daily offers newcomers a practice game before today's puzzle: the first day's, with no clock, and nothing of it is kept |
 | 2026-12-24 | — | Feat: when you are signed in, the top of every screen says "Signed in as" and your name, during a game too |
 | 2026-12-24 | — | Docs: new pictures on the How to Play page, which show the home page with UpNDown Daily and the Daily Deal. The checks on GitHub now run on Node 22, the version the live server uses |

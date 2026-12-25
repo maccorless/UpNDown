@@ -35,6 +35,7 @@ import { AdvisoryLock, type WriterLock } from './live/advisory-lock.js';
 import { PgGameStore, type GameStore } from './live/game-store.js';
 import { LivePersistence } from './live/persistence.js';
 import { mountLastTen } from './last-ten/mount.js';
+import { mountPlayStats } from './play-stats/mount.js';
 
 const gameIdSchema = z.object({ gameId: z.string().length(6).regex(/^[A-Z0-9]{6}$/) });
 const runtimeEnvSchema = z.object({
@@ -264,6 +265,10 @@ export function createRealtimeServer(
     const parsed = rejoinGamePayloadSchema.safeParse(req.body);
     res.json({ live: parsed.success && manager.seatIsLive(parsed.data.gameId, parsed.data.previousPlayerId, parsed.data.rejoinToken) });
   });
+  const playStats = mountPlayStats(app, {
+    log, trustedProxyHops: config.trustedProxyHops, pool: () => auth.pool(), ownerOf: (cookie) => auth.ownerFromCookie(cookie),
+    signedIn: async (cookie) => (await auth.sessionFromCookie(cookie)) !== null
+  });
   app.use(['/api', '/auth'], (_req, res) => { res.status(404).json({}); });
 
   // Single-container deploys (Skiff) serve the built client from the socket server's origin.
@@ -309,7 +314,7 @@ export function createRealtimeServer(
   });
 
   const tableRobot = timing.tableRobot !== undefined ? timing.tableRobot : loadTableRobot(process.env, (message, level) => log(level, 'robots.table', { message }));
-  const manager = new GameManager({ tableRobot, onResults: (rows) => auth.recordResults(rows), robotBrain: loadRobotBrain(process.env, (message) => log('info', 'robots.brain', { message })), hintAdvisor: loadHintAdvisor(process.env, (message) => log('info', 'hints.brain', { message })), ...timing });
+  const manager = new GameManager({ tableRobot, onResults: (rows) => auth.recordResults(rows), onPlayed: playStats.played, robotBrain: loadRobotBrain(process.env, (message) => log('info', 'robots.brain', { message })), hintAdvisor: loadHintAdvisor(process.env, (message) => log('info', 'hints.brain', { message })), ...timing });
   // The account behind a socket, from the session cookie at the handshake. Guests have none.
   const userIdOf = (socket: Socket): string | undefined => (typeof socket.data.userId === 'string' ? socket.data.userId : undefined);
   // A connection is in one game at a time. A seat in a lobby or a finished game is simply left (the client forgot to);
@@ -1154,6 +1159,7 @@ export function createRealtimeServer(
     await persistence?.stop();
     for (const timer of reconnectionTimers) clearTimeout(timer);
     await lastTen.stop();
+    await playStats.stop();
     await auth.stop();
     await new Promise<void>((resolve, reject) => {
       io.close(() => {

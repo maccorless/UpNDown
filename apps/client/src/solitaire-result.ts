@@ -1,8 +1,8 @@
 import { emptyPlayerStats } from '@upndown/engine';
 import { deckSizeOf, solitaireResultPayloadSchema, type GameState, type SolitaireResultPayload } from '@upndown/shared-types';
 
-// Solitaire runs entirely in the browser and needs no connection. The one thing it ever sends is this: when a signed-in
-// player finishes a game, its result, so it can go into their history.
+// Solitaire runs entirely in the browser and needs no connection. When a signed-in player finishes a game, its
+// result is sent so it can go into their history. (usePlayCount.ts also says, without a name, that a game was played.)
 const SOLO_PLAYER_ID = 'solo-player';
 // The server stores a game's length in a 32-bit number of milliseconds and accepts at most this much.
 const MAX_PLAY_MS = 24 * 24 * 3_600_000;

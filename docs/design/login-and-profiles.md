@@ -212,7 +212,7 @@ Decided by the project owner on 14-Nov-2026. Solitaire runs entirely in the brow
 - Resuming restores the same hand and piles, undo still works, and the time away is not counted as time played.
 - A save is checked before it is trusted (`gameStateSchema`, then: a live, one-player, in-range game with no repeated cards). Anything else is discarded.
 
-**Result at the end (signed in only).** When a game is won or lost and the player is signed in, the browser posts the result once to `POST /api/me/solitaire-results`; nobody else's game ever touches the server. A game ended early with End Game is not a result and is never sent, and solitaire has no `abandoned` rows.
+**Result at the end (signed in only).** When a game is won or lost and the player is signed in, the browser posts the result once to `POST /api/me/solitaire-results`; nobody else's result is sent (since 1.99 the browser also reports, without who, that a game was started, won or lost: `POST /api/play-count`). A game ended early with End Game is not a result and is never sent, and solitaire has no `abandoned` rows.
 
 - The id of the game is created when it starts and kept in the save, so a retry, or a game finished after a reload, is the same game: `unique(user_id, game_id)` with `ON CONFLICT DO NOTHING` makes a repeat harmless.
 - The body is `solitaireResultPayloadSchema` (shared): outcome won or lost; cards played plus cards left at most the deck; special plays at most plays; a win leaves no cards and a loss leaves some; end after start; at most 24 days of play (the stored length is a 32-bit number of milliseconds, 24.8 days; the browser reports at most 24, so a tab left open for weeks still saves); the deck size must match the settings. A body over 4 KB is refused (413).
