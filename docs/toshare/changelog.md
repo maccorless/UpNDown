@@ -6,6 +6,7 @@ Created: 09-Nov-2026 19:09 CST
 
 | Date | ID | Change |
 |------|----|--------|
+| 2026-12-24 | — | Feat: UpNDown Daily offers newcomers a practice game before today's puzzle: the first day's, with no clock, and nothing of it is kept |
 | 2026-12-24 | — | Feat: when you are signed in, the top of every screen says "Signed in as" and your name, during a game too |
 | 2026-12-24 | — | Docs: new pictures on the How to Play page, which show the home page with UpNDown Daily and the Daily Deal. The checks on GitHub now run on Node 22, the version the live server uses |
 | 2026-12-24 | — | Feat: a stronger robot at tables of three to six with wild cards or at Hard, when there are at least two robots and no more than two people. On new deals beside players that follow simple rules, tables with one person won 80% with wild cards (47% before) and 46% at Hard (13% before). It knows only its own cards and what the table has seen. At the other larger tables the robot is the same as before, because it plays better there |

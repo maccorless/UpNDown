@@ -80,6 +80,9 @@
 .lt-cover, .lt-done { width: 100%; max-width: 540px; margin: 0 auto; padding: 22px 20px; }
 .lt-cover ul { display: grid; gap: 10px; margin: 0 0 24px; padding: 0; list-style: none; font-size: 18px; }
 .lt-friend { margin: 0 0 18px; font-size: 21px; }
+/* The practice game, offered under Start to someone new. */
+.lt-try { margin-top: 6px; text-align: center; }
+.lt-try .lt-small { margin-top: 6px; }
 .lt-small { margin: 14px 0 0; text-align: center; }
 .lt-done { text-align: center; }
 .lt-done h2 { margin: 0 0 14px; font-size: 27px; font-weight: 800; line-height: 1.15; text-wrap: balance; }

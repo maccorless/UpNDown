@@ -1,9 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { packLastTenResult, unpackLastTen, unpackLastTenResult, type LastTenCount } from '@upndown/shared-types';
+import { solveLastTen } from '@upndown/engine';
 import { LastTen } from './LastTen.js';
 import type { LastTenHost } from './host.js';
 import { ordinal } from './LastTenDays.js';
+import { PRACTICE } from './usePractice.js';
 import { LastTenLink } from './LastTenLink.js';
 import { LAST_TEN_KEY, emptySave, joinPast, lastTenStreak, mergeSaves, readSave, reminderCalendar, writeSave } from './save.js';
 import { linkedResult, shareText, takeFriend } from './web-host.js';
@@ -104,6 +108,65 @@ describe('UpNDown Daily on screen', () => {
     fail = false;
     fireEvent.click(again);
     await waitFor(() => expect(screen.getByTestId('lt-start')).toBeTruthy());
+  });
+});
+
+describe('the practice game', () => {
+  const PRACTISED = solveLastTen(PRACTICE)!.map(({ card: n, pile: p }) => [n, p === 'up' ? 'Up' : 'Down'] as const);
+  const offer = () => screen.queryByTestId('lt-practice');
+
+  it('is solved without a clock, and nothing of it is saved, counted, sent or shared', async () => {
+    const plays = { start: vi.fn(async () => undefined), finish: vi.fn(async () => null), board: vi.fn(async () => null), join: vi.fn(async () => null) };
+    const { host, kept, counts, share } = hostWith(null, { plays });
+    render(<LastTen host={host} />);
+    fireEvent.click(await screen.findByTestId('lt-practice'));
+    const before = kept.text;
+    expect(screen.getByRole('banner').textContent).toBe('UpNDown DailyPractice · Gentle');
+    expect(screen.queryByRole('timer')).toBeNull();
+    play(...PRACTISED[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    expect(screen.getByRole('status').textContent).toBe('All right so far. 9 to go.');
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
+    PRACTISED.forEach(([n, to]) => play(n, to));
+    expect(screen.getByTestId('lt-practised')).toBeTruthy();
+    expect(screen.queryByTestId('lt-share')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Go to today\'s puzzle' }));
+
+    // The day's own puzzle is as it was: not begun, its clock at nothing, and practice can be had again.
+    expect(screen.getByRole('banner').textContent).toContain('No. 12');
+    expect(screen.getByRole('timer').textContent).toBe('0:00');
+    expect(screen.getByTestId('lt-start').textContent).toBe('Start');
+    expect(offer()).toBeTruthy();
+    expect(kept.text).toBe(before);
+    expect(counts).toEqual([]);
+    expect([plays.start, plays.finish, share].map((f) => f.mock.calls.length)).toEqual([0, 0, 0]);
+    await begin();
+    ANSWER.forEach(([n, to]) => play(n, to));
+    expect(Object.keys(readSave(kept.text).done)).toEqual(['12']);
+  });
+  it('can be left part-way', async () => {
+    render(<LastTen host={hostWith().host} />);
+    fireEvent.click(await screen.findByTestId('lt-practice'));
+    play(...PRACTISED[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Leave practice' }));
+    await begin();
+    expect(card(23)).toBeTruthy();
+  });
+  it('is not offered to someone who has finished a puzzle, or has begun today\'s', async () => {
+    const result = { 11: '11-90-0000000000-0' };
+    const now = { no: 12, plays: [], wrong: Array(10).fill(0) as number[], nudges: 0, backs: 0, seconds: 3 };
+    for (const known of [{ done: result }, { late: result }, { now }]) {
+      render(<LastTen host={hostWith(writeSave({ ...emptySave(), ...known })).host} />);
+      await screen.findByTestId('lt-start');
+      expect(offer()).toBeNull();
+      cleanup();
+    }
+  });
+  it('is the first day\'s puzzle, which is already open', () => {
+    const [first] = readFileSync(resolve(import.meta.dirname, '../../../../packages/engine/puzzles/last-ten-open.txt'), 'utf8').split('\n');
+    const { up, down, stacks } = PRACTICE;
+    expect(first!.split(' ').slice(0, 2)).toEqual(['1', [up, down, ...stacks.flat()].join('.')]);
+    expect([PRACTICE.date, PRACTICE.grade]).toEqual(['2026-12-21', 1]);
   });
 });
 

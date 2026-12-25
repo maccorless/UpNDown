@@ -52,3 +52,21 @@ test('@smoke UpNDown Daily: open a shared result, solve today\'s puzzle, come ba
   await page.getByRole('button', { name: 'Back to today\'s puzzle' }).click();
   await expect(page.getByTestId('lt-done')).toBeVisible();
 });
+
+test('@smoke UpNDown Daily: a practice game first, and today\'s puzzle still untouched', async ({ page, request }) => {
+  const { puzzle } = await (await request.get('/api/last-ten/1')).json() as { puzzle: { puzzle: string } };
+  await page.goto('/daily');
+  await page.getByTestId('lt-practice').click();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  for (const [card, pile] of solve(puzzle.puzzle)) {
+    await page.getByRole('button', { name: new RegExp(`^${card}(,|$)`) }).click();
+    await page.getByRole('button', { name: new RegExp(`^${pile} pile`) }).click();
+  }
+  await expect(page.getByTestId('lt-practised')).toBeVisible();
+  const on = page.getByRole('button', { name: 'Go to today\'s puzzle' });
+  await expect(on).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await on.click();
+  await expect(page.getByTestId('lt-start')).toHaveText('Start');
+  await expect(page.getByRole('timer')).toHaveText('0:00');
+});

@@ -3,6 +3,7 @@ import { lastTenCardSvg, lastTenClock, lastTenVerdict, type LastTenBoard, type L
 import { afterLastTenPlay, countLastTenBackTens, lastTenIsBackTen, lastTenPosition, lastTenStranded, lastTenStuck, type LastTenPile } from '@upndown/engine';
 import type { LastTenHost } from './host.js';
 import { useLastTen } from './useLastTen.js';
+import { PRACTICE, usePractice } from './usePractice.js';
 import { Board, Days, ordinal } from './LastTenDays.js';
 import './last-ten.css';
 
@@ -18,8 +19,14 @@ function Arrow({ up }: { up: boolean }): JSX.Element {
   return <svg className="lt-arrow" viewBox="0 0 52 54" aria-hidden="true"><path d="M26 0 51 29H36V54H16V29H1Z" transform={up ? undefined : 'rotate(180 26 27)'} fill="currentColor" /></svg>;
 }
 
+const focusOnce = (el: HTMLButtonElement | null): void => el?.focus({ preventScroll: true });
+
 export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
-  const { view, reload, open, user, named, start, play, takeBack, restart, nudge, share } = useLastTen(host);
+  const live = useLastTen(host);
+  const practice = usePractice();
+  const { view, reload, open, user, named, start, share } = live;
+  // The day's own puzzle waits underneath while a practice game is on the board.
+  const { play, takeBack, restart, nudge } = practice.game ? practice : live;
   const [picked, setPicked] = useState<number | null>(null);
   const [note, setNote] = useState('');
   const [asked, setAsked] = useState(false);
@@ -28,7 +35,10 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
   const [drag, setDrag] = useState<{ card: number; x: number; y: number; moved: boolean } | null>(null);
   const from = useRef({ x: 0, y: 0 });
   const piles = useRef<Record<LastTenPile, HTMLElement | null>>({ up: null, down: null });
-  const { status, day, game } = view;
+  const practising = practice.game !== null;
+  const status = !practising ? view.status : practice.solved ? 'done' : 'playing';
+  const day = practising ? PRACTICE : view.day;
+  const game = practice.game ?? view.game;
 
   if (status === 'loading') return <main className="lt lt-wait" aria-busy="true"><p>Dealing…</p></main>;
   if (status === 'failed' || !day || !game) {
@@ -41,17 +51,21 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
   }
 
   const playing = status === 'playing';
-  const old = day.no !== view.today;
+  const old = !practising && day.no !== view.today;
+  const clear = (): void => { setPicked(null); setNote(''); setAsked(false); window.scrollTo(0, 0); };
   const goTo = async (no: number): Promise<boolean> => {
     const opened = await open(no);
-    if (opened) { setPicked(null); setNote(''); setAsked(false); window.scrollTo(0, 0); }
+    if (opened) clear();
     return opened;
   };
+  const leavePractice = (): void => { practice.leave(); clear(); };
+  // Offered until a first puzzle is finished.
+  const newHere = Object.keys(view.save.done).length + Object.keys(view.save.late).length === 0;
   // Signing in stays here, unseen, during a game: who is playing may only be known by then.
   const below = host.Account || host.past ? (
-    <div className="lt-below" hidden={playing}>
+    <div className="lt-below" hidden={playing || practising}>
       {host.Account ? <host.Account onUser={(id, isOwner = false) => { setOwner(isOwner); void user(id); }} onNamed={named} solved={Object.keys(view.save.done).length} streak={view.streak} /> : null}
-      {host.past && !playing ? <Days save={view.save} today={view.today} open={day.no} onOpen={goTo} /> : null}
+      {host.past && !playing && !practising ? <Days save={view.save} today={view.today} open={day.no} onOpen={goTo} /> : null}
     </div>
   ) : null;
   const at = lastTenPosition(game);
@@ -129,9 +143,9 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
     <main className={`lt${status === 'done' ? '' : ` lt-${status}`}`}>
       <header className="lt-head">
         <h1>UpNDown Daily</h1>
-        <p>No. {day.no} {old ? <><span aria-hidden="true">·</span> {dayName(day.date)} </> : null}<span aria-hidden="true">·</span> {GRADES[day.grade]}</p>
-        <p className="lt-clock" role="timer" aria-label={`Time ${lastTenClock(view.seconds)}`}>{lastTenClock(view.seconds)}</p>
-        {owner && !playing ? <a className="lt-stats" href="/daily/stats">Stats</a> : null}
+        <p>{practising ? 'Practice' : `No. ${day.no}`} {old ? <><span aria-hidden="true">·</span> {dayName(day.date)} </> : null}<span aria-hidden="true">·</span> {GRADES[day.grade]}</p>
+        {practising ? null : <p className="lt-clock" role="timer" aria-label={`Time ${lastTenClock(view.seconds)}`}>{lastTenClock(view.seconds)}</p>}
+        {owner && !playing && !practising ? <a className="lt-stats" href="/daily/stats">Stats</a> : null}
       </header>
 
       <section className="lt-piles" aria-label="Piles">{pileButton('up')}{pileButton('down')}</section>
@@ -147,6 +161,12 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
             <li>One answer, no luck: look at what each play leaves you.</li>
           </ul>
           <button type="button" className="lt-main" onClick={() => { start(); window.scrollTo(0, 0); }} data-testid="lt-start">{view.begun ? 'Carry on' : 'Start'}</button>
+          {newHere && !old && !view.begun ? (
+            <div className="lt-try">
+              <button type="button" className="lt-second" onClick={() => { practice.start(); clear(); }} data-testid="lt-practice">Try a practice game first</button>
+              <p className="lt-small">An easy one. No clock, and nothing is kept.</p>
+            </div>
+          ) : null}
           {host.place === 'site' ? <p className="lt-small">Easiest on Monday, hardest on Sunday: our tribute to the New York Times crossword.</p> : null}
           {old ? <p className="lt-small">A missed day fills your calendar. It does not count for your days in a row or the top five, but you will see where you would have placed. <button type="button" className="lt-link" onClick={() => { void goTo(view.today); }}>Back to today</button></p> : null}
           {view.board ? <Board board={view.board} old={old} /> : null}
@@ -184,7 +204,7 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
             <button type="button" disabled={game.plays.length === 0} onClick={() => { restart(); setPicked(null); setNote(''); }}>Start over</button>
             <button type="button" disabled={game.plays.length === 0} onClick={() => {
               setPicked(null);
-              if (game.nudges === 0 && !asked) {
+              if (!practising && game.nudges === 0 && !asked) {
                 setAsked(true);
                 setNote('This undoes any wrong plays, and your result will say you checked. Press again to check.');
                 return;
@@ -195,10 +215,19 @@ export function LastTen({ host }: { host: LastTenHost }): JSX.Element {
           </div>
           <p className="lt-rules"><b>Up:</b> higher, or exactly 10 lower. <b>Down:</b> lower, or exactly 10 higher.</p>
           {old ? <p className="lt-small"><button type="button" className="lt-link" onClick={() => { void goTo(view.today); }}>Back to today</button></p> : null}
+          {practising ? <p className="lt-small"><button type="button" className="lt-link" onClick={leavePractice}>Leave practice</button></p> : null}
         </>
       ) : null}
 
-      {status === 'done' && view.result ? <Done host={host} day={day} result={view.result} streak={view.streak} nextAt={view.nextAt} share={share} onNew={reload} old={old} board={view.board} onToday={() => { void goTo(view.today); }} /> : null}
+      {practising && status === 'done' ? (
+        <section className="lt-done" data-testid="lt-practised">
+          <h2>You solved it.</h2>
+          <p>That is the whole game. Today&apos;s puzzle works the same way, with a clock that starts when you press Start.</p>
+          <button type="button" className="lt-main" ref={focusOnce} onClick={leavePractice}>Go to today&apos;s puzzle</button>
+          <p><button type="button" className="lt-link" onClick={() => { practice.start(); clear(); }}>Practise again</button></p>
+        </section>
+      ) : null}
+      {!practising && status === 'done' && view.result ? <Done host={host} day={day} result={view.result} streak={view.streak} nextAt={view.nextAt} share={share} onNew={reload} old={old} board={view.board} onToday={() => { void goTo(view.today); }} /> : null}
       {below}
       {host.foot ? <footer className="lt-foot">{host.foot}</footer> : null}
     </main>
